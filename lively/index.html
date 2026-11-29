@@ -31,6 +31,8 @@ var cfg = {
   city: Math.max(0, Math.floor(+q.get("city") || 0)),
   fps: SPEEDS.indexOf(+q.get("fps")) >= 0 ? +q.get("fps") : 12,
   mouse: q.get("mouse") !== "0",
+  realweather: q.get("realweather") === "1",
+  location: (q.get("location") || "").trim(),
   noflash: q.get("noflash") === "1",
   clock12: q.get("clock12") === "1",
   flyers: q.get("flyers") !== "0",
@@ -50,6 +52,8 @@ function applyOptions() {
 var out = document.getElementById("out"), octx = out.getContext("2d");
 var world = null, P = null, lw = 0, lh = 0, cloudOff = 0, lastStep = 0, paused = false;
 var sky, clouds, city, ambient, life, front;
+var realWeatherData = null, cachedCoords = null, lastWeatherFetch = 0, weatherReqId = 0;
+var weatherRetryTimer = 0, locationTimer = 0;
 
 function now() { return Date.now() / 1000; }
 function hourNow() {
@@ -73,6 +77,7 @@ function rebuild() {
   builtScene = currentScene();
   world = create(lw, lh, 20251115 + cfg.city, { scene: builtScene });
   applyOptions();
+  if (cfg.realweather && realWeatherData) applyRealWeather(world, realWeatherData, true);
   P = palette(world, hourNow());
   warmup(world, P.hour, P);
   cloudOff = 0;
@@ -139,6 +144,123 @@ setInterval(function () {
   if (world && !paused) repaintStatic();
 }, 30000);
 
+// Clima real cada 15 minutos (solo si está activado).
+setInterval(function () {
+  if (cfg.realweather && !paused) fetchWeather(false);
+}, 900000);
+
+function fetchJson(url, reqId, ok, fail) {
+  if (reqId !== weatherReqId || !cfg.realweather) return;
+  fetch(url).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (d) {
+    if (reqId === weatherReqId && cfg.realweather) ok(d);
+  }).catch(function () {
+    if (reqId === weatherReqId && cfg.realweather) fail();
+  });
+}
+
+function resolveByIp(reqId, ok, fail) {
+  fetchJson("https://get.geojs.io/v1/ip/geo.json", reqId, function (d) {
+    var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude);
+    if (!isNaN(lat) && !isNaN(lon)) {
+      cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() };
+      ok(lat, lon);
+      return;
+    }
+    resolveByIpFallback(reqId, ok, fail);
+  }, function () { resolveByIpFallback(reqId, ok, fail); });
+}
+
+function resolveByIpFallback(reqId, ok, fail) {
+  fetchJson("https://ipwho.is/", reqId, function (d) {
+    var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude);
+    if (d && d.success !== false && !isNaN(lat) && !isNaN(lon)) {
+      cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() };
+      ok(lat, lon);
+      return;
+    }
+    fail();
+  }, fail);
+}
+
+function resolveLocation(reqId, ok, fail) {
+  var loc = (cfg.location || "").trim();
+  if (cachedCoords && cachedCoords.query === loc && Date.now() - cachedCoords.at < 7200000) {
+    ok(cachedCoords.lat, cachedCoords.lon);
+    return;
+  }
+  if (loc.length > 0) {
+    var m = loc.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) {
+      var lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+      if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        cachedCoords = { lat: lat, lon: lon, query: loc, at: Date.now() };
+        ok(lat, lon);
+        return;
+      }
+    }
+    var gurl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(loc) + "&count=1&language=es&format=json";
+    fetchJson(gurl, reqId, function (d) {
+      var r = d && d.results && d.results[0];
+      if (r && !isNaN(r.latitude) && !isNaN(r.longitude)) {
+        cachedCoords = { lat: r.latitude, lon: r.longitude, query: loc, at: Date.now() };
+        ok(r.latitude, r.longitude);
+      } else fail();
+    }, fail);
+    return;
+  }
+  if (navigator.geolocation) {
+    var settled = false;
+    var t = setTimeout(function () { if (!settled) { settled = true; resolveByIp(reqId, ok, fail); } }, 5000);
+    try {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        if (settled) return;
+        settled = true; clearTimeout(t);
+        if (reqId !== weatherReqId || !cfg.realweather) return;
+        var lat = pos.coords.latitude, lon = pos.coords.longitude;
+        cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() };
+        ok(lat, lon);
+      }, function () {
+        if (settled) return;
+        settled = true; clearTimeout(t);
+        resolveByIp(reqId, ok, fail);
+      }, { timeout: 4500, maximumAge: 3600000 });
+      return;
+    } catch (e) { clearTimeout(t); }
+  }
+  resolveByIp(reqId, ok, fail);
+}
+
+function fetchWeather(forceLocate) {
+  if (!cfg.realweather) return;
+  if (forceLocate) cachedCoords = null;
+  clearTimeout(weatherRetryTimer);
+  var reqId = ++weatherReqId;
+  function onFail() {
+    if (reqId === weatherReqId && cfg.realweather)
+      weatherRetryTimer = setTimeout(function () { fetchWeather(false); }, 120000);
+  }
+  resolveLocation(reqId, function (lat, lon) {
+    var u = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4)
+      + "&longitude=" + lon.toFixed(4)
+      + "&current=weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,temperature_2m&timezone=auto";
+    fetchJson(u, reqId, function (d) {
+      var cur = d && d.current;
+      if (!cur || cur.weather_code === undefined) { onFail(); return; }
+      var first = !realWeatherData;
+      realWeatherData = { code: cur.weather_code, cloud: cur.cloud_cover, snowfall: cur.snowfall || 0, temp: cur.temperature_2m };
+      lastWeatherFetch = Date.now();
+      if (world && cfg.realweather) {
+        applyRealWeather(world, realWeatherData, first);
+        repaintStatic();
+        compose();
+      }
+    }, onFail);
+  }, onFail);
+}
+
 function setPaused(p) {
   if (p === paused) return;
   paused = p;
@@ -146,6 +268,7 @@ function setPaused(p) {
     // Al volver: sin salto en la simulación y con la luz de la hora actual.
     lastStep = now();
     repaintStatic();
+    if (cfg.realweather && Date.now() - lastWeatherFetch > 900000) fetchWeather(false);
   }
 }
 
@@ -166,6 +289,28 @@ function livelyPropertyListener(name, val) {
   else if (name === "city") cfg.city = Math.max(0, Math.floor(+val || 0));
   else if (name === "fps" && SPEEDS[val]) setFps(SPEEDS[val]);
   else if (name === "mouse") { cfg.mouse = !!val; if (world && !cfg.mouse) hover(world, null); }
+  else if (name === "realweather") {
+    var on = !!val;
+    if (on !== cfg.realweather) {
+      cfg.realweather = on;
+      if (on) fetchWeather(true);
+      else {
+        weatherReqId++; clearTimeout(weatherRetryTimer); clearTimeout(locationTimer);
+        realWeatherData = null; cachedCoords = null;
+        if (world) { clearRealWeather(world); repaintStatic(); compose(); }
+      }
+    }
+  }
+  else if (name === "location") {
+    var loc = String(val || "").trim();
+    if (loc !== cfg.location) {
+      cfg.location = loc;
+      if (cfg.realweather) {
+        clearTimeout(locationTimer);
+        locationTimer = setTimeout(function () { fetchWeather(true); }, 400);
+      }
+    }
+  }
   else if (OPTION_KEYS.indexOf(name) >= 0) { cfg[name] = !!val; applyOptions(); }
   if (cfg.scene + cfg.lines + cfg.rotate + cfg.city !== old) scheduleRebuild();
 }
@@ -188,6 +333,7 @@ addEventListener("mousedown", function (e) {
 document.addEventListener("visibilitychange", function () { setPaused(document.hidden); });
 addEventListener("resize", scheduleRebuild);
 rebuild();
+if (cfg.realweather) fetchWeather(true);
 </script>
 </body>
 </html>

@@ -38,6 +38,32 @@ WallpaperItem {
     readonly property string pauseMode: configuration.Pause || "active"
     onPauseModeChanged: updateCovered()
     readonly property bool mouseOn: configuration.Mouse !== false
+    // Clima real según la ubicación del dispositivo (opcional; desactivado por omisión).
+    readonly property bool realWeatherOn: !!configuration.RealWeather
+    readonly property string weatherLocation: (configuration.Location || "").trim()
+    property var realWeatherData: null
+    property var cachedCoords: null
+    property real lastWeatherFetch: 0
+    property int weatherReqId: 0
+    property var geoSource: null
+    property var activeXhr: null
+    onRealWeatherOnChanged: {
+        if (realWeatherOn) {
+            fetchWeather(true)
+        } else {
+            weatherReqId++
+            stopWeatherRequests()
+            realWeatherData = null
+            cachedCoords = null
+            if (world) {
+                Scene.clearRealWeather(world)
+                repaintStatic()
+            }
+        }
+    }
+    onWeatherLocationChanged: {
+        if (realWeatherOn) locationDebounce.restart()
+    }
     // Órdenes de los atajos de teclado: el comando pixelcity escribe "nombre marca" en la clave
     // Command por D-Bus (setWallpaper) y aquí se ejecuta cada vez que cambia.
     readonly property string order: configuration.Command || ""
@@ -63,6 +89,8 @@ WallpaperItem {
             return
         world = Scene.create(lw, lh, root.citySeed, { scene: root.sceneName })
         Scene.setOptions(world, root.options)
+        if (root.realWeatherOn && root.realWeatherData)
+            Scene.applyRealWeather(world, root.realWeatherData, true)
         pal = Scene.palette(world, hourNow())
         Scene.warmup(world, pal.hour, pal)
         lastStep = now()
@@ -84,7 +112,196 @@ WallpaperItem {
             // Al volver: sin salto en la simulación y con la luz de la hora actual.
             lastStep = now()
             repaintStatic()
+            if (realWeatherOn && Date.now() - lastWeatherFetch > 900000)
+                fetchWeather(false)
         }
+    }
+
+    // ---------- clima real y ubicación ----------
+
+    function stopGeoSource() {
+        geoTimeout.stop()
+        if (geoSource) {
+            try { geoSource.active = false; geoSource.destroy() } catch (e) {}
+            geoSource = null
+        }
+    }
+
+    function stopWeatherRequests() {
+        stopGeoSource()
+        weatherRetryTimer.stop()
+        locationDebounce.stop()
+        if (activeXhr) {
+            try { activeXhr.abort() } catch (e) {}
+            activeXhr = null
+        }
+    }
+
+    function httpJson(url, reqId, ok, fail) {
+        if (reqId !== root.weatherReqId || !root.realWeatherOn) return
+        var xhr = new XMLHttpRequest()
+        var settled = false
+        root.activeXhr = xhr
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE || settled) return
+            settled = true
+            if (root.activeXhr === xhr) root.activeXhr = null
+            if (reqId !== root.weatherReqId || !root.realWeatherOn) return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    ok(JSON.parse(xhr.responseText))
+                    return
+                } catch (e) {}
+            }
+            fail()
+        }
+        try {
+            xhr.open("GET", url)
+            xhr.send()
+        } catch (e) {
+            settled = true
+            if (root.activeXhr === xhr) root.activeXhr = null
+            fail()
+        }
+    }
+
+    function resolveByIp(reqId, ok, fail) {
+        httpJson("https://get.geojs.io/v1/ip/geo.json", reqId, function (d) {
+            var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude)
+            if (!isNaN(lat) && !isNaN(lon)) {
+                root.cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() }
+                ok(lat, lon)
+                return
+            }
+            resolveByIpFallback(reqId, ok, fail)
+        }, function () {
+            resolveByIpFallback(reqId, ok, fail)
+        })
+    }
+
+    function resolveByIpFallback(reqId, ok, fail) {
+        httpJson("https://ipwho.is/", reqId, function (d) {
+            var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude)
+            if (d && d.success !== false && !isNaN(lat) && !isNaN(lon)) {
+                root.cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() }
+                ok(lat, lon)
+                return
+            }
+            fail()
+        }, fail)
+    }
+
+    // Intenta ubicación del dispositivo vía QtPositioning (sin dependencia fija) y cae a IP.
+    function resolveDeviceLocation(reqId, ok, fail) {
+        stopGeoSource()
+        var src = null
+        try {
+            src = Qt.createQmlObject('import QtPositioning; PositionSource { active: false; updateInterval: 60000; readonly property int noError: PositionSource.NoError }', root, 'geoSource')
+        } catch (e) {
+            src = null
+        }
+        if (!src || src.valid === false) {
+            if (src) { try { src.destroy() } catch (e2) {} }
+            resolveByIp(reqId, ok, fail)
+            return
+        }
+        var done = false
+        function finish(lat, lon) {
+            if (done) return
+            done = true
+            stopGeoSource()
+            if (reqId !== root.weatherReqId || !root.realWeatherOn) return
+            root.cachedCoords = { lat: lat, lon: lon, query: "", at: Date.now() }
+            ok(lat, lon)
+        }
+        function fallback() {
+            if (done) return
+            done = true
+            stopGeoSource()
+            if (reqId !== root.weatherReqId || !root.realWeatherOn) return
+            resolveByIp(reqId, ok, fail)
+        }
+        function checkCoord() {
+            var c = src.position && src.position.coordinate
+            if (c && !isNaN(c.latitude) && !isNaN(c.longitude) && (c.latitude !== 0 || c.longitude !== 0))
+                finish(c.latitude, c.longitude)
+        }
+        root.geoSource = src
+        geoTimeout.fallbackFn = fallback
+        geoTimeout.restart()
+        src.positionChanged.connect(checkCoord)
+        src.sourceErrorChanged.connect(function () { if (src.sourceError !== src.noError) fallback() })
+        try {
+            src.active = true
+            src.update()
+            checkCoord()
+        } catch (e3) {
+            fallback()
+        }
+    }
+
+    function resolveLocation(reqId, ok, fail) {
+        var q = root.weatherLocation
+        if (root.cachedCoords && root.cachedCoords.query === q && (Date.now() - root.cachedCoords.at) < 7200000) {
+            ok(root.cachedCoords.lat, root.cachedCoords.lon)
+            return
+        }
+        if (q.length > 0) {
+            var m = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/)
+            if (m) {
+                var lat = parseFloat(m[1]), lon = parseFloat(m[2])
+                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+                    root.cachedCoords = { lat: lat, lon: lon, query: q, at: Date.now() }
+                    ok(lat, lon)
+                    return
+                }
+            }
+            var gurl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q) + "&count=1&language=es&format=json"
+            httpJson(gurl, reqId, function (d) {
+                var r = d && d.results && d.results[0]
+                if (r && !isNaN(r.latitude) && !isNaN(r.longitude)) {
+                    root.cachedCoords = { lat: r.latitude, lon: r.longitude, query: q, at: Date.now() }
+                    ok(r.latitude, r.longitude)
+                } else {
+                    fail()
+                }
+            }, fail)
+            return
+        }
+        resolveDeviceLocation(reqId, ok, fail)
+    }
+
+    function fetchWeather(forceLocate) {
+        if (!root.realWeatherOn) return
+        if (forceLocate) root.cachedCoords = null
+        root.weatherReqId++
+        var reqId = root.weatherReqId
+        function onFail() {
+            if (reqId === root.weatherReqId && root.realWeatherOn)
+                weatherRetryTimer.restart()
+        }
+        resolveLocation(reqId, function (lat, lon) {
+            var wurl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4)
+                + "&longitude=" + lon.toFixed(4)
+                + "&current=weather_code,cloud_cover,precipitation,snowfall,wind_speed_10m,temperature_2m&timezone=auto"
+            httpJson(wurl, reqId, function (d) {
+                var cur = d && d.current
+                if (!cur || cur.weather_code === undefined) { onFail(); return }
+                var firstApply = !root.realWeatherData
+                root.realWeatherData = {
+                    code: cur.weather_code,
+                    cloud: cur.cloud_cover,
+                    snowfall: cur.snowfall || 0,
+                    temp: cur.temperature_2m
+                }
+                root.lastWeatherFetch = Date.now()
+                weatherRetryTimer.stop()
+                if (root.world && root.realWeatherOn) {
+                    Scene.applyRealWeather(root.world, root.realWeatherData, firstApply)
+                    root.repaintStatic()
+                }
+            }, onFail)
+        }, onFail)
     }
 
     // Por omisión solo cuenta la ventana activa: con "mostrar escritorio" o al hacer clic en el fondo
@@ -142,7 +359,37 @@ WallpaperItem {
     onLwChanged: rebuildTimer.restart()
     onLhChanged: rebuildTimer.restart()
     onSceneNameChanged: rebuildTimer.restart()
-    Component.onCompleted: { updateAutoScene(); rebuildTimer.restart() }
+    Component.onCompleted: {
+        updateAutoScene()
+        rebuildTimer.restart()
+        if (realWeatherOn && weatherReqId === 0) fetchWeather(true)
+    }
+    Component.onDestruction: stopWeatherRequests()
+
+    // Actualiza el clima real cada 15 minutos mientras el ajuste esté activo.
+    Timer {
+        id: weatherTimer
+        interval: 900000
+        repeat: true
+        running: root.realWeatherOn
+        onTriggered: if (!root.covered) root.fetchWeather(false)
+    }
+    Timer {
+        id: weatherRetryTimer
+        interval: 120000
+        onTriggered: if (root.realWeatherOn) root.fetchWeather(false)
+    }
+    Timer {
+        id: locationDebounce
+        interval: 300
+        onTriggered: if (root.realWeatherOn) root.fetchWeather(true)
+    }
+    Timer {
+        id: geoTimeout
+        interval: 6000
+        property var fallbackFn: null
+        onTriggered: if (fallbackFn) fallbackFn()
+    }
 
     // Revisa cada minuto si ya toca otro escenario.
     Timer {

@@ -109,6 +109,20 @@ function palette(w, hour) {
     P.snow = snow;
     P.snowCover = w ? w.snowCover : 0;
 
+    // Cielo nublado sin lluvia (usado por el clima real): atenúa el cielo y la luz ambiente.
+    var overcast = w ? (w.overcast || 0) : 0;
+    var ov = overcast * (1 - rain * 0.65);
+    if (ov > 0) {
+        var ogray = mul([148, 154, 168], 0.48 + 0.52 * P.amb);
+        P.top = mix(P.top, mul(ogray, 0.9), ov * 0.55);
+        P.mid = mix(P.mid, ogray, ov * 0.55);
+        P.hor = mix(P.hor, mul(ogray, 1.08), ov * 0.48);
+        P.cl = mix(P.cl, mul(ogray, 1.06), ov * 0.55);
+        P.cs = mix(P.cs, mul(ogray, 0.78), ov * 0.58);
+        P.amb *= 1 - 0.14 * ov;
+    }
+    P.overcast = overcast;
+
     // Neblina: aclara el horizonte y deja el cielo lechoso.
     var fog = w ? w.fog : 0;
     P.fog = fog;
@@ -319,6 +333,11 @@ function initLife(w, R) {
     w.sparks = [];
     w.hour = 12;
     w.lock = false;            // setWeather fija el clima (arneses de prueba)
+    w.cloud = -1;              // nubosidad controlada (0..1); -1 deja el cielo normal de la simulación
+    w.cloudTarget = -1;
+    w.overcast = 0;            // cielo cubierto sin lluvia (0..1)
+    w.overcastTarget = 0;
+    w.liveWeather = false;     // clima real (applyRealWeather): desactiva lluvia y neblina aleatorias
 }
 
 function makeTree(R, x, cy, H) {
@@ -605,10 +624,11 @@ function drawSky(ctx, w, P) {
     }
     rect(ctx, 0, n * bh, W, w.H - n * bh, css(P.hor));
 
+    var veil = P.overcast > 0 ? clamp(P.rain + P.overcast * 0.85, 0, 1) : P.rain;
     if (P.night > 0.15 && !w.noStars) {
         for (i = 0; i < w.stars.length; i++) {
             var s = w.stars[i];
-            ctx.globalAlpha = clamp((P.night - 0.15) * 1.3, 0, 1) * s.b * (1 - P.rain);
+            ctx.globalAlpha = clamp((P.night - 0.15) * 1.3, 0, 1) * s.b * (1 - veil);
             rect(ctx, s.x, s.y, 1, 1, "#fff8e8");
         }
         ctx.globalAlpha = 1;
@@ -618,19 +638,21 @@ function drawSky(ctx, w, P) {
     if (sun) drawRays(ctx, w, P, sun);
     if (sun) {
         var sc = mix([255, 246, 214], [255, 170, 110], sun.low);
-        ctx.globalAlpha = 0.18 * (1 - P.rain);
+        var sunFade = P.overcast > 0 ? clamp(P.rain * 0.7 + P.overcast * 0.85, 0, 1) : P.rain * 0.7;
+        ctx.globalAlpha = 0.18 * (1 - veil);
         disc(ctx, sun.x, sun.y, 13, css(mix(sc, P.hor, 0.3)));
-        ctx.globalAlpha = 0.35 * (1 - P.rain);
+        ctx.globalAlpha = 0.35 * (1 - veil);
         disc(ctx, sun.x, sun.y, 9, css(sc));
-        ctx.globalAlpha = 1 - P.rain * 0.7;
+        ctx.globalAlpha = 1 - sunFade;
         disc(ctx, sun.x, sun.y, 6, css(sc));
         ctx.globalAlpha = 1;
     }
     var moon = moonPos(w, P.hour);
     if (moon) {
-        ctx.globalAlpha = 0.15 * (1 - P.rain);
+        var moonFade = P.overcast > 0 ? clamp(P.rain * 0.8 + P.overcast * 0.85, 0, 1) : P.rain * 0.8;
+        ctx.globalAlpha = 0.15 * (1 - veil);
         disc(ctx, moon.x, moon.y, 8, "#d8dcf0");
-        ctx.globalAlpha = 1 - P.rain * 0.8;
+        ctx.globalAlpha = 1 - moonFade;
         disc(ctx, moon.x, moon.y, 5, "#f4f1dc");
         rect(ctx, moon.x - 2, moon.y - 1, 2, 2, "#d9d4bc");
         rect(ctx, moon.x + 2, moon.y + 2, 1, 1, "#d9d4bc");
@@ -643,7 +665,8 @@ function drawSky(ctx, w, P) {
 // Rayos de sol que salen de detrás de los edificios cuando el sol está bajo (amanecer y
 // atardecer). Con neblina se marcan más. Cada rayo es una cuña recortada fila por fila.
 function drawRays(ctx, w, P, sun) {
-    var k = clamp((sun.low - 0.45) / 0.5, 0, 1) * (1 - P.rain) * (1 + 0.8 * P.fog);
+    var veil = P.overcast > 0 ? clamp(P.rain + P.overcast * 0.85, 0, 1) : P.rain;
+    var k = clamp((sun.low - 0.45) / 0.5, 0, 1) * (1 - veil) * (1 + 0.8 * P.fog);
     if (k < 0.03) return;
     var c = mix([255, 236, 190], [255, 180, 120], sun.low), col = css(c);
     // Resplandor cálido en el horizonte, alrededor del sol.
@@ -699,10 +722,27 @@ function drawClouds(ctx, w, P) {
     var W = w.W;
     ctx.clearRect(0, 0, W * 2, w.H);
     var L = css(P.cl), M = css(mix(P.cl, P.cs, 0.45)), S = css(P.cs);
+    var managed = w.cloud >= 0, nc = 0, si = 0;
+    if (managed) {
+        for (var k = 0; k < w.clouds.length; k++) if (!w.clouds[k].storm) nc++;
+    }
     for (var i = 0; i < w.clouds.length; i++) {
         var c = w.clouds[i];
-        if (c.storm && w.rain < 0.15) continue;
-        ctx.globalAlpha = c.storm ? clamp((w.rain - 0.15) * 2, 0, 1) : 1;
+        if (!managed) {
+            if (c.storm && w.rain < 0.15) continue;
+            ctx.globalAlpha = c.storm ? clamp((w.rain - 0.15) * 2, 0, 1) : 1;
+        } else if (!c.storm) {
+            var thr = (i + 0.4) / Math.max(1, nc) * 0.65;
+            var a = clamp((w.cloud - thr) * 3.2, 0, 1);
+            if (a <= 0.02) continue;
+            ctx.globalAlpha = a;
+        } else {
+            var heavy = Math.max(w.rain, w.overcast || 0);
+            var sthr = 0.12 + (si++ / 7) * 0.35;
+            var sa = clamp((heavy - sthr) * 2.2, 0, 1);
+            if (sa <= 0.02) continue;
+            ctx.globalAlpha = sa;
+        }
         for (var o = -1; o <= 1; o++) {
             var X = c.x + o * W;
             if (X + c.span < 0 || X - c.span > W * 2) continue;
@@ -1165,7 +1205,7 @@ function step(w, dt, hour, P) {
 
     // Clima: de vez en cuando llueve (o nieva, en invierno) un rato; a veces con tormenta.
     T.weather -= dt;
-    if (T.weather <= 0 && !w.lock) {
+    if (T.weather <= 0 && !w.lock && !w.liveWeather) {
         w.rainTarget = R() < w.rainChance ? 0.5 + R() * 0.5 : 0;
         if (w.rain < 0.05) {
             var m = w.month;
@@ -1177,12 +1217,19 @@ function step(w, dt, hour, P) {
     var dr = w.rainTarget - w.rain;
     w.rain += clamp(dr, -dt / 40, dt / 40);
 
+    // Nubosidad y cielo cubierto (usados por el clima real): transición suave.
+    if (w.cloudTarget >= 0) {
+        if (w.cloud < 0) w.cloud = w.cloudTarget;
+        else w.cloud += clamp(w.cloudTarget - w.cloud, -dt / 30, dt / 30);
+    }
+    w.overcast += clamp(w.overcastTarget - w.overcast, -dt / 30, dt / 30);
+
     // La nieve se acumula mientras cae y se derrite despacio cuando para.
     if (w.snow && w.rain > 0.2) w.snowCover = Math.min(1, w.snowCover + dt * w.rain / 500);
     else if (!w.lock) w.snowCover = Math.max(w.minSnow || 0, w.snowCover - dt / 1500);
 
     // Neblina matinal: aparece algunas madrugadas y se disipa a media mañana.
-    if (!w.lock) {
+    if (!w.lock && !w.liveWeather) {
         if (hour >= 9.3 || hour < 3.5) w.fogTarget = 0;
         T.fog -= dt;
         if (T.fog <= 0) {
@@ -1497,25 +1544,146 @@ function makeBolt(w, R) {
     return { pts: pts, branch: branch, life: 0.45 };
 }
 
-// Fija un escenario de clima (para los arneses de prueba y capturas). kind: "clear", "rain",
-// "storm", "snow", "fog", "rainbow", "fireworks", "aurora". Después de llamarla el clima ya no cambia solo.
+// Fija un escenario de clima (para los arneses de prueba y capturas). kind: "clear", "sunny",
+// "partly", "cloudy", "rain", "storm", "snow", "fog", "rainbow", "fireworks", "aurora". Después
+// de llamarla el clima ya no cambia solo.
 function setWeather(w, kind) {
     w.lock = true;
+    w.liveWeather = false;
     w.timers.weather = 1e9;
     w.rain = w.rainTarget = 0;
     w.snow = w.storm = false;
     w.fog = w.fogTarget = 0;
+    w.cloud = w.cloudTarget = -1;
+    w.overcast = w.overcastTarget = 0;
     w.rainbow = w.wet = 0;
     w.snowCover = w.minSnow || 0;
     w.show = 0;
     w.aurora = w.auroraTarget = 0;
-    if (kind === "rain") w.rain = w.rainTarget = 0.8;
+    if (kind === "sunny") { w.cloud = w.cloudTarget = 0; w.overcast = w.overcastTarget = 0; }
+    else if (kind === "partly") { w.cloud = w.cloudTarget = 0.45; w.overcast = w.overcastTarget = 0; }
+    else if (kind === "cloudy") { w.cloud = w.cloudTarget = 0.95; w.overcast = w.overcastTarget = 1; }
+    else if (kind === "rain") w.rain = w.rainTarget = 0.8;
     else if (kind === "storm") { w.rain = w.rainTarget = 1; w.storm = true; w.timers.bolt = 0.5; }
     else if (kind === "snow") { w.rain = w.rainTarget = 0.75; w.snow = true; w.snowCover = 1; }
     else if (kind === "fog") w.fog = w.fogTarget = 0.9;
     else if (kind === "rainbow") { w.rain = 0.15; w.wet = 1; w.rainbow = 1; }
     else if (kind === "fireworks") { w.show = 1e9; w.timers.rocket = 0; }
     else if (kind === "aurora") w.aurora = w.auroraTarget = 1;
+}
+
+// Descripción corta en español para un código de clima WMO (Open-Meteo).
+function describeWeather(code, cloudPct) {
+    var c = Number(code);
+    if (c === 0) return "Despejado";
+    if (c === 1) return "Mayormente despejado";
+    if (c === 2) return "Parcialmente nublado";
+    if (c === 3) return "Nublado";
+    if (c === 45 || c === 48) return "Neblina";
+    if (c >= 51 && c <= 57) return "Llovizna";
+    if (c === 61 || c === 66 || c === 80) return "Lluvia ligera";
+    if (c === 63 || c === 81) return "Lluvia moderada";
+    if (c === 65 || c === 67 || c === 82) return "Lluvia intensa";
+    if (c === 71 || c === 77 || c === 85) return "Nieve ligera";
+    if (c === 73) return "Nieve";
+    if (c === 75 || c === 86) return "Nevada intensa";
+    if (c >= 95) return "Tormenta eléctrica";
+    if (cloudPct != null && !isNaN(cloudPct)) {
+        if (cloudPct < 20) return "Despejado";
+        if (cloudPct < 65) return "Parcialmente nublado";
+        return "Nublado";
+    }
+    return "Despejado";
+}
+
+// Aplica datos reales de clima (formato WMO / Open-Meteo: { code, cloud, snowfall }) al mundo.
+// Con instant=true aplica el estado al momento (al arrancar o regenerar la escena); sin él hace
+// la transición suave en step().
+function applyRealWeather(w, data, instant) {
+    if (!w || !data) return;
+    var code = data.code !== undefined ? Number(data.code) : Number(data.weather_code);
+    var hasCloud = data.cloud !== undefined && data.cloud !== null && !isNaN(Number(data.cloud));
+    if (!hasCloud && data.cloud_cover !== undefined && data.cloud_cover !== null && !isNaN(Number(data.cloud_cover))) {
+        hasCloud = true;
+        data = { code: code, cloud: Number(data.cloud_cover), snowfall: data.snowfall };
+    }
+    var cloudF = hasCloud ? clamp(Number(data.cloud) / 100, 0, 1) : null;
+
+    var rainT = 0, snow = false, storm = false, fogT = 0, cloudT = cloudF !== null ? cloudF : 0;
+
+    if (code === 0) {
+        cloudT = cloudF !== null ? clamp(cloudF, 0, 0.2) : 0;
+    } else if (code === 1) {
+        cloudT = cloudF !== null ? clamp(cloudF, 0.1, 0.35) : 0.2;
+    } else if (code === 2) {
+        cloudT = cloudF !== null ? clamp(cloudF, 0.3, 0.68) : 0.48;
+    } else if (code === 3) {
+        cloudT = cloudF !== null ? Math.max(0.75, cloudF) : 0.95;
+    } else if (code === 45 || code === 48) {
+        fogT = code === 48 ? 0.95 : 0.8;
+        cloudT = cloudF !== null ? Math.max(0.5, cloudF) : 0.7;
+    } else if (code === 51 || code === 53 || code === 55 || code === 56 || code === 57) {
+        rainT = code === 51 ? 0.28 : (code === 53 || code === 56 ? 0.42 : 0.55);
+        fogT = code >= 56 ? 0.25 : 0.18;
+        cloudT = cloudF !== null ? Math.max(0.78, cloudF) : 0.85;
+    } else if (code === 61 || code === 63 || code === 65 || code === 66 || code === 67) {
+        rainT = (code === 61 || code === 66) ? 0.52 : (code === 63 ? 0.76 : 1);
+        fogT = code === 65 || code === 67 ? 0.2 : 0;
+        cloudT = cloudF !== null ? Math.max(0.85, cloudF) : 0.95;
+    } else if (code === 71 || code === 73 || code === 75 || code === 77) {
+        rainT = (code === 71 || code === 77) ? 0.45 : (code === 73 ? 0.72 : 0.95);
+        snow = true;
+        fogT = code === 75 ? 0.2 : 0;
+        cloudT = cloudF !== null ? Math.max(0.8, cloudF) : 0.9;
+    } else if (code === 80 || code === 81 || code === 82) {
+        rainT = code === 80 ? 0.55 : (code === 81 ? 0.8 : 1);
+        cloudT = cloudF !== null ? Math.max(0.72, cloudF) : 0.85;
+    } else if (code === 85 || code === 86) {
+        rainT = code === 85 ? 0.55 : 0.88;
+        snow = true;
+        cloudT = cloudF !== null ? Math.max(0.75, cloudF) : 0.85;
+    } else if (code >= 95) {
+        rainT = code === 95 ? 0.9 : 1;
+        storm = true;
+        fogT = 0.15;
+        cloudT = 1;
+    }
+
+    if (Number(data.snowfall) > 0 && rainT > 0) snow = true;
+    if (w.alwaysSnow && rainT > 0 && !storm) snow = true;
+    if (w.noSnow) snow = false;
+
+    var overcastT = clamp((cloudT - 0.5) / 0.45, 0, 1);
+
+    w.liveWeather = true;
+    w.lock = false;
+    w.rainTarget = rainT;
+    w.snow = snow;
+    w.storm = storm;
+    w.fogTarget = fogT;
+    w.cloudTarget = cloudT;
+    w.overcastTarget = overcastT;
+    if (storm && w.timers.bolt > 3) w.timers.bolt = 1.5;
+
+    if (instant) {
+        w.rain = rainT;
+        w.fog = fogT;
+        w.cloud = cloudT;
+        w.overcast = overcastT;
+        if (snow && rainT > 0.2) w.snowCover = Math.max(w.snowCover, w.minSnow || 0.45);
+    }
+}
+
+// Apaga el clima real y devuelve el paisaje a la simulación automática.
+function clearRealWeather(w) {
+    if (!w) return;
+    w.liveWeather = false;
+    w.cloud = w.cloudTarget = -1;
+    w.overcast = w.overcastTarget = 0;
+    w.storm = false;
+    w.fogTarget = 0;
+    w.rainTarget = w.scene === "cyber" ? 0.7 : 0;
+    w.timers.weather = 60;
 }
 
 // Simula un rato para que la escena no arranque vacía.
@@ -1846,12 +2014,13 @@ function drawAmbient(ctx, w, P, t) {
     var src = sun || moon;
     // Fuera de la ciudad, el brillo solo aparece si el sol o la luna se ven (no tras un cerro).
     if (src && w.scene !== "city" && src.y >= w.sky[clamp(src.x, 0, W - 1)]) src = null;
-    if (src && P.rain < 0.6) {
+    var veil = P.overcast > 0 ? Math.max(P.rain, P.overcast * 0.85) : P.rain;
+    if (src && veil < 0.6) {
         var gc = sun ? css(mix([255, 246, 214], [255, 170, 110], sun.low)) : "#f4f1dc";
         for (var y = wTop + 1; y < wBot; y += 2) {
             var fade = 1 - (y - wTop) / (wBot - wTop + 10);
             var ww = Math.round((sun ? 2 : 1) + hash2(y, tick) * (sun ? 7 : 4) * fade);
-            ctx.globalAlpha = (sun ? 0.6 : 0.45) * fade * (1 - P.rain);
+            ctx.globalAlpha = (sun ? 0.6 : 0.45) * fade * (1 - veil);
             rect(ctx, src.x - Math.floor(ww / 2) + Math.round(hash2(y + 77, tick) * 4 - 2), y, ww, 1, gc);
         }
         ctx.globalAlpha = 1;
@@ -2305,7 +2474,7 @@ var FLYERS = {
         draw: drawDuster
     },
     skywrite: {
-        ok: function (w, h) { return h > 8 && h < 17.5 && w.rain < 0.05 && w.fog < 0.2; },
+        ok: function (w, h) { return h > 8 && h < 17.5 && w.rain < 0.05 && w.fog < 0.2 && (w.overcast || 0) < 0.65; },
         make: makeSkywrite,
         step: stepSkywrite,
         draw: drawSkywrite

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import "scene.js" as Scene
 
 // Página de ajustes del fondo (Configurar escritorio y fondo → Pixel City). La ventana de Plasma no
 // desplaza los ajustes de los fondos, así que la página trae su propia zona desplazable (como el fondo
@@ -42,6 +43,161 @@ Item {
     property bool cfg_SeasonsDefault: true
     property bool cfg_Mouse
     property bool cfg_MouseDefault: true
+    property bool cfg_RealWeather
+    property bool cfg_RealWeatherDefault: false
+    property string cfg_Location
+    property string cfg_LocationDefault: ""
+    onCfg_LocationChanged: if (locField && locField.text !== cfg_Location) locField.text = cfg_Location
+
+    property bool testingWeather: false
+    property string weatherStatus: ""
+    property int testReqId: 0
+    property var testGeoSource: null
+
+    Component.onDestruction: stopTestGeo()
+
+    function stopTestGeo() {
+        testGeoTimeout.stop()
+        if (testGeoSource) {
+            try { testGeoSource.active = false; testGeoSource.destroy() } catch (e) {}
+            testGeoSource = null
+        }
+    }
+
+    function testHttpJson(url, reqId, ok, fail) {
+        var xhr = new XMLHttpRequest()
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (reqId !== page.testReqId) return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try { ok(JSON.parse(xhr.responseText)); return } catch (e) {}
+            }
+            fail()
+        }
+        try { xhr.open("GET", url); xhr.send() } catch (e) { fail() }
+    }
+
+    function testWeather() {
+        stopTestGeo()
+        page.testReqId++
+        var reqId = page.testReqId
+        page.testingWeather = true
+        page.weatherStatus = "Consultando…"
+        var q = (page.cfg_Location || "").trim()
+
+        function doneErr(msg) {
+            if (reqId !== page.testReqId) return
+            page.testingWeather = false
+            page.weatherStatus = msg
+        }
+        function fetchNow(lat, lon, label) {
+            var u = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4)
+                + "&longitude=" + lon.toFixed(4)
+                + "&current=weather_code,cloud_cover,temperature_2m&timezone=auto"
+            testHttpJson(u, reqId, function (d) {
+                var cur = d && d.current
+                if (!cur || cur.weather_code === undefined) {
+                    doneErr("No se pudo leer el clima.")
+                    return
+                }
+                var desc = Scene.describeWeather(cur.weather_code, cur.cloud_cover)
+                var temp = cur.temperature_2m !== undefined && cur.temperature_2m !== null
+                    ? " (" + Math.round(cur.temperature_2m) + " °C)" : ""
+                page.testingWeather = false
+                page.weatherStatus = label + " · " + desc + temp
+            }, function () {
+                doneErr("No se pudo consultar el clima (revisa tu conexión).")
+            })
+        }
+        function byIp() {
+            testHttpJson("https://get.geojs.io/v1/ip/geo.json", reqId, function (d) {
+                var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude)
+                if (!isNaN(lat) && !isNaN(lon)) {
+                    var place = (d.city ? d.city + (d.country ? ", " + d.country : "") : "Tu ubicación")
+                    fetchNow(lat, lon, place)
+                    return
+                }
+                byIpFallback()
+            }, byIpFallback)
+        }
+        function byIpFallback() {
+            testHttpJson("https://ipwho.is/", reqId, function (d) {
+                var lat = parseFloat(d && d.latitude), lon = parseFloat(d && d.longitude)
+                if (d && d.success !== false && !isNaN(lat) && !isNaN(lon)) {
+                    var place = (d.city ? d.city + (d.country ? ", " + d.country : "") : "Tu ubicación")
+                    fetchNow(lat, lon, place)
+                    return
+                }
+                doneErr("No se pudo detectar tu ubicación.")
+            }, function () {
+                doneErr("No se pudo detectar tu ubicación (revisa tu conexión).")
+            })
+        }
+
+        if (q.length > 0) {
+            var m = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/)
+            if (m) {
+                var lat = parseFloat(m[1]), lon = parseFloat(m[2])
+                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+                    fetchNow(lat, lon, lat.toFixed(2) + ", " + lon.toFixed(2))
+                    return
+                }
+            }
+            var gurl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q) + "&count=1&language=es&format=json"
+            testHttpJson(gurl, reqId, function (d) {
+                var r = d && d.results && d.results[0]
+                if (r && !isNaN(r.latitude) && !isNaN(r.longitude)) {
+                    var label = r.name + (r.country ? ", " + r.country : "")
+                    fetchNow(r.latitude, r.longitude, label)
+                } else {
+                    doneErr("No se encontró esa ubicación.")
+                }
+            }, function () {
+                doneErr("No se pudo buscar la ubicación (revisa tu conexión).")
+            })
+            return
+        }
+
+        // Automática: intenta ubicación del dispositivo (QtPositioning) y si no responde, usa IP.
+        var src = null
+        try {
+            src = Qt.createQmlObject('import QtPositioning; PositionSource { active: false; updateInterval: 60000; readonly property int noError: PositionSource.NoError }', page, 'testGeoSource')
+        } catch (e) { src = null }
+        if (!src || src.valid === false) {
+            if (src) { try { src.destroy() } catch (e2) {} }
+            byIp()
+            return
+        }
+        var settled = false
+        function fallback() {
+            if (settled) return
+            settled = true
+            stopTestGeo()
+            if (reqId === page.testReqId) byIp()
+        }
+        function checkCoord() {
+            var c = src.position && src.position.coordinate
+            if (!settled && c && !isNaN(c.latitude) && !isNaN(c.longitude) && (c.latitude !== 0 || c.longitude !== 0)) {
+                settled = true
+                stopTestGeo()
+                if (reqId === page.testReqId)
+                    fetchNow(c.latitude, c.longitude, "Ubicación del dispositivo")
+            }
+        }
+        page.testGeoSource = src
+        testGeoTimeout.fallbackFn = fallback
+        testGeoTimeout.restart()
+        src.positionChanged.connect(checkCoord)
+        src.sourceErrorChanged.connect(function () { if (src.sourceError !== src.noError) fallback() })
+        try { src.active = true; src.update(); checkCoord() } catch (e3) { fallback() }
+    }
+
+    Timer {
+        id: testGeoTimeout
+        interval: 5000
+        property var fallbackFn: null
+        onTriggered: if (fallbackFn) fallbackFn()
+    }
 
     readonly property var scenes: [
         { id: "city", text: "Ciudad junto al agua" },
@@ -168,6 +324,55 @@ Item {
                     toolTipText: "Con más definición la escena tiene más detalle (en la ciudad, más edificios) y la gente se ve "
                         + "más chica. Usa algo más de CPU. Al cambiarla se genera de nuevo la escena."
                 }
+            }
+
+            // ----- Clima -----
+
+            Item { Kirigami.FormData.isSection: true }
+
+            RowLayout {
+                Kirigami.FormData.label: "Clima:"
+                QQC2.CheckBox {
+                    text: "Adaptar al clima real de tu ubicación"
+                    checked: page.cfg_RealWeather
+                    onToggled: page.cfg_RealWeather = checked
+                }
+                Help {
+                    toolTipText: "Consulta el clima actual (Open-Meteo) cada 15 minutos para adaptar el cielo, las nubes, "
+                        + "la lluvia, la nieve, las tormentas y la neblina. Desactivado usa el clima simulado sin conexión."
+                }
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: "Ubicación:"
+                Layout.fillWidth: true
+                QQC2.TextField {
+                    id: locField
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                    enabled: page.cfg_RealWeather
+                    text: page.cfg_Location
+                    placeholderText: "Automática (o escribe una ciudad)"
+                    onTextEdited: page.cfg_Location = text
+                }
+                QQC2.Button {
+                    text: "Probar"
+                    icon.name: "find-location"
+                    enabled: page.cfg_RealWeather && !page.testingWeather
+                    onClicked: page.testWeather()
+                }
+                Help {
+                    toolTipText: "Déjalo vacío para detectar la ubicación del dispositivo automáticamente (con respaldo por IP), "
+                        + "o escribe una ciudad (ej. Ciudad de México, Madrid) o coordenadas (lat, lon)."
+                }
+            }
+
+            QQC2.Label {
+                visible: page.cfg_RealWeather && page.weatherStatus !== ""
+                text: page.weatherStatus
+                opacity: 0.75
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
             }
 
             // ----- Qué se muestra -----

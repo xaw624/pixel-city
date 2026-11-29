@@ -45,6 +45,18 @@
       "Muy alta · pixeles finos (540 líneas)"
     ]
   },
+  "realweather": {
+    "type": "checkbox",
+    "value": false,
+    "text": "Adaptar al clima real de tu ubicación",
+    "help": "Consulta el clima actual (Open-Meteo) cada 15 minutos para adaptar cielo, nubes, lluvia, nieve, tormentas y neblina."
+  },
+  "location": {
+    "type": "textbox",
+    "value": "",
+    "text": "Ubicación (vacío = automática)",
+    "help": "Déjalo vacío para detectar la ubicación automáticamente, o escribe una ciudad (ej. Madrid) o coordenadas (lat, lon)."
+  },
   "flyers": {
     "type": "checkbox",
     "value": true,

@@ -25,8 +25,10 @@ if (q.has("date")) { var dm = q.get("date").split("-"), fd = new Date(); fd.setM
 var fixedHour = q.has("hour") ? +q.get("hour") : null;
 function hourNow() { var d = new Date(); return fixedHour !== null ? fixedHour : d.getHours() + d.getMinutes() / 60; }
 if (q.has("rain")) { world.rain = world.rainTarget = +q.get("rain"); world.timers.weather = 1e9; }
-// weather=clear|rain|storm|snow|fog|rainbow|fireworks fija un escenario de clima.
+// weather=clear|sunny|partly|cloudy|rain|storm|snow|fog|rainbow|fireworks|aurora fija un escenario de clima.
 if (q.has("weather")) setWeather(world, q.get("weather"));
+// wmo=código&cloud=0..100 prueba el mapeo de clima real (Open-Meteo WMO).
+if (q.has("wmo")) applyRealWeather(world, { code: +q.get("wmo"), cloud: q.has("cloud") ? +q.get("cloud") : null }, true);
 
 function layer(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 var sky = layer(W, H), clouds = layer(W * 2, H), city = layer(W, H), ambient = layer(W, H), life = layer(W, H), front = layer(W, H);

@@ -69,6 +69,16 @@
       <label>Interactuar con el ratón</label>
       <default>true</default>
     </entry>
+    <!-- Adaptar el clima de la escena al clima real de la ubicación del dispositivo (consulta Open-Meteo). -->
+    <entry name="RealWeather" type="Bool">
+      <label>Usar clima real</label>
+      <default>false</default>
+    </entry>
+    <!-- Ubicación manual para el clima real (ciudad o "lat, lon"). Vacío = detección automática. -->
+    <entry name="Location" type="String">
+      <label>Ubicación</label>
+      <default></default>
+    </entry>
     <!-- Canal de órdenes de los atajos de teclado ("nombre marca"); lo escribe el comando pixelcity. -->
     <entry name="Command" type="String">
       <label>Última orden</label>
