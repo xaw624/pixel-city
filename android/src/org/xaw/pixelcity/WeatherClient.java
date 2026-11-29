@@ -1,0 +1,235 @@
+package org.xaw.pixelcity;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class WeatherClient {
+    private static final Pattern COORD_RE =
+        Pattern.compile("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*$");
+
+    public static final class Result {
+        public final int code;
+        public final double cloud;
+        public final double snowfall;
+        public final double temp;
+        public final String place;
+        public final String description;
+
+        public Result(int code, double cloud, double snowfall, double temp, String place) {
+            this.code = code;
+            this.cloud = cloud;
+            this.snowfall = snowfall;
+            this.temp = temp;
+            this.place = place;
+            this.description = describeWeather(code, cloud);
+        }
+    }
+
+    public interface Callback {
+        void onSuccess(Result result);
+        void onError(String message);
+    }
+
+    private static final class Coords {
+        final double lat;
+        final double lon;
+        final String label;
+        Coords(double lat, double lon, String label) {
+            this.lat = lat;
+            this.lon = lon;
+            this.label = label;
+        }
+    }
+
+    public static String describeWeather(int c, double cloudPct) {
+        if (c == 0) return "Despejado";
+        if (c == 1) return "Mayormente despejado";
+        if (c == 2) return "Parcialmente nublado";
+        if (c == 3) return "Nublado";
+        if (c == 45 || c == 48) return "Neblina";
+        if (c >= 51 && c <= 57) return "Llovizna";
+        if (c == 61 || c == 66 || c == 80) return "Lluvia ligera";
+        if (c == 63 || c == 81) return "Lluvia moderada";
+        if (c == 65 || c == 67 || c == 82) return "Lluvia intensa";
+        if (c == 71 || c == 77 || c == 85) return "Nieve ligera";
+        if (c == 73) return "Nieve";
+        if (c == 75 || c == 86) return "Nevada intensa";
+        if (c >= 95) return "Tormenta eléctrica";
+        if (cloudPct < 20) return "Despejado";
+        if (cloudPct < 65) return "Parcialmente nublado";
+        return "Nublado";
+    }
+
+    public static void fetchAsync(final Context ctx, final String manualLocation, final Callback cb) {
+        final Context appCtx = ctx.getApplicationContext();
+        final Handler main = new Handler(Looper.getMainLooper());
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Coords coords = resolveCoords(appCtx, manualLocation == null ? "" : manualLocation.trim());
+                    if (coords == null) {
+                        postError(main, cb, "No se pudo detectar la ubicación.");
+                        return;
+                    }
+                    String url = String.format(Locale.US,
+                        "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+                            + "&current=weather_code,cloud_cover,precipitation,snowfall,temperature_2m&timezone=auto",
+                        coords.lat, coords.lon);
+                    JSONObject root = getJson(url);
+                    JSONObject cur = root != null ? root.optJSONObject("current") : null;
+                    if (cur == null || !cur.has("weather_code")) {
+                        postError(main, cb, "No se pudo leer el clima.");
+                        return;
+                    }
+                    final Result res = new Result(
+                        cur.optInt("weather_code", 0),
+                        cur.optDouble("cloud_cover", 0),
+                        cur.optDouble("snowfall", 0),
+                        cur.optDouble("temperature_2m", Double.NaN),
+                        coords.label
+                    );
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            cb.onSuccess(res);
+                        }
+                    });
+                } catch (Exception e) {
+                    postError(main, cb, "No se pudo consultar el clima (revisa tu conexión).");
+                }
+            }
+        }, "PixelCityWeather");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void postError(Handler main, final Callback cb, final String msg) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                cb.onError(msg);
+            }
+        });
+    }
+
+    private static Coords resolveCoords(Context ctx, String query) throws Exception {
+        if (!query.isEmpty()) {
+            Matcher m = COORD_RE.matcher(query);
+            if (m.matches()) {
+                double lat = Double.parseDouble(m.group(1));
+                double lon = Double.parseDouble(m.group(2));
+                if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+                    return new Coords(lat, lon, String.format(Locale.US, "%.2f, %.2f", lat, lon));
+                }
+            }
+            String gurl = "https://geocoding-api.open-meteo.com/v1/search?name="
+                + URLEncoder.encode(query, "UTF-8") + "&count=1&language=es&format=json";
+            JSONObject g = getJson(gurl);
+            JSONArray arr = g != null ? g.optJSONArray("results") : null;
+            if (arr != null && arr.length() > 0) {
+                JSONObject r = arr.getJSONObject(0);
+                String name = r.optString("name", query);
+                String country = r.optString("country", "");
+                String label = country.isEmpty() ? name : (name + ", " + country);
+                return new Coords(r.getDouble("latitude"), r.getDouble("longitude"), label);
+            }
+            return null;
+        }
+
+        // 1. Intenta la última ubicación conocida del dispositivo (si el usuario concedió permiso).
+        Coords dev = getDeviceLocation(ctx);
+        if (dev != null) return dev;
+
+        // 2. Respaldo automático por IP.
+        try {
+            JSONObject d = getJson("https://get.geojs.io/v1/ip/geo.json");
+            if (d != null && d.has("latitude") && d.has("longitude")) {
+                double lat = Double.parseDouble(d.getString("latitude"));
+                double lon = Double.parseDouble(d.getString("longitude"));
+                String city = d.optString("city", "");
+                String country = d.optString("country", "");
+                String label = city.isEmpty() ? "Tu ubicación" : (country.isEmpty() ? city : city + ", " + country);
+                return new Coords(lat, lon, label);
+            }
+        } catch (Exception ignored) {
+        }
+
+        try {
+            JSONObject d = getJson("https://ipwho.is/");
+            if (d != null && d.optBoolean("success", true) && d.has("latitude") && d.has("longitude")) {
+                double lat = d.getDouble("latitude");
+                double lon = d.getDouble("longitude");
+                String city = d.optString("city", "");
+                String country = d.optString("country", "");
+                String label = city.isEmpty() ? "Tu ubicación" : (country.isEmpty() ? city : city + ", " + country);
+                return new Coords(lat, lon, label);
+            }
+        } catch (Exception ignored) {
+        }
+
+        return null;
+    }
+
+    private static Coords getDeviceLocation(Context ctx) {
+        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
+        try {
+            LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return null;
+            String[] providers = new String[] { "fused", LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER };
+            Location best = null;
+            for (String p : providers) {
+                try {
+                    Location loc = lm.getLastKnownLocation(p);
+                    if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                        best = loc;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            if (best != null && (best.getLatitude() != 0 || best.getLongitude() != 0)) {
+                return new Coords(best.getLatitude(), best.getLongitude(), "Ubicación del dispositivo");
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static JSONObject getJson(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestMethod("GET");
+        conn.setRequestProperty("User-Agent", "PixelCity-Android/1.4");
+        try {
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return new JSONObject(sb.toString());
+        } finally {
+            conn.disconnect();
+        }
+    }
+}

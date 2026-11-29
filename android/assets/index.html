@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pixel City</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #0b1030; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+</style>
+</head>
+<body>
+<canvas id="out"></canvas>
+<script src="scene.js"></script>
+<script>
+// Pixel City para Android (Live Wallpaper).
+// En pantallas verticales genera una escena panorámica (~16:9) y desplaza la cámara suavemente
+// según el deslizamiento entre escritorios (setScroll) para que los edificios, anuncios y escenarios
+// se vean con proporciones reales.
+var SCENE_IDS = ["city", "beach", "mountain", "village", "farm", "cyber"];
+var LEVELS = [216, 270, 360, 540];
+var ROTATIONS = ["off", "15min", "hour", "day", "season"];
+var SPEEDS = [12, 8, 6];
+
+var q = new URLSearchParams(location.search);
+var cfg = {
+  scene: SCENE_IDS.indexOf(q.get("scene")) >= 0 ? q.get("scene") : "city",
+  lines: LEVELS.indexOf(+q.get("lines")) >= 0 ? +q.get("lines") : 270,
+  rotate: ROTATIONS.indexOf(q.get("rotate")) >= 0 ? q.get("rotate") : "off",
+  city: Math.max(0, Math.floor(+q.get("city") || 0)),
+  fps: SPEEDS.indexOf(+q.get("fps")) >= 0 ? +q.get("fps") : 12,
+  touch: q.get("touch") !== "0",
+  staticMode: q.get("static") === "1",
+  isLock: q.get("lock") === "1",
+  realweather: q.get("realweather") === "1",
+  noflash: q.get("noflash") === "1",
+  clock12: q.get("clock12") === "1",
+  flyers: q.get("flyers") !== "0",
+  jets: q.get("jets") !== "0",
+  oddities: q.get("oddities") !== "0",
+  seasons: q.get("seasons") !== "0"
+};
+
+// Lee la configuración inicial del puente nativo antes del primer dibujado.
+function loadNativeConfig() {
+  if (typeof AndroidBridge === "undefined" || !AndroidBridge.getConfig) return;
+  try {
+    var d = JSON.parse(AndroidBridge.getConfig());
+    mergeConfig(d, false);
+  } catch (e) {}
+}
+
+function mergeConfig(d, trigger) {
+  if (!d) return;
+  var oldSceneKey = cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
+  var oldFps = cfg.fps;
+  var oldReal = cfg.realweather;
+  var oldStatic = cfg.staticMode;
+  var oldLock = cfg.isLock;
+  if (SCENE_IDS.indexOf(d.scene) >= 0) cfg.scene = d.scene;
+  if (LEVELS.indexOf(+d.lines) >= 0) cfg.lines = +d.lines;
+  if (ROTATIONS.indexOf(d.rotate) >= 0) cfg.rotate = d.rotate;
+  if (d.city !== undefined) cfg.city = Math.max(0, Math.floor(+d.city || 0));
+  if (SPEEDS.indexOf(+d.fps) >= 0) cfg.fps = +d.fps;
+  if (d.touch !== undefined) cfg.touch = !!d.touch;
+  if (d.staticMode !== undefined) cfg.staticMode = !!d.staticMode;
+  if (d.isLock !== undefined) cfg.isLock = !!d.isLock;
+  if (d.realweather !== undefined) cfg.realweather = !!d.realweather;
+  if (d.noflash !== undefined) cfg.noflash = !!d.noflash;
+  if (d.clock12 !== undefined) cfg.clock12 = !!d.clock12;
+  if (d.flyers !== undefined) cfg.flyers = !!d.flyers;
+  if (d.jets !== undefined) cfg.jets = !!d.jets;
+  if (d.oddities !== undefined) cfg.oddities = !!d.oddities;
+  if (d.seasons !== undefined) cfg.seasons = !!d.seasons;
+  if (!trigger) return;
+  if (cfg.fps !== oldFps) setFps(cfg.fps);
+  applyOptions();
+  if (!cfg.realweather && oldReal) {
+    realWeatherData = null;
+    if (world) { clearRealWeather(world); repaintStatic(); compose(); }
+  }
+  var newSceneKey = cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
+  if (newSceneKey !== oldSceneKey) {
+    clearTimeout(rebuildTimer);
+    rebuild();
+  } else if (cfg.isLock !== oldLock || cfg.staticMode !== oldStatic) {
+    if (cfg.isLock || !userScrolled) scrollX = targetScrollX = focusNorm();
+    if (world) {
+      lastStep = now();
+      repaintStatic();
+      drawAmbient(ambient.getContext("2d"), world, P, lastStep);
+      drawLife(life.getContext("2d"), world, P, lastStep);
+      compose();
+    }
+  }
+}
+
+var builtScene = "";
+var out = document.getElementById("out"), octx = out.getContext("2d");
+var world = null, P = null, lw = 0, lh = 0, vw = 0;
+var cloudOff = 0, lastStep = 0, paused = false;
+var scrollX = 0.5, targetScrollX = 0.5, userScrolled = false, firstScrollVal = null;
+var realWeatherData = null;
+var sky, clouds, city, ambient, life, front;
+
+// Punto de interés principal de cada escenario (en pixeles de arte) para que en vertical
+// siempre se vean la cabaña, el faro, el granero, el árbol navideño o el holograma.
+function heroX(w) {
+  if (!w) return lw / 2;
+  if (w.cabin) return w.cabin.x - w.cabin.side * 12;
+  if (w.lighthouse) return w.lighthouse.x + (w.cape && w.cape.side < 0 ? 34 : -34);
+  if (w.barn) return w.barn.x + Math.round(w.barn.w / 2);
+  if (w.xtree) return w.pond ? Math.round((w.xtree.x + w.pond.x) / 2) : w.xtree.x;
+  if (w.holo) return w.holo.x;
+  if (w.bigAds && w.bigAds.length) return w.bigAds[0].x + Math.round(w.bigAds[0].w / 2);
+  return lw / 2;
+}
+
+function focusNorm() {
+  var maxPan = Math.max(0, lw - vw);
+  if (maxPan <= 0) return 0.5;
+  return Math.max(0, Math.min(1, (heroX(world) - vw / 2) / maxPan));
+}
+
+function isFrozen() { return paused || cfg.staticMode; }
+
+function now() { return Date.now() / 1000; }
+function hourNow() {
+  if (q.has("hour")) return +q.get("hour");
+  var d = new Date();
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+}
+function currentScene() {
+  if (cfg.rotate === "15min") return SCENE_IDS[Math.floor(Date.now() / 900000) % SCENE_IDS.length];
+  return sceneFor(cfg.rotate, cfg.scene, new Date());
+}
+function applyOptions() {
+  if (world) setOptions(world, {
+    noFlash: cfg.noflash, clock12: cfg.clock12, flyers: cfg.flyers,
+    jets: cfg.jets, oddities: cfg.oddities, seasons: cfg.seasons
+  });
+}
+function layer(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+function cameraX() {
+  var maxPan = Math.max(0, lw - vw);
+  return Math.round(scrollX * maxPan);
+}
+
+function rebuild() {
+  var W = innerWidth, H = innerHeight;
+  if (W < 32 || H < 32) return;
+  lh = cfg.lines;
+  vw = Math.max(64, Math.ceil(W / H * lh));
+  // En vertical generamos el panorama completo (~16:9) para explorar la escena al deslizar pantallas.
+  lw = Math.max(vw, Math.round(lh * 1.78));
+  sky = layer(lw, lh); clouds = layer(lw * 2, lh); city = layer(lw, lh);
+  ambient = layer(lw, lh); life = layer(lw, lh); front = layer(lw, lh);
+  out.width = vw; out.height = lh;
+  octx.imageSmoothingEnabled = false;
+  builtScene = currentScene();
+  world = create(lw, lh, 20251115 + cfg.city, { scene: builtScene });
+  applyOptions();
+  if (q.has("wmo")) {
+    realWeatherData = { code: +q.get("wmo"), cloud: q.has("cloud") ? +q.get("cloud") : null, snowfall: 0 };
+  }
+  if ((cfg.realweather || q.has("wmo")) && realWeatherData) {
+    applyRealWeather(world, realWeatherData, true);
+  }
+  P = palette(world, hourNow());
+  warmup(world, P.hour, P);
+  if (cfg.isLock || !userScrolled) {
+    scrollX = targetScrollX = focusNorm();
+  }
+  cloudOff = 0;
+  lastStep = now();
+  repaintStatic();
+  drawAmbient(ambient.getContext("2d"), world, P, now());
+  drawLife(life.getContext("2d"), world, P, now());
+  compose();
+}
+
+function repaintStatic() {
+  if (!world) return;
+  var t = now();
+  P = palette(world, hourNow());
+  drawSky(sky.getContext("2d"), world, P);
+  drawClouds(clouds.getContext("2d"), world, P);
+  drawCity(city.getContext("2d"), world, P, t);
+  drawFront(front.getContext("2d"), world, P);
+}
+
+function compose() {
+  if (!world) return;
+  var cx = cameraX();
+  var clx = (cloudOff + cx) % lw;
+  octx.clearRect(0, 0, vw, lh);
+  octx.drawImage(sky, -cx, 0);
+  octx.drawImage(clouds, -clx, 0);
+  octx.drawImage(city, -cx, 0);
+  octx.drawImage(ambient, -cx, 0);
+  octx.drawImage(life, -cx, 0);
+  octx.drawImage(front, -cx, 0);
+}
+
+function lifeTick() {
+  if (!world || isFrozen()) return;
+  var t = now();
+  var dt = Math.min(t - lastStep, 0.5);
+  lastStep = t;
+  // Suaviza el desplazamiento panorámico al cambiar de pantalla de inicio.
+  var ds = targetScrollX - scrollX;
+  if (Math.abs(ds) > 0.001) scrollX += ds * Math.min(1, dt * 10);
+  else scrollX = targetScrollX;
+  step(world, dt, P.hour, P);
+  drawLife(life.getContext("2d"), world, P, t);
+  compose();
+}
+var lifeTimer = setInterval(lifeTick, Math.round(1000 / cfg.fps));
+function setFps(f) {
+  cfg.fps = f;
+  clearInterval(lifeTimer);
+  lifeTimer = setInterval(lifeTick, Math.round(1000 / f));
+}
+
+setInterval(function () {
+  if (world && cfg.rotate !== "off" && currentScene() !== builtScene) scheduleRebuild();
+}, 60000);
+setInterval(function () {
+  if (world && !isFrozen()) drawAmbient(ambient.getContext("2d"), world, P, now());
+}, 250);
+setInterval(function () {
+  if (world && !isFrozen()) cloudOff = (cloudOff + 1) % lw;
+}, 3000);
+setInterval(function () {
+  if (world && !paused) {
+    repaintStatic();
+    if (cfg.staticMode) {
+      drawAmbient(ambient.getContext("2d"), world, P, now());
+      drawLife(life.getContext("2d"), world, P, now());
+      compose();
+    }
+  }
+}, 30000);
+
+var rebuildTimer = 0;
+function scheduleRebuild() {
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(rebuild, 120);
+}
+
+// Funciones invocadas desde Java (PixelCityWallpaperService).
+window.applyConfig = function (d) { mergeConfig(d, true); };
+window.setPaused = function (p) {
+  p = !!p;
+  if (p === paused) return;
+  paused = p;
+  if (!paused && world) {
+    lastStep = now();
+    repaintStatic();
+    drawAmbient(ambient.getContext("2d"), world, P, lastStep);
+    drawLife(life.getContext("2d"), world, P, lastStep);
+    compose();
+  }
+};
+window.setScroll = function (xOffset, hasScroll) {
+  if (cfg.isLock || !hasScroll || typeof xOffset !== "number" || isNaN(xOffset)) {
+    targetScrollX = focusNorm();
+    if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
+    return;
+  }
+  var x = Math.max(0, Math.min(1, xOffset));
+  // Si el lanzador nunca mueve el desplazamiento (como One UI sin scroll), mantenemos el encuadre
+  // centrado en el punto de interés (cabaña, faro, granero...).
+  if (firstScrollVal === null) {
+    firstScrollVal = x;
+    targetScrollX = focusNorm();
+    return;
+  }
+  if (!userScrolled && Math.abs(x - firstScrollVal) < 0.01) {
+    targetScrollX = focusNorm();
+    return;
+  }
+  userScrolled = true;
+  targetScrollX = x;
+  if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
+};
+window.onTap = function (normX, normY) {
+  if (!world || !cfg.touch || isFrozen()) return;
+  var ax = cameraX() + normX * vw;
+  var ay = normY * lh;
+  poke(world, ax, ay);
+  drawLife(life.getContext("2d"), world, P, now());
+  compose();
+};
+window.applyNativeWeather = function (code, cloud, snowfall) {
+  if (!cfg.realweather) return;
+  var first = !realWeatherData;
+  realWeatherData = { code: code, cloud: cloud, snowfall: snowfall || 0 };
+  if (world) {
+    applyRealWeather(world, realWeatherData, first);
+    repaintStatic();
+    compose();
+  }
+};
+window.clearNativeWeather = function () {
+  realWeatherData = null;
+  if (world) {
+    clearRealWeather(world);
+    repaintStatic();
+    compose();
+  }
+};
+
+// La visibilidad la controla Java vía setPaused() en WallpaperService.Engine.onVisibilityChanged;
+// no escuchamos document.visibilitychange porque en VirtualDisplay puede quedarse en hidden=true.
+addEventListener("resize", scheduleRebuild);
+loadNativeConfig();
+rebuild();
+</script>
+</body>
+</html>
