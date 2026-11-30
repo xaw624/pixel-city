@@ -23,6 +23,7 @@ var ROTATIONS = ["off", "15min", "hour", "day", "season"];
 var SPEEDS = [12, 8, 6];
 
 var q = new URLSearchParams(location.search);
+var previewAspect = +(q.get("previewAspect") || 0); // > 0 en la vista previa de ajustes: dibuja el marco vertical
 var cfg = {
   scene: SCENE_IDS.indexOf(q.get("scene")) >= 0 ? q.get("scene") : "city",
   lines: LEVELS.indexOf(+q.get("lines")) >= 0 ? +q.get("lines") : 270,
@@ -31,6 +32,8 @@ var cfg = {
   fps: SPEEDS.indexOf(+q.get("fps")) >= 0 ? +q.get("fps") : 12,
   touch: q.get("touch") !== "0",
   staticMode: q.get("static") === "1",
+  cropMode: q.get("cropMode") === "custom" ? "custom" : "auto",
+  cropPos: q.has("cropPos") ? Math.max(0, Math.min(1, +q.get("cropPos"))) : 0.5,
   isLock: q.get("lock") === "1",
   realweather: q.get("realweather") === "1",
   noflash: q.get("noflash") === "1",
@@ -57,6 +60,7 @@ function mergeConfig(d, trigger) {
   var oldReal = cfg.realweather;
   var oldStatic = cfg.staticMode;
   var oldLock = cfg.isLock;
+  var oldCrop = cfg.cropMode + "|" + cfg.cropPos;
   if (SCENE_IDS.indexOf(d.scene) >= 0) cfg.scene = d.scene;
   if (LEVELS.indexOf(+d.lines) >= 0) cfg.lines = +d.lines;
   if (ROTATIONS.indexOf(d.rotate) >= 0) cfg.rotate = d.rotate;
@@ -64,6 +68,8 @@ function mergeConfig(d, trigger) {
   if (SPEEDS.indexOf(+d.fps) >= 0) cfg.fps = +d.fps;
   if (d.touch !== undefined) cfg.touch = !!d.touch;
   if (d.staticMode !== undefined) cfg.staticMode = !!d.staticMode;
+  if (d.cropMode === "custom" || d.cropMode === "auto") cfg.cropMode = d.cropMode;
+  if (typeof d.cropPos === "number" && !isNaN(d.cropPos)) cfg.cropPos = Math.max(0, Math.min(1, d.cropPos));
   if (d.isLock !== undefined) cfg.isLock = !!d.isLock;
   if (d.realweather !== undefined) cfg.realweather = !!d.realweather;
   if (d.noflash !== undefined) cfg.noflash = !!d.noflash;
@@ -80,11 +86,13 @@ function mergeConfig(d, trigger) {
     if (world) { clearRealWeather(world); repaintStatic(); compose(); }
   }
   var newSceneKey = cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
+  var newCrop = cfg.cropMode + "|" + cfg.cropPos;
   if (newSceneKey !== oldSceneKey) {
     clearTimeout(rebuildTimer);
     rebuild();
-  } else if (cfg.isLock !== oldLock || cfg.staticMode !== oldStatic) {
-    if (cfg.isLock || !userScrolled) scrollX = targetScrollX = focusNorm();
+  } else if (cfg.isLock !== oldLock || cfg.staticMode !== oldStatic || newCrop !== oldCrop) {
+    if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
+    else if (cfg.isLock || !userScrolled) scrollX = targetScrollX = focusNorm();
     if (world) {
       lastStep = now();
       repaintStatic();
@@ -169,7 +177,9 @@ function rebuild() {
   }
   P = palette(world, hourNow());
   warmup(world, P.hour, P);
-  if (cfg.isLock || !userScrolled) {
+  if (cfg.cropMode === "custom") {
+    scrollX = targetScrollX = cfg.cropPos;
+  } else if (cfg.isLock || !userScrolled) {
     scrollX = targetScrollX = focusNorm();
   }
   cloudOff = 0;
@@ -201,6 +211,24 @@ function compose() {
   octx.drawImage(ambient, -cx, 0);
   octx.drawImage(life, -cx, 0);
   octx.drawImage(front, -cx, 0);
+
+  // En la vista previa 16:9 de los ajustes dibujamos el marco exacto del recorte vertical móvil.
+  if (previewAspect > 0 && vw > lh * previewAspect) {
+    var sliceW = Math.max(40, Math.round(lh * previewAspect));
+    var maxPan = Math.max(0, lw - sliceW);
+    var norm = cfg.cropMode === "custom"
+      ? cfg.cropPos
+      : Math.max(0, Math.min(1, (heroX(world) - sliceW / 2) / Math.max(1, maxPan)));
+    var sx = Math.round(norm * maxPan) - cx;
+    octx.fillStyle = "rgba(8, 11, 24, 0.56)";
+    if (sx > 0) octx.fillRect(0, 0, sx, lh);
+    if (sx + sliceW < vw) octx.fillRect(sx + sliceW, 0, vw - (sx + sliceW), lh);
+    octx.fillStyle = "#ffd97a";
+    octx.fillRect(sx, 0, sliceW, 2);
+    octx.fillRect(sx, lh - 2, sliceW, 2);
+    octx.fillRect(sx, 0, 2, lh);
+    octx.fillRect(sx + sliceW - 2, 0, 2, lh);
+  }
 }
 
 function lifeTick() {
@@ -264,6 +292,11 @@ window.setPaused = function (p) {
   }
 };
 window.setScroll = function (xOffset, hasScroll) {
+  if (cfg.cropMode === "custom") {
+    scrollX = targetScrollX = cfg.cropPos;
+    if (cfg.staticMode && world) compose();
+    return;
+  }
   if (cfg.isLock || !hasScroll || typeof xOffset !== "number" || isNaN(xOffset)) {
     targetScrollX = focusNorm();
     if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
@@ -284,6 +317,14 @@ window.setScroll = function (xOffset, hasScroll) {
   userScrolled = true;
   targetScrollX = x;
   if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
+};
+// Actualización fluida al arrastrar el recuadro de recorte 16:9 desde Ajustes.
+window.setCropPreview = function (mode, pos) {
+  cfg.cropMode = mode === "custom" ? "custom" : "auto";
+  if (typeof pos === "number" && !isNaN(pos)) cfg.cropPos = Math.max(0, Math.min(1, pos));
+  if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
+  else scrollX = targetScrollX = focusNorm();
+  if (world) compose();
 };
 window.onTap = function (normX, normY) {
   if (!world || !cfg.touch || isFrozen()) return;

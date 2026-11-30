@@ -18,7 +18,7 @@
         android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <service
             android:name=".PixelCityWallpaperService"

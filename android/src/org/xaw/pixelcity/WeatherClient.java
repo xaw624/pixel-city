@@ -3,6 +3,8 @@ package org.xaw.pixelcity;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.location.Address;
+import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationManager;
 import android.os.Handler;
@@ -15,6 +17,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -136,7 +139,8 @@ public final class WeatherClient {
                 double lat = Double.parseDouble(m.group(1));
                 double lon = Double.parseDouble(m.group(2));
                 if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
-                    return new Coords(lat, lon, String.format(Locale.US, "%.2f, %.2f", lat, lon));
+                    String label = reverseGeocode(ctx, lat, lon);
+                    return new Coords(lat, lon, label);
                 }
             }
             String gurl = "https://geocoding-api.open-meteo.com/v1/search?name="
@@ -146,8 +150,11 @@ public final class WeatherClient {
             if (arr != null && arr.length() > 0) {
                 JSONObject r = arr.getJSONObject(0);
                 String name = r.optString("name", query);
+                String admin = r.optString("admin1", "");
                 String country = r.optString("country", "");
-                String label = country.isEmpty() ? name : (name + ", " + country);
+                String label = name;
+                if (!admin.isEmpty() && !admin.equalsIgnoreCase(name)) label += ", " + admin;
+                if (!country.isEmpty()) label += ", " + country;
                 return new Coords(r.getDouble("latitude"), r.getDouble("longitude"), label);
             }
             return null;
@@ -206,11 +213,52 @@ public final class WeatherClient {
                 }
             }
             if (best != null && (best.getLatitude() != 0 || best.getLongitude() != 0)) {
-                return new Coords(best.getLatitude(), best.getLongitude(), "Ubicación del dispositivo");
+                double lat = best.getLatitude(), lon = best.getLongitude();
+                String label = reverseGeocode(ctx, lat, lon);
+                return new Coords(lat, lon, label);
             }
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    // Traduce coordenadas a nombre legible de ciudad/estado/país (Geocoder de Android + respaldo web).
+    @SuppressWarnings("deprecation")
+    private static String reverseGeocode(Context ctx, double lat, double lon) {
+        try {
+            if (Geocoder.isPresent()) {
+                Geocoder geo = new Geocoder(ctx, new Locale("es"));
+                List<Address> list = geo.getFromLocation(lat, lon, 1);
+                if (list != null && !list.isEmpty()) {
+                    Address a = list.get(0);
+                    String city = a.getLocality();
+                    if (city == null || city.isEmpty()) city = a.getSubAdminArea();
+                    if (city == null || city.isEmpty()) city = a.getAdminArea();
+                    String country = a.getCountryName();
+                    if (city != null && !city.isEmpty()) {
+                        return (country != null && !country.isEmpty()) ? (city + ", " + country) : city;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String url = String.format(Locale.US,
+                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=es",
+                lat, lon);
+            JSONObject d = getJson(url);
+            if (d != null) {
+                String city = d.optString("city", "");
+                if (city.isEmpty()) city = d.optString("locality", "");
+                if (city.isEmpty()) city = d.optString("principalSubdivision", "");
+                String country = d.optString("countryName", "");
+                if (!city.isEmpty()) {
+                    return country.isEmpty() ? city : (city + ", " + country);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return String.format(Locale.US, "%.2f, %.2f", lat, lon);
     }
 
     private static JSONObject getJson(String urlStr) throws Exception {

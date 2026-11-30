@@ -10,10 +10,14 @@ public final class Prefs {
     public static final String KEY_SCENE = "scene";
     public static final String KEY_ROTATE = "rotate";
     public static final String KEY_STATIC_MODE = "static_mode";
+    public static final String KEY_CROP_MODE = "crop_mode";
+    public static final String KEY_CROP_POS = "crop_pos";
     public static final String KEY_LOCK_CUSTOM = "lock_custom";
     public static final String KEY_LOCK_SCENE = "lock_scene";
     public static final String KEY_LOCK_ROTATE = "lock_rotate";
     public static final String KEY_LOCK_STATIC = "lock_static";
+    public static final String KEY_LOCK_CROP_MODE = "lock_crop_mode";
+    public static final String KEY_LOCK_CROP_POS = "lock_crop_pos";
     public static final String KEY_LOCK_INDEX = "lock_index";
     public static final String[] SCENES = { "city", "beach", "mountain", "village", "farm", "cyber" };
     public static final String KEY_CITY = "city";
@@ -88,6 +92,12 @@ public final class Prefs {
             o.put("staticMode", useLock
                 ? sp.getBoolean(KEY_LOCK_STATIC, true)
                 : sp.getBoolean(KEY_STATIC_MODE, false));
+            o.put("cropMode", useLock
+                ? sp.getString(KEY_LOCK_CROP_MODE, "auto")
+                : sp.getString(KEY_CROP_MODE, "auto"));
+            o.put("cropPos", useLock
+                ? sp.getFloat(KEY_LOCK_CROP_POS, 0.5f)
+                : sp.getFloat(KEY_CROP_POS, 0.5f));
             o.put("isLock", isLock);
             o.put("city", sp.getInt(KEY_CITY, 0));
             o.put("lines", sp.getInt(KEY_LINES, 270));
