@@ -3,3 +3,5 @@
 # Las compilaciones debug siempre usan los IDs de prueba oficiales de Google.
 admobAppId=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
 admobBannerId=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+# Opcional: ID de anuncio recompensado para desbloquear escenarios 24 h (si se omite usa ID de prueba)
+admobRewardedId=ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW

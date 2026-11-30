@@ -22,16 +22,25 @@ import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
 import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
-// Gestiona el pago único no consumible "remove_ads" con Google Play Billing v7+.
+// Gestiona múltiples productos de Google Play Billing 8.0+:
+// - Pagos únicos (INAPP): remove_ads, yoli_pro_lifetime, pack_<colección>
+// - Suscripciones (SUBS): yoli_pro_monthly, yoli_pro_yearly
 public final class BillingManager implements PurchasesUpdatedListener {
     private static final String TAG = "YoliBilling";
     public static final String PRODUCT_REMOVE_ADS = BuildConfig.IAP_REMOVE_ADS_ID;
 
     public interface Listener {
-        void onBillingStateChanged(boolean adsRemoved, @Nullable String formattedPrice, boolean canPurchase);
+        void onBillingStateChanged();
         void onBillingMessage(String message);
     }
 
@@ -39,15 +48,25 @@ public final class BillingManager implements PurchasesUpdatedListener {
     private final Listener listener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private BillingClient billingClient;
-    private ProductDetails removeAdsDetails;
-    private boolean adsRemoved;
+
+    private final Set<String> inAppSkus = new HashSet<String>();
+    private final Set<String> subSkus = new HashSet<String>();
+    private final Map<String, ProductDetails> productDetailsMap = new HashMap<String, ProductDetails>();
+    private final Set<String> ownedSkus = new HashSet<String>();
+
     private boolean destroyed = false;
     private int reconnectAttempts = 0;
 
     public BillingManager(Context ctx, Listener listener) {
         this.appContext = ctx.getApplicationContext();
         this.listener = listener;
-        this.adsRemoved = Prefs.isAdsRemoved(appContext);
+        this.ownedSkus.addAll(EntitlementManager.getOwnedSkus(appContext));
+
+        // SKUs base por defecto antes de recibir el catálogo completo.
+        this.inAppSkus.add(PRODUCT_REMOVE_ADS);
+        this.inAppSkus.add(BuildConfig.IAP_PRO_LIFETIME_ID);
+        this.subSkus.add(BuildConfig.SUB_PRO_MONTHLY_ID);
+        this.subSkus.add(BuildConfig.SUB_PRO_YEARLY_ID);
 
         this.billingClient = BillingClient.newBuilder(appContext)
             .setListener(this)
@@ -64,8 +83,61 @@ public final class BillingManager implements PurchasesUpdatedListener {
         connect();
     }
 
+    public void setCatalogSkus(Set<String> newInApp, Set<String> newSubs) {
+        boolean changed = false;
+        if (newInApp != null) {
+            for (String s : newInApp) {
+                if (s != null && !s.trim().isEmpty() && inAppSkus.add(s.trim())) changed = true;
+            }
+        }
+        if (newSubs != null) {
+            for (String s : newSubs) {
+                if (s != null && !s.trim().isEmpty() && subSkus.add(s.trim())) changed = true;
+            }
+        }
+        if (changed && billingClient != null && billingClient.isReady()) {
+            queryAllProductDetails();
+        }
+    }
+
     public boolean isAdsRemoved() {
-        return adsRemoved;
+        return EntitlementManager.isAdsRemoved(appContext);
+    }
+
+    public boolean isPro(@Nullable CatalogModels.CatalogData catalog) {
+        return EntitlementManager.isPro(appContext, catalog);
+    }
+
+    public boolean ownsSku(@Nullable String sku) {
+        if (sku == null || sku.trim().isEmpty()) return false;
+        return ownedSkus.contains(sku.trim()) || EntitlementManager.ownsSku(appContext, sku);
+    }
+
+    public boolean canPurchase(@Nullable String sku) {
+        if (sku == null || sku.trim().isEmpty()) return false;
+        if (ownsSku(sku)) return false;
+        return billingClient != null && billingClient.isReady() && productDetailsMap.containsKey(sku.trim());
+    }
+
+    @Nullable
+    public String getFormattedPrice(@Nullable String sku) {
+        if (sku == null || sku.trim().isEmpty()) return null;
+        ProductDetails pd = productDetailsMap.get(sku.trim());
+        if (pd == null) return null;
+        if (BillingClient.ProductType.INAPP.equals(pd.getProductType())) {
+            ProductDetails.OneTimePurchaseOfferDetails offer = pd.getOneTimePurchaseOfferDetails();
+            return offer != null ? offer.getFormattedPrice() : null;
+        }
+        if (BillingClient.ProductType.SUBS.equals(pd.getProductType())) {
+            List<ProductDetails.SubscriptionOfferDetails> offers = pd.getSubscriptionOfferDetails();
+            if (offers != null && !offers.isEmpty()) {
+                List<ProductDetails.PricingPhase> phases = offers.get(0).getPricingPhases().getPricingPhaseList();
+                if (phases != null && !phases.isEmpty()) {
+                    return phases.get(phases.size() - 1).getFormattedPrice();
+                }
+            }
+        }
+        return null;
     }
 
     private void connect() {
@@ -112,81 +184,154 @@ public final class BillingManager implements PurchasesUpdatedListener {
             return;
         }
 
-        QueryProductDetailsParams prodParams = QueryProductDetailsParams.newBuilder()
-            .setProductList(Collections.singletonList(
+        queryAllProductDetails();
+        queryAllOwnedPurchases(userTriggeredRestore);
+    }
+
+    private void queryAllProductDetails() {
+        queryDetailsBatch(inAppSkus, BillingClient.ProductType.INAPP);
+        queryDetailsBatch(subSkus, BillingClient.ProductType.SUBS);
+    }
+
+    private void queryDetailsBatch(Set<String> skus, String productType) {
+        if (destroyed || billingClient == null || !billingClient.isReady() || skus.isEmpty()) return;
+        List<QueryProductDetailsParams.Product> list = new ArrayList<QueryProductDetailsParams.Product>();
+        for (String sku : skus) {
+            if (sku == null || sku.trim().isEmpty()) continue;
+            list.add(
                 QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT_REMOVE_ADS)
-                    .setProductType(BillingClient.ProductType.INAPP)
+                    .setProductId(sku.trim())
+                    .setProductType(productType)
                     .build()
-            ))
+            );
+        }
+        if (list.isEmpty()) return;
+
+        QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
+            .setProductList(list)
             .build();
 
-        billingClient.queryProductDetailsAsync(prodParams, new ProductDetailsResponseListener() {
+        billingClient.queryProductDetailsAsync(params, new ProductDetailsResponseListener() {
             @Override
             public void onProductDetailsResponse(@NonNull BillingResult result, @NonNull QueryProductDetailsResult detailsResult) {
                 if (destroyed) return;
-                List<ProductDetails> list = detailsResult.getProductDetailsList();
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null && !list.isEmpty()) {
-                    removeAdsDetails = list.get(0);
+                List<ProductDetails> resList = detailsResult.getProductDetailsList();
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && resList != null) {
+                    synchronized (productDetailsMap) {
+                        for (ProductDetails pd : resList) {
+                            productDetailsMap.put(pd.getProductId(), pd);
+                        }
+                    }
                 }
                 notifyState();
             }
         });
+    }
 
-        QueryPurchasesParams purchParams = QueryPurchasesParams.newBuilder()
-            .setProductType(BillingClient.ProductType.INAPP)
-            .build();
+    private void queryAllOwnedPurchases(final boolean userTriggeredRestore) {
+        final Set<String> combinedOwned = Collections.synchronizedSet(new HashSet<String>());
+        final AtomicBoolean anyPending = new AtomicBoolean(false);
+        final AtomicBoolean anyError = new AtomicBoolean(false);
+        final AtomicInteger remaining = new AtomicInteger(2);
 
-        billingClient.queryPurchasesAsync(purchParams, new PurchasesResponseListener() {
+        final Runnable onBatchDone = new Runnable() {
             @Override
-            public void onQueryPurchasesResponse(@NonNull BillingResult result, @NonNull List<Purchase> purchases) {
-                if (destroyed) return;
-                if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+            public void run() {
+                if (remaining.decrementAndGet() > 0 || destroyed) return;
+                if (anyError.get() && combinedOwned.isEmpty()) {
                     if (userTriggeredRestore) {
                         postMessage(appContext.getString(R.string.billing_restore_failed));
                     }
                     return;
                 }
-                boolean foundOwned = false;
-                boolean foundPending = false;
-                for (Purchase p : purchases) {
-                    if (!p.getProducts().contains(PRODUCT_REMOVE_ADS)) continue;
-                    if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                        foundOwned = true;
-                        acknowledgeIfNeeded(p, false);
-                    } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
-                        foundPending = true;
-                    }
+                synchronized (ownedSkus) {
+                    ownedSkus.clear();
+                    ownedSkus.addAll(combinedOwned);
                 }
-                updateOwnedState(foundOwned);
+                EntitlementManager.syncOwnedSkus(appContext, combinedOwned);
+                notifyState();
                 if (userTriggeredRestore) {
-                    if (foundOwned) {
-                        postMessage(appContext.getString(R.string.billing_restored_ok));
-                    } else if (foundPending) {
+                    if (!combinedOwned.isEmpty()) {
+                        postMessage(appContext.getString(R.string.billing_restored_multi_ok));
+                    } else if (anyPending.get()) {
                         postMessage(appContext.getString(R.string.billing_pending));
                     } else {
                         postMessage(appContext.getString(R.string.billing_nothing_to_restore));
                     }
                 }
             }
+        };
+
+        queryPurchasesForType(BillingClient.ProductType.INAPP, combinedOwned, anyPending, anyError, onBatchDone);
+        queryPurchasesForType(BillingClient.ProductType.SUBS, combinedOwned, anyPending, anyError, onBatchDone);
+    }
+
+    private void queryPurchasesForType(
+            String productType,
+            final Set<String> combinedOwned,
+            final AtomicBoolean anyPending,
+            final AtomicBoolean anyError,
+            final Runnable onBatchDone) {
+        QueryPurchasesParams params = QueryPurchasesParams.newBuilder()
+            .setProductType(productType)
+            .build();
+        billingClient.queryPurchasesAsync(params, new PurchasesResponseListener() {
+            @Override
+            public void onQueryPurchasesResponse(@NonNull BillingResult result, @NonNull List<Purchase> purchases) {
+                if (destroyed) return;
+                if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                    anyError.set(true);
+                    onBatchDone.run();
+                    return;
+                }
+                for (Purchase p : purchases) {
+                    if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                        combinedOwned.addAll(p.getProducts());
+                        acknowledgeIfNeeded(p, false);
+                    } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                        anyPending.set(true);
+                    }
+                }
+                onBatchDone.run();
+            }
         });
     }
 
     public void launchRemoveAdsPurchase(Activity activity) {
-        if (adsRemoved) {
-            postMessage(appContext.getString(R.string.billing_already_owned));
+        launchPurchase(activity, PRODUCT_REMOVE_ADS);
+    }
+
+    public void launchPurchase(Activity activity, @Nullable String sku) {
+        if (sku == null || sku.trim().isEmpty()) {
+            postMessage(appContext.getString(R.string.billing_product_unavailable));
             return;
         }
-        if (billingClient == null || !billingClient.isReady() || removeAdsDetails == null) {
+        String cleanSku = sku.trim();
+        if (ownsSku(cleanSku)) {
+            postMessage(appContext.getString(R.string.billing_already_owned_item));
+            return;
+        }
+        ProductDetails details = productDetailsMap.get(cleanSku);
+        if (billingClient == null || !billingClient.isReady() || details == null) {
             postMessage(appContext.getString(R.string.billing_product_unavailable));
             connect();
             return;
         }
-        BillingFlowParams.ProductDetailsParams pdp = BillingFlowParams.ProductDetailsParams.newBuilder()
-            .setProductDetails(removeAdsDetails)
-            .build();
+
+        BillingFlowParams.ProductDetailsParams.Builder pdpBuilder =
+            BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details);
+
+        if (BillingClient.ProductType.SUBS.equals(details.getProductType())) {
+            List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
+            if (offers == null || offers.isEmpty()) {
+                postMessage(appContext.getString(R.string.billing_product_unavailable));
+                return;
+            }
+            pdpBuilder.setOfferToken(offers.get(0).getOfferToken());
+        }
+
         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(Collections.singletonList(pdp))
+            .setProductDetailsParamsList(Collections.singletonList(pdpBuilder.build()))
             .build();
         BillingResult res = billingClient.launchBillingFlow(activity, flowParams);
         if (res.getResponseCode() != BillingClient.BillingResponseCode.OK
@@ -201,18 +346,22 @@ public final class BillingManager implements PurchasesUpdatedListener {
         int code = result.getResponseCode();
         if (code == BillingClient.BillingResponseCode.OK && purchases != null) {
             for (Purchase p : purchases) {
-                if (!p.getProducts().contains(PRODUCT_REMOVE_ADS)) continue;
                 if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                    updateOwnedState(true);
+                    synchronized (ownedSkus) {
+                        ownedSkus.addAll(p.getProducts());
+                    }
+                    for (String sku : p.getProducts()) {
+                        EntitlementManager.addOwnedSku(appContext, sku);
+                    }
+                    notifyState();
                     acknowledgeIfNeeded(p, true);
                 } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
                     postMessage(appContext.getString(R.string.billing_pending));
                 }
             }
         } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            updateOwnedState(true);
             queryProductAndPurchases(false);
-            postMessage(appContext.getString(R.string.billing_already_owned));
+            postMessage(appContext.getString(R.string.billing_already_owned_item));
         } else if (code != BillingClient.BillingResponseCode.USER_CANCELED) {
             postMessage(appContext.getString(R.string.billing_purchase_error));
         }
@@ -220,7 +369,7 @@ public final class BillingManager implements PurchasesUpdatedListener {
 
     private void acknowledgeIfNeeded(Purchase purchase, final boolean showThanks) {
         if (purchase.isAcknowledged()) {
-            if (showThanks) postMessage(appContext.getString(R.string.billing_thanks));
+            if (showThanks) postMessage(appContext.getString(R.string.billing_thanks_generic));
             return;
         }
         AcknowledgePurchaseParams params = AcknowledgePurchaseParams.newBuilder()
@@ -231,29 +380,18 @@ public final class BillingManager implements PurchasesUpdatedListener {
             public void onAcknowledgePurchaseResponse(@NonNull BillingResult result) {
                 if (destroyed) return;
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && showThanks) {
-                    postMessage(appContext.getString(R.string.billing_thanks));
+                    postMessage(appContext.getString(R.string.billing_thanks_generic));
                 }
             }
         });
     }
 
-    private void updateOwnedState(boolean owned) {
-        adsRemoved = owned;
-        Prefs.setAdsRemoved(appContext, owned);
-        notifyState();
-    }
-
     private void notifyState() {
-        final String price = (removeAdsDetails != null && removeAdsDetails.getOneTimePurchaseOfferDetails() != null)
-            ? removeAdsDetails.getOneTimePurchaseOfferDetails().getFormattedPrice()
-            : null;
-        final boolean ready = !adsRemoved && removeAdsDetails != null && billingClient != null && billingClient.isReady();
-        final boolean owned = adsRemoved;
         mainHandler.post(new Runnable() {
             @Override
             public void run() {
                 if (!destroyed && listener != null) {
-                    listener.onBillingStateChanged(owned, price, ready);
+                    listener.onBillingStateChanged();
                 }
             }
         });

@@ -23,6 +23,8 @@ import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -46,6 +48,7 @@ public class PixelCityWallpaperService extends WallpaperService {
         private VirtualDisplay virtualDisplay;
         private Presentation presentation;
         private WebView webView;
+        private LocalPackAssetHost assetHost;
         private boolean softwareFallback = false;
         private boolean pageReady = false;
         private boolean visible = false;
@@ -339,7 +342,7 @@ public class PixelCityWallpaperService extends WallpaperService {
                 webView.setLayoutParams(new ViewGroup.LayoutParams(width, height));
                 presentation.setContentView(webView);
                 presentation.show();
-                webView.loadUrl("file:///android_asset/index.html");
+                webView.loadUrl(LocalPackAssetHost.INDEX_URL);
             } catch (Throwable t) {
                 Log.w(TAG, "VirtualDisplay falló, usando modo software", t);
                 teardownRenderer();
@@ -357,7 +360,7 @@ public class PixelCityWallpaperService extends WallpaperService {
                 int hSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY);
                 webView.measure(wSpec, hSpec);
                 webView.layout(0, 0, width, height);
-                webView.loadUrl("file:///android_asset/index.html");
+                webView.loadUrl(LocalPackAssetHost.INDEX_URL);
                 if (visible) mainHandler.post(softwareDrawRunnable);
             } catch (Throwable t) {
                 Log.e(TAG, "Error iniciando WebView", t);
@@ -366,6 +369,9 @@ public class PixelCityWallpaperService extends WallpaperService {
 
         @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
         private WebView createWebView(Context ctx) {
+            if (assetHost == null) {
+                assetHost = new LocalPackAssetHost(PixelCityWallpaperService.this);
+            }
             WebView wv = new WebView(ctx);
             wv.setBackgroundColor(Color.parseColor("#0b1030"));
             wv.setVerticalScrollBarEnabled(false);
@@ -373,11 +379,18 @@ public class PixelCityWallpaperService extends WallpaperService {
             WebSettings ws = wv.getSettings();
             ws.setJavaScriptEnabled(true);
             ws.setDomStorageEnabled(true);
-            ws.setAllowFileAccess(true);
+            ws.setAllowFileAccess(false);
             ws.setUseWideViewPort(false);
             ws.setLoadWithOverviewMode(false);
             wv.addJavascriptInterface(new Bridge(), "AndroidBridge");
             wv.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    WebResourceResponse r = assetHost.intercept(request);
+                    if (r != null) return r;
+                    return super.shouldInterceptRequest(view, request);
+                }
+
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     pageReady = true;

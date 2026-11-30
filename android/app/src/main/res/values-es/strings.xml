@@ -11,7 +11,8 @@
 
     <string name="tab_home">Inicio</string>
     <string name="tab_lock">Bloqueo</string>
-    <string name="tab_extra">Clima y más</string>
+    <string name="tab_store">Tienda</string>
+    <string name="tab_extra">Más</string>
 
     <string name="preview_lock">Vista previa · Bloqueo</string>
     <string name="preview_lock_same">Vista previa · Bloqueo (igual a inicio)</string>
@@ -124,11 +125,62 @@
     <string name="billing_product_unavailable">Cargando opción de compra. Intenta de nuevo en unos segundos.</string>
     <string name="billing_restore_failed">No se pudieron verificar tus compras ahora.</string>
     <string name="billing_restored_ok">¡Compra restaurada! Los anuncios han sido desactivados.</string>
+    <string name="billing_restored_multi_ok">¡Compras restauradas! Tus colecciones y beneficios están activos.</string>
     <string name="billing_nothing_to_restore">No se encontró una compra previa en esta cuenta de Google.</string>
     <string name="billing_already_owned">¡Ya tienes Yoli sin anuncios!</string>
-    <string name="billing_pending">Tu pago está pendiente de confirmación. Los anuncios se quitarán solos al completarse.</string>
+    <string name="billing_already_owned_item">¡Ya tienes este contenido!</string>
+    <string name="billing_pending">Tu pago está pendiente de confirmación. Se activará automáticamente al completarse.</string>
     <string name="billing_purchase_error">No se pudo completar la compra. Intenta de nuevo.</string>
     <string name="billing_thanks">¡Gracias! Se quitaron los anuncios para siempre.</string>
+    <string name="billing_thanks_generic">¡Gracias por apoyar a Tecnocuache! Tu compra ya está activa.</string>
+    <string name="reward_ad_unavailable">El anuncio recompensado no está listo todavía. Intenta en unos segundos.</string>
+
+    <!-- Tienda, Colecciones y CDN -->
+    <string name="collection_selector_label">Colección</string>
+    <string name="btn_more_collections">Tienda +</string>
+    <string name="btn_pro_pill">Yoli Pro</string>
+    <string name="preview_locked_banner">Vista previa · Desbloquea para aplicar</string>
+    <string name="store_pro_title">Yoli Pro · Todo incluido</string>
+    <string name="store_pro_sub">Quita los anuncios para siempre y desbloquea todas las colecciones actuales y futuras</string>
+    <string name="store_pro_active">✓ Yoli Pro activo · Todas las colecciones y sin anuncios</string>
+    <string name="btn_pro_lifetime">Vitalicio</string>
+    <string name="btn_pro_lifetime_price">Vitalicio · %1$s</string>
+    <string name="btn_pro_yearly_price">Anual · %1$s</string>
+    <string name="btn_pro_monthly_price">Mensual · %1$s</string>
+    <string name="store_pro_loading">Los planes aparecerán al activarse en Google Play.</string>
+    <string name="store_collections_title">Colecciones</string>
+    <string name="store_collections_sub">Mundos vivos descargables desde Tecnocuache</string>
+    <string name="store_empty_remote">¡Pronto llegarán más colecciones! Pulsa Actualizar para revisar novedades.</string>
+    <string name="store_scene_count">%1$d paisajes</string>
+    <string name="store_status_included">Incluida</string>
+    <string name="store_status_unlocked">Desbloqueada</string>
+    <string name="store_status_coming_soon">Próximamente</string>
+    <string name="store_btn_use">Usar colección</string>
+    <string name="store_btn_download">Descargar · %1$s</string>
+    <string name="store_btn_download_simple">Descargar</string>
+    <string name="store_btn_downloading">Descargando %1$d%%…</string>
+    <string name="store_btn_unlock">Desbloquear</string>
+    <string name="store_btn_unlock_price">Desbloquear · %1$s</string>
+    <string name="store_btn_delete_pack">Borrar descarga (%1$s)</string>
+    <string name="store_btn_refresh">Actualizar catálogo</string>
+    <string name="store_catalog_updated">¡Catálogo actualizado!</string>
+    <string name="store_catalog_up_to_date">El catálogo está al día.</string>
+    <string name="store_storage_summary">Espacio usado por colecciones: %1$s</string>
+    <string name="store_download_error">No se pudo descargar la colección. Revisa tu conexión e intenta de nuevo.</string>
+    <string name="store_pack_installed">¡Colección descargada y lista sin conexión!</string>
+    <string name="store_pack_deleted">Archivos descargados eliminados.</string>
+    <string name="unlock_dialog_title">Desbloquear %1$s</string>
+    <string name="unlock_dialog_msg">Estás viendo «%1$s» de %2$s. Elige cómo desbloquearlo:</string>
+    <string name="unlock_opt_reward">Probar gratis %1$d h (ver anuncio)</string>
+    <string name="unlock_opt_pack">Comprar %1$s para siempre</string>
+    <string name="unlock_opt_pack_price">Comprar %1$s · %2$s</string>
+    <string name="unlock_opt_pro">Yoli Pro (Todas las colecciones + Sin anuncios)</string>
+    <string name="unlock_opt_pro_price">Yoli Pro · %1$s</string>
+    <string name="unlock_opt_cancel">Seguir en vista previa</string>
+    <string name="reward_unlocked_toast">¡Desbloqueaste «%1$s» por %2$d horas!</string>
+    <string name="download_needed_title">¿Descargar %1$s?</string>
+    <string name="download_needed_msg">Descarga esta colección (%1$s) para previsualizarla y usarla sin conexión.</string>
+    <string name="btn_cancel">Cancelar</string>
 
     <!-- Acerca de y privacidad -->
     <string name="card_about_title">Acerca de Yoli</string>

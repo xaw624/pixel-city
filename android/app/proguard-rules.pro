@@ -12,3 +12,4 @@
 # pero garantizamos la conservación de los callbacks locales.
 -keepclassmembers class com.tecnocuache.yoli.BillingManager { *; }
 -keepclassmembers class com.tecnocuache.yoli.AdsManager { *; }
+-keepclassmembers class com.tecnocuache.yoli.CatalogModels$* { *; }

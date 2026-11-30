@@ -10,8 +10,9 @@
     <string name="toast_location_ip_fallback">Without location permission, approximate IP location will be used.</string>
 
     <string name="tab_home">Home</string>
-    <string name="tab_lock">Lock screen</string>
-    <string name="tab_extra">Weather &amp; more</string>
+    <string name="tab_lock">Lock</string>
+    <string name="tab_store">Store</string>
+    <string name="tab_extra">More</string>
 
     <string name="preview_lock">Preview · Lock screen</string>
     <string name="preview_lock_same">Preview · Lock (same as Home)</string>
@@ -124,11 +125,62 @@
     <string name="billing_product_unavailable">Purchase option is loading. Please try again in a moment.</string>
     <string name="billing_restore_failed">Could not verify purchases right now.</string>
     <string name="billing_restored_ok">Purchase restored! Ads are now disabled.</string>
+    <string name="billing_restored_multi_ok">Purchases restored! Your unlocked collections and benefits are active.</string>
     <string name="billing_nothing_to_restore">No previous purchase found for this Google account.</string>
     <string name="billing_already_owned">You already own Ad-free Yoli!</string>
-    <string name="billing_pending">Payment is pending confirmation. Ads will be removed automatically once completed.</string>
+    <string name="billing_already_owned_item">You already own this item!</string>
+    <string name="billing_pending">Payment is pending confirmation. Benefits will activate automatically once completed.</string>
     <string name="billing_purchase_error">Could not complete the purchase. Please try again.</string>
     <string name="billing_thanks">Thank you! Ads have been removed.</string>
+    <string name="billing_thanks_generic">Thank you for supporting Tecnocuache! Your purchase is active.</string>
+    <string name="reward_ad_unavailable">Rewarded ad is not ready right now. Try again in a few seconds.</string>
+
+    <!-- Store, Collections & CDN -->
+    <string name="collection_selector_label">Collection</string>
+    <string name="btn_more_collections">Store +</string>
+    <string name="btn_pro_pill">Yoli Pro</string>
+    <string name="preview_locked_banner">Live preview · Unlock to set as wallpaper</string>
+    <string name="store_pro_title">Yoli Pro · All Access</string>
+    <string name="store_pro_sub">Removes all ads forever and unlocks every current and future collection</string>
+    <string name="store_pro_active">✓ Yoli Pro active · All collections unlocked &amp; ad-free</string>
+    <string name="btn_pro_lifetime">Lifetime</string>
+    <string name="btn_pro_lifetime_price">Lifetime · %1$s</string>
+    <string name="btn_pro_yearly_price">Yearly · %1$s</string>
+    <string name="btn_pro_monthly_price">Monthly · %1$s</string>
+    <string name="store_pro_loading">Plans will appear once activated in Google Play.</string>
+    <string name="store_collections_title">Collections</string>
+    <string name="store_collections_sub">Downloadable living worlds synced from Tecnocuache</string>
+    <string name="store_empty_remote">More collections are coming soon! Tap Refresh to check for new packs.</string>
+    <string name="store_scene_count">%1$d scenes</string>
+    <string name="store_status_included">Included</string>
+    <string name="store_status_unlocked">Unlocked</string>
+    <string name="store_status_coming_soon">Coming soon</string>
+    <string name="store_btn_use">Use collection</string>
+    <string name="store_btn_download">Download · %1$s</string>
+    <string name="store_btn_download_simple">Download</string>
+    <string name="store_btn_downloading">Downloading %1$d%%…</string>
+    <string name="store_btn_unlock">Unlock</string>
+    <string name="store_btn_unlock_price">Unlock · %1$s</string>
+    <string name="store_btn_delete_pack">Remove files (%1$s)</string>
+    <string name="store_btn_refresh">Refresh catalog</string>
+    <string name="store_catalog_updated">Catalog updated!</string>
+    <string name="store_catalog_up_to_date">Catalog is up to date.</string>
+    <string name="store_storage_summary">Downloaded collections: %1$s</string>
+    <string name="store_download_error">Could not download collection. Check your connection and try again.</string>
+    <string name="store_pack_installed">Collection downloaded and ready offline!</string>
+    <string name="store_pack_deleted">Downloaded files removed.</string>
+    <string name="unlock_dialog_title">Unlock %1$s</string>
+    <string name="unlock_dialog_msg">You are previewing "%1$s" from %2$s. Choose how to unlock it:</string>
+    <string name="unlock_opt_reward">Try free for %1$d h (watch ad)</string>
+    <string name="unlock_opt_pack">Buy %1$s forever</string>
+    <string name="unlock_opt_pack_price">Buy %1$s · %2$s</string>
+    <string name="unlock_opt_pro">Yoli Pro (All collections + No ads)</string>
+    <string name="unlock_opt_pro_price">Yoli Pro · %1$s</string>
+    <string name="unlock_opt_cancel">Keep previewing</string>
+    <string name="reward_unlocked_toast">Unlocked "%1$s" for %2$d hours!</string>
+    <string name="download_needed_title">Download %1$s?</string>
+    <string name="download_needed_msg">Download this collection (%1$s) to preview and use it offline.</string>
+    <string name="btn_cancel">Cancel</string>
 
     <!-- About & Privacy -->
     <string name="card_about_title">About Yoli</string>

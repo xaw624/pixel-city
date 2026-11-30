@@ -1,0 +1,52 @@
+{
+  "id": "mi_coleccion",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_mi_coleccion",
+  "rewardHours": 24,
+  "title": {
+    "es": "Mi Colección",
+    "en": "My Collection"
+  },
+  "subtitle": {
+    "es": "Descripción breve para la tienda",
+    "en": "Short subtitle for the store"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "escena_1",
+      "title": {
+        "es": "Paisaje 1",
+        "en": "Landscape 1"
+      },
+      "heroX": 0.5,
+      "freeSample": true,
+      "sky": {
+        "night": ["#080d26", "#1a2352"],
+        "dawn": ["#3a2f6b", "#f39d78"],
+        "day": ["#3c86d6", "#add8f5"],
+        "dusk": ["#2f235c", "#eb7b5c"],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 28,
+        "color": "#ffe88a",
+        "nightOnly": true
+      },
+      "layers": [
+        { "src": "layers/far.png", "depth": 0.15 },
+        { "src": "layers/mid.png", "nightSrc": "layers/mid_night.png", "depth": 0.55 },
+        { "src": "layers/near.png", "depth": 0.95, "sway": 1.2 }
+      ]
+    }
+  ]
+}

@@ -8,14 +8,20 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.OnUserEarnedRewardListener;
 import com.google.android.gms.ads.initialization.InitializationStatus;
 import com.google.android.gms.ads.initialization.OnInitializationCompleteListener;
+import com.google.android.gms.ads.rewarded.RewardItem;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentForm;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
@@ -23,7 +29,8 @@ import com.google.android.ump.FormError;
 import com.google.android.ump.UserMessagingPlatform;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// Gestiona consentimiento UMP y el banner adaptable de AdMob exclusivamente dentro de SettingsActivity.
+// Gestiona consentimiento UMP, banner adaptable y anuncios recompensados opcionales
+// exclusivamente dentro de SettingsActivity.
 // Nunca se muestran anuncios sobre el WallpaperService ni la pantalla de bloqueo.
 public final class AdsManager {
     private static final String TAG = "YoliAds";
@@ -32,12 +39,19 @@ public final class AdsManager {
         void onPrivacyOptionsRequirementChanged(boolean required);
     }
 
+    public interface RewardCallback {
+        void onRewardEarned();
+        void onRewardUnavailable(String message);
+    }
+
     private final Activity activity;
     private final FrameLayout bannerContainer;
     private final PrivacyOptionsListener privacyListener;
     private final AtomicBoolean sdkInitialized = new AtomicBoolean(false);
     private ConsentInformation consentInformation;
     private AdView adView;
+    private RewardedAd rewardedAd;
+    private boolean loadingRewarded = false;
     private boolean adsRemoved;
     private boolean destroyed = false;
 
@@ -45,14 +59,13 @@ public final class AdsManager {
         this.activity = activity;
         this.bannerContainer = bannerContainer;
         this.privacyListener = privacyListener;
-        this.adsRemoved = Prefs.isAdsRemoved(activity);
+        this.adsRemoved = EntitlementManager.isAdsRemoved(activity);
     }
 
     public void start() {
         if (destroyed) return;
         if (adsRemoved) {
             hideAndDestroyBanner();
-            return;
         }
         consentInformation = UserMessagingPlatform.getConsentInformation(activity);
         ConsentRequestParameters params = new ConsentRequestParameters.Builder()
@@ -65,20 +78,24 @@ public final class AdsManager {
             new ConsentInformation.OnConsentInfoUpdateSuccessListener() {
                 @Override
                 public void onConsentInfoUpdateSuccess() {
-                    if (destroyed || adsRemoved) return;
+                    if (destroyed) return;
                     notifyPrivacyOptions();
+                    if (adsRemoved) {
+                        if (consentInformation.canRequestAds()) ensureSdkInitialized(false);
+                        return;
+                    }
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(
                         activity,
                         new ConsentForm.OnConsentFormDismissedListener() {
                             @Override
                             public void onConsentFormDismissed(@Nullable FormError formError) {
-                                if (destroyed || adsRemoved) return;
+                                if (destroyed) return;
                                 if (formError != null) {
                                     Log.w(TAG, "UMP form error: " + formError.getMessage());
                                 }
                                 notifyPrivacyOptions();
                                 if (consentInformation.canRequestAds()) {
-                                    initializeMobileAdsAndLoad();
+                                    ensureSdkInitialized(!adsRemoved);
                                 }
                             }
                         }
@@ -88,18 +105,17 @@ public final class AdsManager {
             new ConsentInformation.OnConsentInfoUpdateFailureListener() {
                 @Override
                 public void onConsentInfoUpdateFailure(@NonNull FormError formError) {
-                    if (destroyed || adsRemoved) return;
+                    if (destroyed) return;
                     Log.w(TAG, "UMP update error: " + formError.getMessage());
                     if (consentInformation.canRequestAds()) {
-                        initializeMobileAdsAndLoad();
+                        ensureSdkInitialized(!adsRemoved);
                     }
                 }
             }
         );
 
-        // Si ya existe consentimiento válido de una sesión anterior, carga el banner sin esperar red.
         if (consentInformation.canRequestAds()) {
-            initializeMobileAdsAndLoad();
+            ensureSdkInitialized(!adsRemoved);
         }
     }
 
@@ -132,35 +148,129 @@ public final class AdsManager {
         });
     }
 
+    public boolean isRewardedReady() {
+        return rewardedAd != null;
+    }
+
+    // Muestra un anuncio recompensado solo cuando el usuario elige explícitamente desbloquear 24 h gratis.
+    public void showRewardedAd(final RewardCallback callback) {
+        if (destroyed) return;
+        if (rewardedAd != null) {
+            presentRewarded(rewardedAd, callback);
+            rewardedAd = null;
+            preloadRewarded();
+            return;
+        }
+        // Si aún no estaba precargado, inicializa SDK y carga uno al momento.
+        Runnable loadAndShow = new Runnable() {
+            @Override
+            public void run() {
+                RewardedAd.load(
+                    activity,
+                    BuildConfig.ADMOB_REWARDED_ID,
+                    new AdRequest.Builder().build(),
+                    new RewardedAdLoadCallback() {
+                        @Override
+                        public void onAdLoaded(@NonNull RewardedAd ad) {
+                            if (destroyed) return;
+                            presentRewarded(ad, callback);
+                            preloadRewarded();
+                        }
+
+                        @Override
+                        public void onAdFailedToLoad(@NonNull LoadAdError error) {
+                            Log.w(TAG, "Rewarded failed to load: " + error.getMessage());
+                            if (!destroyed && callback != null) {
+                                callback.onRewardUnavailable(activity.getString(R.string.reward_ad_unavailable));
+                            }
+                        }
+                    }
+                );
+            }
+        };
+
+        if (sdkInitialized.compareAndSet(false, true)) {
+            MobileAds.initialize(activity, new OnInitializationCompleteListener() {
+                @Override
+                public void onInitializationComplete(@NonNull InitializationStatus status) {
+                    if (!destroyed) activity.runOnUiThread(loadAndShow);
+                }
+            });
+        } else {
+            activity.runOnUiThread(loadAndShow);
+        }
+    }
+
+    private void presentRewarded(RewardedAd ad, @Nullable final RewardCallback callback) {
+        final AtomicBoolean earned = new AtomicBoolean(false);
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override
+            public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
+                Log.w(TAG, "Rewarded failed to show: " + adError.getMessage());
+                if (!destroyed && callback != null && !earned.get()) {
+                    callback.onRewardUnavailable(activity.getString(R.string.reward_ad_unavailable));
+                }
+            }
+        });
+        ad.show(activity, new OnUserEarnedRewardListener() {
+            @Override
+            public void onUserEarnedReward(@NonNull RewardItem rewardItem) {
+                if (earned.compareAndSet(false, true) && !destroyed && callback != null) {
+                    callback.onRewardEarned();
+                }
+            }
+        });
+    }
+
+    public void preloadRewarded() {
+        if (destroyed || loadingRewarded || rewardedAd != null) return;
+        if (EntitlementManager.isPro(activity, null)) return;
+        loadingRewarded = true;
+        RewardedAd.load(
+            activity,
+            BuildConfig.ADMOB_REWARDED_ID,
+            new AdRequest.Builder().build(),
+            new RewardedAdLoadCallback() {
+                @Override
+                public void onAdLoaded(@NonNull RewardedAd ad) {
+                    loadingRewarded = false;
+                    if (!destroyed) rewardedAd = ad;
+                }
+
+                @Override
+                public void onAdFailedToLoad(@NonNull LoadAdError error) {
+                    loadingRewarded = false;
+                    Log.w(TAG, "Rewarded preload failed: " + error.getMessage());
+                }
+            }
+        );
+    }
+
     private void notifyPrivacyOptions() {
         if (privacyListener != null) {
             privacyListener.onPrivacyOptionsRequirementChanged(isPrivacyOptionsRequired());
         }
     }
 
-    private void initializeMobileAdsAndLoad() {
-        if (destroyed || adsRemoved) return;
+    private void ensureSdkInitialized(final boolean loadBannerToo) {
+        if (destroyed) return;
+        Runnable afterInit = new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed) return;
+                if (loadBannerToo && !adsRemoved) loadBanner();
+                preloadRewarded();
+            }
+        };
         if (sdkInitialized.compareAndSet(false, true)) {
             MobileAds.initialize(activity, new OnInitializationCompleteListener() {
                 @Override
                 public void onInitializationComplete(@NonNull InitializationStatus status) {
-                    if (!destroyed && !adsRemoved) {
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                loadBanner();
-                            }
-                        });
-                    }
+                    if (!destroyed) activity.runOnUiThread(afterInit);
                 }
             });
         } else {
-            activity.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    loadBanner();
-                }
-            });
+            activity.runOnUiThread(afterInit);
         }
     }
 
@@ -214,6 +324,7 @@ public final class AdsManager {
 
     public void destroy() {
         destroyed = true;
+        rewardedAd = null;
         hideAndDestroyBanner();
     }
 }

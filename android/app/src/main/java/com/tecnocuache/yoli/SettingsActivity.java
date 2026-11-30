@@ -3,8 +3,10 @@ package com.tecnocuache.yoli;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -25,12 +27,15 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -44,8 +49,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
-public class SettingsActivity extends Activity implements BillingManager.Listener, AdsManager.PrivacyOptionsListener {
+public class SettingsActivity extends Activity
+        implements BillingManager.Listener, AdsManager.PrivacyOptionsListener, StoreTabView.Host {
     private static final int REQ_LOCATION = 101;
+    private static final int TAB_HOME = 0;
+    private static final int TAB_LOCK = 1;
+    private static final int TAB_STORE = 2;
+    private static final int TAB_EXTRA = 3;
 
     // Paleta oscura inspirada en el cielo nocturno y ventanas cálidas.
     private static final int COL_BG = 0xFF0D1124;
@@ -57,16 +67,6 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     private static final int COL_TEXT = 0xFFF4F6FC;
     private static final int COL_MUTED = 0xFF9AA5C9;
     private static final int COL_DIM = 0xFF6E799E;
-
-    private static final String[] SCENE_IDS = { "city", "beach", "mountain", "village", "farm", "cyber" };
-    private static final int[] SCENE_NAME_RES = {
-        R.string.scene_city, R.string.scene_beach, R.string.scene_mountain,
-        R.string.scene_village, R.string.scene_farm, R.string.scene_cyber
-    };
-    private static final int[] SCENE_THUMBS = {
-        R.drawable.scene_city, R.drawable.scene_beach, R.drawable.scene_mountain,
-        R.drawable.scene_village, R.drawable.scene_farm, R.drawable.scene_cyber
-    };
 
     private static final String[] ROTATE_IDS = { "off", "15min", "hour", "day", "season" };
     private static final int[] ROTATE_LABEL_RES = {
@@ -89,9 +89,14 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     };
 
     private SharedPreferences prefs;
+    private CatalogModels.CatalogData catalog;
+    private LocalPackAssetHost assetHost;
+
     private WebView previewWeb;
     private boolean previewReady = false;
     private boolean previewLockMode = false;
+    @Nullable private String previewOverrideColId = null;
+    @Nullable private String previewOverrideSceneId = null;
     private TextView previewBadge;
     private TextView previewHint;
 
@@ -99,7 +104,13 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     private final List<View> tabPanels = new ArrayList<View>();
     private float phoneAspect = 0.46f;
 
+    // Colección que se está explorando actualmente en Inicio / Bloqueo.
+    private String browsingHomeColId = CatalogModels.COLLECTION_PIXEL_CITY;
+    private String browsingLockColId = CatalogModels.COLLECTION_PIXEL_CITY;
+
     // Controles dinámicos para sincronizar estado visual al instante.
+    private CollectionBar homeCollectionBar;
+    private CollectionBar lockCollectionBar;
     private SceneGallery homeGallery;
     private SceneGallery lockGallery;
     private ChipGroup homeRotateChips;
@@ -114,14 +125,12 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     private TextView weatherStatus;
     private WeatherClient.Result lastTestedWeather = null;
 
-    // Monetización (AdMob + UMP + pago único sin anuncios).
+    // Tienda, monetización (AdMob + UMP + Rewarded + Play Billing multi-SKU).
     private BillingManager billingManager;
     private AdsManager adsManager;
+    private StoreTabView storeTabView;
     private FrameLayout adBannerContainer;
     private TextView headerProPill;
-    private LinearLayout removeAdsActionsRow;
-    private TextView removeAdsBtn;
-    private TextView adsRemovedBadge;
     private TextView privacyOptionsBtn;
 
     @SuppressWarnings("deprecation")
@@ -129,6 +138,13 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = Prefs.get(this);
+        catalog = CatalogRepository.getCached(this);
+        assetHost = new LocalPackAssetHost(this);
+        browsingHomeColId = Prefs.getCollection(this);
+        browsingLockColId = Prefs.getLockCollection(this);
+        if (catalog.findCollection(browsingHomeColId) == null) browsingHomeColId = CatalogModels.COLLECTION_PIXEL_CITY;
+        if (catalog.findCollection(browsingLockColId) == null) browsingLockColId = CatalogModels.COLLECTION_PIXEL_CITY;
+
         DisplayMetrics dm = getResources().getDisplayMetrics();
         if (dm.widthPixels > 0 && dm.heightPixels > 0) {
             phoneAspect = Math.max(0.35f, Math.min(0.65f,
@@ -184,12 +200,17 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
 
         View homeTab = buildHomeTab();
         View lockTab = buildLockTab();
+        storeTabView = new StoreTabView(this, this);
         View extraTab = buildExtraTab();
+
         tabPanels.add(homeTab);
         tabPanels.add(lockTab);
+        tabPanels.add(storeTabView.root);
         tabPanels.add(extraTab);
+
         root.addView(homeTab, matchWrap(0, 0, 0, 0));
         root.addView(lockTab, matchWrap(0, 0, 0, 0));
+        root.addView(storeTabView.root, matchWrap(0, 0, 0, 0));
         root.addView(extraTab, matchWrap(0, 0, 0, 0));
 
         TextView footer = new TextView(this);
@@ -200,14 +221,18 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         footer.setPadding(0, dp(18), 0, dp(4));
         root.addView(footer, matchWrap(0, 0, 0, 0));
 
-        selectTab(0);
+        selectTab(TAB_HOME);
         setContentView(outer);
 
-        // Inicializa Play Billing (restaura estado "sin anuncios") y AdMob + UMP.
+        // Inicializa Play Billing multi-SKU, AdMob + UMP + Rewarded y sincroniza catálogo CDN.
         billingManager = new BillingManager(this, this);
+        billingManager.setCatalogSkus(catalog.getAllInAppSkus(), catalog.getAllSubSkus());
         adsManager = new AdsManager(this, adBannerContainer, this);
         billingManager.start();
         adsManager.start();
+
+        refreshAllCatalogUi();
+        syncCatalogFromCdn(false);
     }
 
     @Override
@@ -221,6 +246,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         }
         if (adsManager != null) adsManager.onResume();
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
+        refreshAllCatalogUi();
     }
 
     @Override
@@ -250,47 +276,48 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         }
     }
 
-    // ---------- Callbacks de Billing y Privacidad ----------
+    // ---------- Callbacks de Billing, Privacidad y StoreTabView.Host ----------
 
     @Override
-    public void onBillingStateChanged(boolean adsRemoved, @Nullable String formattedPrice, boolean canPurchase) {
+    public CatalogModels.CatalogData getCatalog() {
+        return catalog;
+    }
+
+    @Override
+    public BillingManager getBillingManager() {
+        return billingManager;
+    }
+
+    @Override
+    public void onBillingStateChanged() {
+        boolean adsRemoved = EntitlementManager.isAdsRemoved(this);
+        boolean isPro = EntitlementManager.isPro(this, catalog);
         if (adsManager != null) {
             adsManager.setAdsRemoved(adsRemoved);
         }
         if (headerProPill != null) {
-            if (adsRemoved) {
+            if (isPro) {
+                headerProPill.setText("PRO · v" + BuildConfig.VERSION_NAME);
+                headerProPill.setTextColor(COL_GOLD);
+                headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_GOLD));
+            } else if (adsRemoved) {
                 headerProPill.setText("v" + BuildConfig.VERSION_NAME);
                 headerProPill.setTextColor(COL_GOLD);
                 headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
-                headerProPill.setOnClickListener(null);
-                headerProPill.setClickable(false);
             } else {
-                headerProPill.setText(R.string.btn_remove_ads);
+                headerProPill.setText(R.string.btn_pro_pill);
                 headerProPill.setTextColor(0xFF0A1024);
                 headerProPill.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
-                headerProPill.setClickable(true);
-                headerProPill.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (billingManager != null) {
-                            billingManager.launchRemoveAdsPurchase(SettingsActivity.this);
-                        }
-                    }
-                });
             }
-        }
-        if (removeAdsActionsRow != null && adsRemovedBadge != null && removeAdsBtn != null) {
-            removeAdsActionsRow.setVisibility(adsRemoved ? View.GONE : View.VISIBLE);
-            adsRemovedBadge.setVisibility(adsRemoved ? View.VISIBLE : View.GONE);
-            if (!adsRemoved) {
-                if (formattedPrice != null && !formattedPrice.isEmpty()) {
-                    removeAdsBtn.setText(getString(R.string.btn_remove_ads_price, formattedPrice));
-                } else {
-                    removeAdsBtn.setText(R.string.btn_remove_ads);
+            headerProPill.setClickable(true);
+            headerProPill.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectTab(TAB_STORE);
                 }
-                removeAdsBtn.setAlpha(canPurchase ? 1f : 0.7f);
-            }
+            });
         }
+        refreshAllCatalogUi();
     }
 
     @Override
@@ -308,6 +335,140 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                 }
             }
         });
+    }
+
+    @Override
+    public void onRequestRefreshCatalog() {
+        syncCatalogFromCdn(true);
+    }
+
+    @Override
+    public void onRequestUseCollection(CatalogModels.CollectionInfo col) {
+        if (col == null) return;
+        browsingHomeColId = col.id;
+        clearPreviewOverride();
+        // Si tiene algún escenario desbloqueado y descargado, lo seleccionamos de inmediato.
+        List<CatalogModels.SceneInfo> unlocked = EntitlementManager.getUnlockedReadyScenes(this, col, catalog);
+        if (!unlocked.isEmpty()) {
+            String chosen = unlocked.get(0).id;
+            prefs.edit()
+                .putString(Prefs.KEY_COLLECTION, col.id)
+                .putString(Prefs.KEY_SCENE, chosen)
+                .putString(Prefs.KEY_ROTATE, "off")
+                .apply();
+            if (homeRotateChips != null) homeRotateChips.setSelected(0);
+            if (homeCropPicker != null) homeCropPicker.setScene(col, unlocked.get(0));
+        }
+        refreshAllCatalogUi();
+        selectTab(TAB_HOME);
+    }
+
+    @Override
+    public void onRequestDownloadCollection(final CatalogModels.CollectionInfo col) {
+        if (col == null || col.bundled) return;
+        PackManager.downloadPackAsync(this, col, new PackManager.DownloadListener() {
+            @Override
+            public void onProgress(String collectionId, int percent) {
+                if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, percent);
+            }
+
+            @Override
+            public void onCompleted(String collectionId) {
+                if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, null);
+                Toast.makeText(SettingsActivity.this, R.string.store_pack_installed, Toast.LENGTH_SHORT).show();
+                refreshAllCatalogUi();
+            }
+
+            @Override
+            public void onFailed(String collectionId, String errorMessage) {
+                if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, null);
+                Toast.makeText(SettingsActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    public void onRequestDeleteCollection(CatalogModels.CollectionInfo col) {
+        if (col == null || col.bundled) return;
+        PackManager.deletePack(this, col.id);
+        // Si estaba seleccionada como activa, volvemos limpiamente a Pixel City.
+        if (col.id.equals(Prefs.getCollection(this))) {
+            prefs.edit().putString(Prefs.KEY_COLLECTION, CatalogModels.COLLECTION_PIXEL_CITY)
+                .putString(Prefs.KEY_SCENE, "city").apply();
+            browsingHomeColId = CatalogModels.COLLECTION_PIXEL_CITY;
+        }
+        if (col.id.equals(Prefs.getLockCollection(this))) {
+            prefs.edit().putString(Prefs.KEY_LOCK_COLLECTION, CatalogModels.COLLECTION_PIXEL_CITY)
+                .putString(Prefs.KEY_LOCK_SCENE, "mountain").apply();
+            browsingLockColId = CatalogModels.COLLECTION_PIXEL_CITY;
+        }
+        clearPreviewOverride();
+        Toast.makeText(this, R.string.store_pack_deleted, Toast.LENGTH_SHORT).show();
+        refreshAllCatalogUi();
+        pushPreviewConfig();
+    }
+
+    @Override
+    public void onRequestBuySku(String sku) {
+        if (billingManager != null) {
+            billingManager.launchPurchase(this, sku);
+        }
+    }
+
+    @Override
+    public void onRequestRestorePurchases() {
+        if (billingManager != null) {
+            billingManager.queryProductAndPurchases(true);
+        }
+    }
+
+    private void syncCatalogFromCdn(final boolean userTriggered) {
+        CatalogRepository.syncAsync(this, userTriggered, new CatalogRepository.SyncCallback() {
+            @Override
+            public void onCatalogReady(CatalogModels.CatalogData data, boolean updatedFromNetwork, @Nullable String err) {
+                catalog = data;
+                if (billingManager != null) {
+                    billingManager.setCatalogSkus(catalog.getAllInAppSkus(), catalog.getAllSubSkus());
+                }
+                refreshAllCatalogUi();
+                if (userTriggered) {
+                    Toast.makeText(SettingsActivity.this,
+                        updatedFromNetwork ? R.string.store_catalog_updated : R.string.store_catalog_up_to_date,
+                        Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private void refreshAllCatalogUi() {
+        if (homeCollectionBar != null) homeCollectionBar.rebuild(browsingHomeColId);
+        if (lockCollectionBar != null) lockCollectionBar.rebuild(browsingLockColId);
+        CatalogModels.CollectionInfo homeCol = catalog.findCollection(browsingHomeColId);
+        if (homeCol == null) homeCol = catalog.findCollection(CatalogModels.COLLECTION_PIXEL_CITY);
+        CatalogModels.CollectionInfo lockCol = catalog.findCollection(browsingLockColId);
+        if (lockCol == null) lockCol = catalog.findCollection(CatalogModels.COLLECTION_PIXEL_CITY);
+
+        if (homeGallery != null && homeCol != null) {
+            String activeScene = homeCol.id.equals(Prefs.getCollection(this))
+                ? prefs.getString(Prefs.KEY_SCENE, "city") : "";
+            homeGallery.bind(homeCol, activeScene);
+        }
+        if (lockGallery != null && lockCol != null) {
+            String activeLockScene = lockCol.id.equals(Prefs.getLockCollection(this))
+                ? prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain") : "";
+            lockGallery.bind(lockCol, activeLockScene);
+        }
+        if (storeTabView != null) {
+            storeTabView.refresh();
+        }
+        updateHomeGalleryHint();
+        updateLockGalleryHint();
+    }
+
+    private void clearPreviewOverride() {
+        previewOverrideColId = null;
+        previewOverrideSceneId = null;
+        updatePreviewLabels();
     }
 
     // ---------- Encabezado ----------
@@ -369,11 +530,18 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         WebSettings ws = previewWeb.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
-        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccess(false);
         ws.setUseWideViewPort(false);
         ws.setLoadWithOverviewMode(false);
         previewWeb.addJavascriptInterface(new PreviewBridge(), "AndroidBridge");
         previewWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse r = assetHost.intercept(request);
+                if (r != null) return r;
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 previewReady = true;
@@ -394,7 +562,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                 return true;
             }
         });
-        previewWeb.loadUrl(String.format(Locale.US, "file:///android_asset/index.html?previewAspect=%.3f", phoneAspect));
+        previewWeb.loadUrl(LocalPackAssetHost.previewUrl(phoneAspect));
         frame.addView(previewWeb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(200)));
 
         // Etiqueta superior izquierda: qué pantalla se previsualiza.
@@ -444,13 +612,21 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         btn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (previewOverrideColId != null && previewOverrideSceneId != null) {
+                    CatalogModels.CollectionInfo col = catalog.findCollection(previewOverrideColId);
+                    CatalogModels.SceneInfo sc = col != null ? col.findScene(previewOverrideSceneId) : null;
+                    if (col != null && sc != null && !EntitlementManager.isSceneUnlocked(SettingsActivity.this, col, sc, catalog)) {
+                        showUnlockDialog(col, sc, previewLockMode);
+                        return;
+                    }
+                }
                 openLiveWallpaperPicker();
             }
         });
         return btn;
     }
 
-    // ---------- Barra de pestañas ----------
+    // ---------- Barra de pestañas (4 pestañas: Inicio · Bloqueo · Tienda · Más) ----------
 
     private View buildTabBar() {
         LinearLayout bar = new LinearLayout(this);
@@ -458,14 +634,14 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(roundedRect(0xFF141A33, dp(16), dp(1), COL_BORDER));
 
-        int[] nameRes = { R.string.tab_home, R.string.tab_lock, R.string.tab_extra };
+        int[] nameRes = { R.string.tab_home, R.string.tab_lock, R.string.tab_store, R.string.tab_extra };
         for (int i = 0; i < nameRes.length; i++) {
             final int idx = i;
             TextView tb = new TextView(this);
             tb.setText(nameRes[i]);
-            tb.setTextSize(13.5f);
+            tb.setTextSize(13f);
             tb.setGravity(Gravity.CENTER);
-            tb.setPadding(dp(8), dp(10), dp(8), dp(10));
+            tb.setPadding(dp(6), dp(10), dp(6), dp(10));
             tb.setClickable(true);
             tb.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -490,7 +666,13 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         for (int i = 0; i < tabPanels.size(); i++) {
             tabPanels.get(i).setVisibility(i == idx ? View.VISIBLE : View.GONE);
         }
-        previewLockMode = (idx == 1);
+        if (idx == TAB_HOME || idx == TAB_LOCK) {
+            clearPreviewOverride();
+        }
+        previewLockMode = (idx == TAB_LOCK);
+        if (idx == TAB_STORE && storeTabView != null) {
+            storeTabView.refresh();
+        }
         updatePreviewLabels();
         pushPreviewConfig();
     }
@@ -501,19 +683,16 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        // Card 1: Galería de escenarios (colección inicial Pixel City).
+        // Card 1: Selector de colección + galería dinámica de escenarios.
         LinearLayout sceneCard = makeCard();
-        TextView colBadge = new TextView(this);
-        colBadge.setText(R.string.collection_badge);
-        colBadge.setTextColor(COL_GOLD);
-        colBadge.setTextSize(11);
-        colBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        colBadge.setPadding(dp(9), dp(3), dp(9), dp(3));
-        colBadge.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
-        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cbp.setMargins(0, 0, 0, dp(8));
-        sceneCard.addView(colBadge, cbp);
+        homeCollectionBar = new CollectionBar(browsingHomeColId, new OnCollectionPick() {
+            @Override
+            public void pick(CatalogModels.CollectionInfo picked) {
+                browsingHomeColId = picked.id;
+                refreshAllCatalogUi();
+            }
+        });
+        sceneCard.addView(homeCollectionBar.view, matchWrap(0, 0, 0, dp(10)));
 
         addCardTitle(sceneCard, getString(R.string.card_home_scene_title), getString(R.string.card_home_scene_sub));
 
@@ -524,17 +703,10 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         homeRotateHint.setPadding(0, 0, 0, dp(10));
         sceneCard.addView(homeRotateHint);
 
-        homeGallery = new SceneGallery(prefs.getString(Prefs.KEY_SCENE, "city"), new OnStringPick() {
+        homeGallery = new SceneGallery(new OnScenePick() {
             @Override
-            public void pick(String id) {
-                prefs.edit()
-                    .putString(Prefs.KEY_SCENE, id)
-                    .putString(Prefs.KEY_ROTATE, "off")
-                    .apply();
-                homeRotateChips.setSelected(0);
-                if (homeCropPicker != null) homeCropPicker.setScene(id);
-                updateHomeGalleryHint();
-                pushPreviewConfig();
+            public void pick(CatalogModels.CollectionInfo c, CatalogModels.SceneInfo s) {
+                handleSceneClick(c, s, false);
             }
         });
         sceneCard.addView(homeGallery.view);
@@ -543,8 +715,11 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         // Card 1.5: Encuadre vertical (recorte rectangular del 16:9).
         LinearLayout cropCard = makeCard();
         addCardTitle(cropCard, getString(R.string.card_crop_home_title), getString(R.string.card_crop_home_sub));
+        CatalogModels.CollectionInfo initHomeCol = catalog.findCollection(Prefs.getCollection(this));
+        CatalogModels.SceneInfo initHomeScene = initHomeCol != null
+            ? initHomeCol.findScene(prefs.getString(Prefs.KEY_SCENE, "city")) : null;
         homeCropPicker = new CropPicker(
-            prefs.getString(Prefs.KEY_SCENE, "city"),
+            initHomeCol, initHomeScene,
             prefs.getString(Prefs.KEY_CROP_MODE, "auto"),
             prefs.getFloat(Prefs.KEY_CROP_POS, 0.5f),
             new OnCropChange() {
@@ -576,6 +751,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                 @Override
                 public void pick(int i) {
                     prefs.edit().putString(Prefs.KEY_ROTATE, ROTATE_IDS[i]).apply();
+                    clearPreviewOverride();
                     updateHomeGalleryHint();
                     pushPreviewConfig();
                 }
@@ -648,6 +824,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     }
 
     private void updateHomeGalleryHint() {
+        if (homeRotateHint == null || homeGallery == null) return;
         boolean rotating = !"off".equals(prefs.getString(Prefs.KEY_ROTATE, "off"));
         homeRotateHint.setVisibility(rotating ? View.VISIBLE : View.GONE);
         homeGallery.setDimmed(rotating);
@@ -661,7 +838,6 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
 
         final boolean initialCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
 
-        // Card maestro.
         LinearLayout masterCard = makeCard();
         addSwitchRow(masterCard, getString(R.string.switch_lock_custom_title),
             getString(R.string.switch_lock_custom_sub),
@@ -681,7 +857,6 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         lockCustomArea.setOrientation(LinearLayout.VERTICAL);
         lockCustomArea.setVisibility(initialCustom ? View.VISIBLE : View.GONE);
 
-        // Card: Cuándo cambiar + estático.
         LinearLayout rotCard = makeCard();
         addCardTitle(rotCard, getString(R.string.card_lock_behavior_title), getString(R.string.card_lock_behavior_sub));
 
@@ -692,6 +867,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                 @Override
                 public void pick(int i) {
                     prefs.edit().putString(Prefs.KEY_LOCK_ROTATE, LOCK_ROTATE_IDS[i]).apply();
+                    clearPreviewOverride();
                     updateLockGalleryHint();
                     pushPreviewConfig();
                 }
@@ -718,30 +894,33 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
             });
         lockCustomArea.addView(rotCard, matchWrap(0, 0, 0, dp(14)));
 
-        // Card: Galería de bloqueo.
         LinearLayout sceneCard = makeCard();
-        addCardTitle(sceneCard, getString(R.string.card_lock_scene_title), getString(R.string.card_lock_scene_sub));
-        lockGallery = new SceneGallery(prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain"), new OnStringPick() {
+        lockCollectionBar = new CollectionBar(browsingLockColId, new OnCollectionPick() {
             @Override
-            public void pick(String id) {
-                prefs.edit()
-                    .putString(Prefs.KEY_LOCK_SCENE, id)
-                    .putString(Prefs.KEY_LOCK_ROTATE, "off")
-                    .apply();
-                lockRotateChips.setSelected(0);
-                if (lockCropPicker != null) lockCropPicker.setScene(id);
-                updateLockGalleryHint();
-                pushPreviewConfig();
+            public void pick(CatalogModels.CollectionInfo picked) {
+                browsingLockColId = picked.id;
+                refreshAllCatalogUi();
+            }
+        });
+        sceneCard.addView(lockCollectionBar.view, matchWrap(0, 0, 0, dp(10)));
+
+        addCardTitle(sceneCard, getString(R.string.card_lock_scene_title), getString(R.string.card_lock_scene_sub));
+        lockGallery = new SceneGallery(new OnScenePick() {
+            @Override
+            public void pick(CatalogModels.CollectionInfo c, CatalogModels.SceneInfo s) {
+                handleSceneClick(c, s, true);
             }
         });
         sceneCard.addView(lockGallery.view);
         lockCustomArea.addView(sceneCard, matchWrap(0, 0, 0, dp(14)));
 
-        // Card: Encuadre vertical de bloqueo.
         LinearLayout lockCropCard = makeCard();
         addCardTitle(lockCropCard, getString(R.string.card_crop_lock_title), getString(R.string.card_crop_lock_sub));
+        CatalogModels.CollectionInfo initLockCol = catalog.findCollection(Prefs.getLockCollection(this));
+        CatalogModels.SceneInfo initLockScene = initLockCol != null
+            ? initLockCol.findScene(prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain")) : null;
         lockCropPicker = new CropPicker(
-            prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain"),
+            initLockCol, initLockScene,
             prefs.getString(Prefs.KEY_LOCK_CROP_MODE, "auto"),
             prefs.getFloat(Prefs.KEY_LOCK_CROP_POS, 0.5f),
             new OnCropChange() {
@@ -768,6 +947,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     }
 
     private void updateLockGalleryHint() {
+        if (lockRotateHint == null || lockGallery == null) return;
         String lr = prefs.getString(Prefs.KEY_LOCK_ROTATE, "off");
         boolean rotating = !"off".equals(lr);
         if ("unlock".equals(lr)) {
@@ -782,7 +962,138 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         lockGallery.setDimmed(rotating);
     }
 
-    // ---------- Pestaña 3: Clima, ajustes, quitar anuncios y privacidad ----------
+    // ---------- Manejo de selección, descarga y desbloqueo de escenarios ----------
+
+    private void handleSceneClick(final CatalogModels.CollectionInfo col, final CatalogModels.SceneInfo scene, final boolean forLock) {
+        if (col == null || scene == null) return;
+
+        // 1. Si es colección CDN aún no descargada, ofrecemos descargarla primero.
+        if (!col.bundled && !PackManager.isInstalled(this, col)) {
+            if (PackManager.isDownloading(col.id)) {
+                Toast.makeText(this, getString(R.string.store_btn_downloading, 50), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.download_needed_title, col.getTitle(this)))
+                .setMessage(getString(R.string.download_needed_msg, PackManager.formatBytes(col.packSizeBytes)))
+                .setPositiveButton(R.string.store_btn_download_simple, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        onRequestDownloadCollection(col);
+                    }
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+            return;
+        }
+
+        // 2. Si está desbloqueado, lo guardamos como fondo activo (Inicio o Bloqueo).
+        if (EntitlementManager.isSceneUnlocked(this, col, scene, catalog)) {
+            applyUnlockedScene(col, scene, forLock);
+            return;
+        }
+
+        // 3. Si está bloqueado: mostramos vista previa en vivo + diálogo de desbloqueo (3 opciones).
+        previewOverrideColId = col.id;
+        previewOverrideSceneId = scene.id;
+        updatePreviewLabels();
+        pushPreviewConfig();
+        showUnlockDialog(col, scene, forLock);
+    }
+
+    private void applyUnlockedScene(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene, boolean forLock) {
+        clearPreviewOverride();
+        if (forLock) {
+            prefs.edit()
+                .putString(Prefs.KEY_LOCK_COLLECTION, col.id)
+                .putString(Prefs.KEY_LOCK_SCENE, scene.id)
+                .putString(Prefs.KEY_LOCK_ROTATE, "off")
+                .apply();
+            if (lockRotateChips != null) lockRotateChips.setSelected(0);
+            if (lockCropPicker != null) lockCropPicker.setScene(col, scene);
+        } else {
+            prefs.edit()
+                .putString(Prefs.KEY_COLLECTION, col.id)
+                .putString(Prefs.KEY_SCENE, scene.id)
+                .putString(Prefs.KEY_ROTATE, "off")
+                .apply();
+            if (homeRotateChips != null) homeRotateChips.setSelected(0);
+            if (homeCropPicker != null) homeCropPicker.setScene(col, scene);
+        }
+        refreshAllCatalogUi();
+        pushPreviewConfig();
+    }
+
+    private void showUnlockDialog(final CatalogModels.CollectionInfo col, final CatalogModels.SceneInfo scene, final boolean forLock) {
+        final List<String> labels = new ArrayList<String>();
+        final List<Runnable> actions = new ArrayList<Runnable>();
+
+        // Opción 1: Anuncio recompensado (24 h gratis).
+        if (col.rewardHours > 0 && adsManager != null) {
+            labels.add(getString(R.string.unlock_opt_reward, col.rewardHours));
+            actions.add(new Runnable() {
+                @Override
+                public void run() {
+                    adsManager.showRewardedAd(new AdsManager.RewardCallback() {
+                        @Override
+                        public void onRewardEarned() {
+                            EntitlementManager.grantRewardUnlock(SettingsActivity.this, col.id, scene.id, col.rewardHours);
+                            Toast.makeText(SettingsActivity.this,
+                                getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours),
+                                Toast.LENGTH_LONG).show();
+                            applyUnlockedScene(col, scene, forLock);
+                        }
+
+                        @Override
+                        public void onRewardUnavailable(String message) {
+                            Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            });
+        }
+
+        // Opción 2: Comprar paquete individual de la colección.
+        if (col.sku != null && !col.sku.isEmpty()) {
+            String p = billingManager != null ? billingManager.getFormattedPrice(col.sku) : null;
+            labels.add(p != null
+                ? getString(R.string.unlock_opt_pack_price, col.getTitle(this), p)
+                : getString(R.string.unlock_opt_pack, col.getTitle(this)));
+            actions.add(new Runnable() {
+                @Override
+                public void run() {
+                    onRequestBuySku(col.sku);
+                }
+            });
+        }
+
+        // Opción 3: Pase Yoli Pro (Todo incluido).
+        String proPrice = billingManager != null ? billingManager.getFormattedPrice(catalog.proLifetimeSku) : null;
+        labels.add(proPrice != null
+            ? getString(R.string.unlock_opt_pro_price, proPrice)
+            : getString(R.string.unlock_opt_pro));
+        actions.add(new Runnable() {
+            @Override
+            public void run() {
+                selectTab(TAB_STORE);
+            }
+        });
+
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.unlock_dialog_title, scene.getTitle(this)))
+            .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    if (which >= 0 && which < actions.size()) {
+                        actions.get(which).run();
+                    }
+                }
+            })
+            .setNegativeButton(R.string.unlock_opt_cancel, null)
+            .show();
+    }
+
+    // ---------- Pestaña 4: Clima, ajustes de escena, rendimiento y privacidad ----------
 
     private View buildExtraTab() {
         LinearLayout col = new LinearLayout(this);
@@ -897,60 +1208,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         addBoolPrefRow(perfCard, getString(R.string.pref_touch_title), getString(R.string.pref_touch_sub), Prefs.KEY_TOUCH, true);
         col.addView(perfCard, matchWrap(0, 0, 0, dp(14)));
 
-        // Card 4: Quitar anuncios (pago único).
-        LinearLayout adsCard = makeCard();
-        addCardTitle(adsCard, getString(R.string.card_ads_title), getString(R.string.card_ads_sub));
-
-        removeAdsActionsRow = new LinearLayout(this);
-        removeAdsActionsRow.setOrientation(LinearLayout.HORIZONTAL);
-        removeAdsActionsRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        removeAdsBtn = new TextView(this);
-        removeAdsBtn.setText(R.string.btn_remove_ads);
-        removeAdsBtn.setTextColor(0xFF0A1024);
-        removeAdsBtn.setTextSize(14);
-        removeAdsBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        removeAdsBtn.setGravity(Gravity.CENTER);
-        removeAdsBtn.setPadding(dp(14), dp(11), dp(14), dp(11));
-        removeAdsBtn.setBackground(roundedRect(COL_GOLD, dp(12), 0, 0));
-        removeAdsBtn.setClickable(true);
-        removeAdsBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (billingManager != null) {
-                    billingManager.launchRemoveAdsPurchase(SettingsActivity.this);
-                }
-            }
-        });
-        removeAdsActionsRow.addView(removeAdsBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView restoreBtn = makeSmallButton(getString(R.string.btn_restore_purchase), false);
-        restoreBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (billingManager != null) {
-                    billingManager.queryProductAndPurchases(true);
-                }
-            }
-        });
-        LinearLayout.LayoutParams rbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rbp.setMargins(dp(8), 0, 0, 0);
-        removeAdsActionsRow.addView(restoreBtn, rbp);
-        adsCard.addView(removeAdsActionsRow);
-
-        adsRemovedBadge = new TextView(this);
-        adsRemovedBadge.setText(R.string.ads_removed_badge);
-        adsRemovedBadge.setTextColor(COL_GOLD);
-        adsRemovedBadge.setTextSize(13.5f);
-        adsRemovedBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        adsRemovedBadge.setPadding(dp(12), dp(10), dp(12), dp(10));
-        adsRemovedBadge.setBackground(roundedRect(COL_CARD_ALT, dp(12), dp(1), COL_GOLD));
-        adsRemovedBadge.setVisibility(View.GONE);
-        adsCard.addView(adsRemovedBadge);
-
-        col.addView(adsCard, matchWrap(0, 0, 0, dp(14)));
-
-        // Card 5: Acerca de y privacidad.
+        // Card 4: Acerca de y privacidad.
         LinearLayout aboutCard = makeCard();
         addCardTitle(aboutCard, getString(R.string.card_about_title),
             getString(R.string.about_version, BuildConfig.VERSION_NAME));
@@ -990,6 +1248,11 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
 
     private void updatePreviewLabels() {
         if (previewBadge == null || previewHint == null) return;
+        if (previewOverrideColId != null && previewOverrideSceneId != null) {
+            previewBadge.setText(R.string.preview_locked_banner);
+            previewHint.setText(R.string.preview_hint_touch);
+            return;
+        }
         boolean lockCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
         boolean isStatic;
         if (previewLockMode && lockCustom) {
@@ -1006,7 +1269,8 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     }
 
     private void pushPreviewConfig() {
-        evalPreviewJs("window.applyConfig && applyConfig(" + Prefs.toJson(this, previewLockMode) + ")");
+        evalPreviewJs("window.applyConfig && applyConfig("
+            + Prefs.toJson(this, previewLockMode, previewOverrideColId, previewOverrideSceneId) + ")");
     }
 
     private void pushPreviewWeather(WeatherClient.Result r) {
@@ -1094,31 +1358,104 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
 
     // ---------- Componentes reutilizables de UI ----------
 
+    private final class CollectionBar {
+        final HorizontalScrollView view;
+        private final LinearLayout row;
+        private final OnCollectionPick onPick;
+
+        CollectionBar(String initialColId, OnCollectionPick onPick) {
+            this.onPick = onPick;
+            view = new HorizontalScrollView(SettingsActivity.this);
+            view.setHorizontalScrollBarEnabled(false);
+            row = new LinearLayout(SettingsActivity.this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            view.addView(row);
+            rebuild(initialColId);
+        }
+
+        void rebuild(String activeColId) {
+            row.removeAllViews();
+            for (final CatalogModels.CollectionInfo c : catalog.collections) {
+                if (c.isComingSoon()) continue;
+                boolean active = c.id.equals(activeColId);
+                TextView pill = new TextView(SettingsActivity.this);
+                String label = c.getTitle(SettingsActivity.this);
+                if (!c.bundled && !PackManager.isInstalled(SettingsActivity.this, c)) {
+                    label += " ↓";
+                }
+                pill.setText(label);
+                pill.setTextColor(active ? 0xFF0A1024 : COL_TEXT);
+                pill.setTextSize(12);
+                pill.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                pill.setPadding(dp(11), dp(6), dp(11), dp(6));
+                pill.setBackground(roundedRect(
+                    active ? COL_GOLD : COL_CARD_ALT, dp(99), dp(1), active ? COL_GOLD : COL_BORDER));
+                pill.setClickable(true);
+                pill.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { onPick.pick(c); }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, dp(8), 0);
+                row.addView(pill, lp);
+            }
+
+            // Botón directo a la pestaña Tienda para descubrir / descargar más colecciones.
+            TextView more = new TextView(SettingsActivity.this);
+            more.setText(R.string.btn_more_collections);
+            more.setTextColor(COL_GOLD);
+            more.setTextSize(12);
+            more.setTypeface(Typeface.DEFAULT_BOLD);
+            more.setPadding(dp(11), dp(6), dp(11), dp(6));
+            more.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
+            more.setClickable(true);
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { selectTab(TAB_STORE); }
+            });
+            row.addView(more);
+        }
+    }
+
     private final class SceneGallery {
         final LinearLayout view;
-        private final FrameLayout[] frames = new FrameLayout[SCENE_IDS.length];
-        private final TextView[] checks = new TextView[SCENE_IDS.length];
-        private String selected;
+        private final OnScenePick onPick;
 
-        SceneGallery(String initial, final OnStringPick onPick) {
-            selected = initial;
+        SceneGallery(OnScenePick onPick) {
+            this.onPick = onPick;
             view = new LinearLayout(SettingsActivity.this);
             view.setOrientation(LinearLayout.VERTICAL);
+        }
 
-            for (int r = 0; r < 3; r++) {
+        void bind(final CatalogModels.CollectionInfo col, String selectedSceneId) {
+            view.removeAllViews();
+            if (col == null || col.scenes.isEmpty()) return;
+
+            boolean installed = PackManager.isInstalled(SettingsActivity.this, col);
+            int total = col.scenes.size();
+            int rows = (total + 1) / 2;
+
+            for (int r = 0; r < rows; r++) {
                 LinearLayout row = new LinearLayout(SettingsActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 for (int c = 0; c < 2; c++) {
-                    final int idx = r * 2 + c;
-                    final String id = SCENE_IDS[idx];
+                    int idx = r * 2 + c;
+                    if (idx >= total) {
+                        row.addView(new View(SettingsActivity.this), new LinearLayout.LayoutParams(0, 1, 1f));
+                        continue;
+                    }
+                    final CatalogModels.SceneInfo scene = col.scenes.get(idx);
+                    boolean active = scene.id.equals(selectedSceneId);
+                    boolean unlocked = EntitlementManager.isSceneUnlocked(SettingsActivity.this, col, scene, catalog);
+                    long remMs = EntitlementManager.getRewardRemainingMs(SettingsActivity.this, col.id, scene.id);
 
                     FrameLayout card = new FrameLayout(SettingsActivity.this);
                     clipRounded(card, dp(14));
                     card.setClickable(true);
 
                     ImageView img = new ImageView(SettingsActivity.this);
-                    img.setImageResource(SCENE_THUMBS[idx]);
                     img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    img.setBackgroundColor(0xFF0B1030);
+                    CatalogRepository.loadSceneThumbInto(SettingsActivity.this, img, col, scene);
                     card.addView(img, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(92)));
 
@@ -1132,7 +1469,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(42), Gravity.BOTTOM));
 
                     TextView label = new TextView(SettingsActivity.this);
-                    label.setText(SCENE_NAME_RES[idx]);
+                    label.setText(scene.getTitle(SettingsActivity.this));
                     label.setTextColor(COL_TEXT);
                     label.setTextSize(13);
                     label.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1140,53 +1477,64 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
                     card.addView(label, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
 
-                    TextView check = new TextView(SettingsActivity.this);
-                    check.setText("✓");
-                    check.setTextColor(0xFF0A1024);
-                    check.setTextSize(11);
-                    check.setTypeface(Typeface.DEFAULT_BOLD);
-                    check.setGravity(Gravity.CENTER);
-                    check.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
-                    FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP | Gravity.END);
-                    cp.setMargins(0, dp(7), dp(7), 0);
-                    card.addView(check, cp);
+                    // Insignia superior derecha según estado: activo / descarga / candado / tiempo reward.
+                    if (active) {
+                        TextView check = new TextView(SettingsActivity.this);
+                        check.setText("✓");
+                        check.setTextColor(0xFF0A1024);
+                        check.setTextSize(11);
+                        check.setTypeface(Typeface.DEFAULT_BOLD);
+                        check.setGravity(Gravity.CENTER);
+                        check.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
+                        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP | Gravity.END);
+                        cp.setMargins(0, dp(7), dp(7), 0);
+                        card.addView(check, cp);
+                    } else if (!installed) {
+                        addCornerBadge(card, "↓", COL_TEXT, 0xCC1E2749);
+                    } else if (!unlocked) {
+                        addCornerBadge(card, "🔒", COL_GOLD, 0xCC0B1030);
+                    } else if (!EntitlementManager.ownsCollection(SettingsActivity.this, col, catalog) && remMs > 0L) {
+                        addCornerBadge(card, "⏱ " + EntitlementManager.formatRemainingHours(SettingsActivity.this, remMs),
+                            COL_GOLD, 0xCC0B1030);
+                    }
 
                     FrameLayout borderHost = new FrameLayout(SettingsActivity.this);
                     borderHost.setPadding(dp(2), dp(2), dp(2), dp(2));
+                    borderHost.setBackground(roundedRect(active ? COL_GOLD : COL_BORDER, dp(16), 0, 0));
                     borderHost.addView(card, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
                     card.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
-                            selected = id;
-                            refresh();
-                            onPick.pick(id);
+                            onPick.pick(col, scene);
                         }
                     });
 
-                    frames[idx] = borderHost;
-                    checks[idx] = check;
-
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    lp.setMargins(c == 0 ? 0 : dp(5), 0, c == 0 ? dp(5) : 0, r < 2 ? dp(10) : 0);
+                    lp.setMargins(c == 0 ? 0 : dp(5), 0, c == 0 ? dp(5) : 0, r < rows - 1 ? dp(10) : 0);
                     row.addView(borderHost, lp);
                 }
                 view.addView(row, matchWrap(0, 0, 0, 0));
             }
-            refresh();
+        }
+
+        private void addCornerBadge(FrameLayout card, String text, int fg, int bg) {
+            TextView b = new TextView(SettingsActivity.this);
+            b.setText(text);
+            b.setTextColor(fg);
+            b.setTextSize(10.5f);
+            b.setTypeface(Typeface.DEFAULT_BOLD);
+            b.setPadding(dp(7), dp(3), dp(7), dp(3));
+            b.setBackground(roundedRect(bg, dp(99), 0, 0));
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+            p.setMargins(0, dp(7), dp(7), 0);
+            card.addView(b, p);
         }
 
         void setDimmed(boolean dim) {
             view.setAlpha(dim ? 0.52f : 1f);
-        }
-
-        private void refresh() {
-            for (int i = 0; i < SCENE_IDS.length; i++) {
-                boolean active = SCENE_IDS[i].equals(selected);
-                frames[i].setBackground(roundedRect(
-                    active ? COL_GOLD : COL_BORDER, dp(16), 0, 0));
-                checks[i].setVisibility(active ? View.VISIBLE : View.GONE);
-            }
         }
     }
 
@@ -1429,7 +1777,8 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
     }
 
     private interface OnIndexPick { void pick(int index); }
-    private interface OnStringPick { void pick(String value); }
+    private interface OnCollectionPick { void pick(CatalogModels.CollectionInfo col); }
+    private interface OnScenePick { void pick(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene); }
     private interface OnBoolChange { void onChange(boolean value); }
     private interface OnCropChange { void onChange(String mode, float pos, boolean commit); }
 
@@ -1447,7 +1796,8 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         private int boxW = 0;
 
         @SuppressLint("ClickableViewAccessibility")
-        CropPicker(String sceneId, String initialMode, float initialPos, final OnCropChange onChange) {
+        CropPicker(@Nullable CatalogModels.CollectionInfo col, @Nullable CatalogModels.SceneInfo scene,
+                   String initialMode, float initialPos, final OnCropChange onChange) {
             mode = "custom".equals(initialMode) ? "custom" : "auto";
             pos = Math.max(0f, Math.min(1f, initialPos));
 
@@ -1489,7 +1839,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
 
             bgImg = new ImageView(SettingsActivity.this);
             bgImg.setScaleType(ImageView.ScaleType.FIT_XY);
-            setScene(sceneId);
+            setScene(col, scene);
             stage.addView(bgImg, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -1537,9 +1887,12 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
             refreshVisual();
         }
 
-        void setScene(String sceneId) {
-            int idx = indexOf(SCENE_IDS, sceneId);
-            bgImg.setImageResource(SCENE_THUMBS[idx]);
+        void setScene(@Nullable CatalogModels.CollectionInfo col, @Nullable CatalogModels.SceneInfo scene) {
+            if (col != null && scene != null) {
+                CatalogRepository.loadSceneThumbInto(SettingsActivity.this, bgImg, col, scene);
+            } else {
+                bgImg.setImageResource(R.drawable.scene_city);
+            }
         }
 
         private int sliceWidthPx() {
@@ -1595,7 +1948,7 @@ public class SettingsActivity extends Activity implements BillingManager.Listene
         @Keep
         @JavascriptInterface
         public String getConfig() {
-            return Prefs.toJson(SettingsActivity.this, previewLockMode);
+            return Prefs.toJson(SettingsActivity.this, previewLockMode, previewOverrideColId, previewOverrideSceneId);
         }
     }
 }

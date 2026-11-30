@@ -41,13 +41,23 @@ if (admobPropsFile.exists()) {
 
 def TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
 def TEST_ADMOB_BANNER_ID = 'ca-app-pub-3940256099942544/9214589741'
+def TEST_ADMOB_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917'
 
 def releaseAdmobAppId = System.getenv('ADMOB_APP_ID') ?: admobProps.getProperty('admobAppId', '').trim()
 def releaseAdmobBannerId = System.getenv('ADMOB_BANNER_ID') ?: admobProps.getProperty('admobBannerId', '').trim()
+def releaseAdmobRewardedId = System.getenv('ADMOB_REWARDED_ID') ?: admobProps.getProperty('admobRewardedId', '').trim()
 def hasRealAdmob = !releaseAdmobAppId.isEmpty() && !releaseAdmobBannerId.isEmpty()
 if (!hasRealAdmob) {
     releaseAdmobAppId = TEST_ADMOB_APP_ID
     releaseAdmobBannerId = TEST_ADMOB_BANNER_ID
+}
+if (releaseAdmobRewardedId.isEmpty()) {
+    releaseAdmobRewardedId = TEST_ADMOB_REWARDED_ID
+}
+
+def cdnBaseUrl = System.getenv('YOLI_CDN_BASE_URL') ?: (project.findProperty('yoliCdnBaseUrl') ?: 'https://tecnocuache.com/yoli/cdn/v1/')
+if (!cdnBaseUrl.endsWith('/')) {
+    cdnBaseUrl = cdnBaseUrl + '/'
 }
 
 // Copia automáticamente el motor compartido scene.js hacia los assets generados de Android.
@@ -70,6 +80,11 @@ android {
         versionName sharedVersionName
 
         buildConfigField 'String', 'IAP_REMOVE_ADS_ID', '"remove_ads"'
+        buildConfigField 'String', 'IAP_PRO_LIFETIME_ID', '"yoli_pro_lifetime"'
+        buildConfigField 'String', 'SUB_PRO_MONTHLY_ID', '"yoli_pro_monthly"'
+        buildConfigField 'String', 'SUB_PRO_YEARLY_ID', '"yoli_pro_yearly"'
+        buildConfigField 'String', 'CDN_BASE_URL', "\"${cdnBaseUrl}\""
+        buildConfigField 'int', 'ENGINE_VERSION', '1'
         buildConfigField 'String', 'PRIVACY_POLICY_URL', '"https://tecnocuache.com/yoli/privacidad"'
     }
 
@@ -95,6 +110,7 @@ android {
         debug {
             manifestPlaceholders = [admobAppId: TEST_ADMOB_APP_ID]
             buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${TEST_ADMOB_BANNER_ID}\""
+            buildConfigField 'String', 'ADMOB_REWARDED_ID', "\"${TEST_ADMOB_REWARDED_ID}\""
             buildConfigField 'boolean', 'USING_TEST_ADS', 'true'
         }
         release {
@@ -106,6 +122,7 @@ android {
             }
             manifestPlaceholders = [admobAppId: releaseAdmobAppId]
             buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${releaseAdmobBannerId}\""
+            buildConfigField 'String', 'ADMOB_REWARDED_ID', "\"${releaseAdmobRewardedId}\""
             buildConfigField 'boolean', 'USING_TEST_ADS', "${!hasRealAdmob}"
         }
     }

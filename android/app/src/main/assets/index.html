@@ -3,29 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Pixel City</title>
+<title>Yoli</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: #0b1030; overflow: hidden; touch-action: none; }
-  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+  canvas { display: block; width: 100%; height: 100%; }
+  canvas.pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
 </style>
 </head>
 <body>
-<canvas id="out"></canvas>
+<canvas id="out" class="pixelated"></canvas>
 <script src="scene.js"></script>
+<script src="engines/parallax.js"></script>
 <script>
-// Pixel City para Android (Live Wallpaper).
-// En pantallas verticales genera una escena panorámica (~16:9) y desplaza la cámara suavemente
-// según el deslizamiento entre escritorios (setScroll) para que los edificios, anuncios y escenarios
-// se vean con proporciones reales.
-var SCENE_IDS = ["city", "beach", "mountain", "village", "farm", "cyber"];
+// Host multimotor de Yoli para Android (Live Wallpaper y Vista Previa).
+// - Motor "pixel-city": usa scene.js intacto (6 escenarios pixel art).
+// - Motor "parallax-live": usa engines/parallax.js con paquetes descargados offline desde CDN.
+var PIXEL_SCENES = ["city", "beach", "mountain", "village", "farm", "cyber"];
 var LEVELS = [216, 270, 360, 540];
 var ROTATIONS = ["off", "15min", "hour", "day", "season"];
 var SPEEDS = [12, 8, 6];
 
 var q = new URLSearchParams(location.search);
-var previewAspect = +(q.get("previewAspect") || 0); // > 0 en la vista previa de ajustes: dibuja el marco vertical
+var previewAspect = +(q.get("previewAspect") || 0);
 var cfg = {
-  scene: SCENE_IDS.indexOf(q.get("scene")) >= 0 ? q.get("scene") : "city",
+  collection: q.get("collection") || "pixel_city",
+  engine: q.get("engine") || "pixel-city",
+  packBaseUrl: q.get("packBaseUrl") || "",
+  scene: q.get("scene") || "city",
+  allowedScenes: PIXEL_SCENES.slice(),
   lines: LEVELS.indexOf(+q.get("lines")) >= 0 ? +q.get("lines") : 270,
   rotate: ROTATIONS.indexOf(q.get("rotate")) >= 0 ? q.get("rotate") : "off",
   city: Math.max(0, Math.floor(+q.get("city") || 0)),
@@ -44,7 +49,54 @@ var cfg = {
   seasons: q.get("seasons") !== "0"
 };
 
-// Lee la configuración inicial del puente nativo antes del primer dibujado.
+var out = document.getElementById("out"), octx = out.getContext("2d");
+var builtScene = "";
+var world = null, P = null, lw = 0, lh = 0, vw = 0;
+var cloudOff = 0, lastStep = 0, paused = false;
+var scrollX = 0.5, targetScrollX = 0.5, userScrolled = false, firstScrollVal = null;
+var realWeatherData = null;
+var sky, clouds, city, ambient, life, front;
+var parallaxEngine = null;
+
+function isPixelEngine() {
+  return cfg.engine !== "parallax-live";
+}
+
+function now() { return Date.now() / 1000; }
+function hourNow() {
+  if (q.has("hour")) return +q.get("hour");
+  var d = new Date();
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+}
+function isFrozen() { return paused || cfg.staticMode; }
+
+function pickRotatingScene() {
+  var pool = (cfg.allowedScenes && cfg.allowedScenes.length) ? cfg.allowedScenes : PIXEL_SCENES;
+  if (cfg.rotate === "off") {
+    return cfg.scene || pool[0];
+  }
+  if (isPixelEngine() && pool.length === PIXEL_SCENES.length && cfg.rotate !== "15min") {
+    return sceneFor(cfg.rotate, cfg.scene, new Date());
+  }
+  var nowMs = Date.now();
+  var idx = 0;
+  if (cfg.rotate === "15min") idx = Math.floor(nowMs / 900000);
+  else if (cfg.rotate === "hour") idx = Math.floor(nowMs / 3600000);
+  else if (cfg.rotate === "day") idx = Math.floor(nowMs / 86400000);
+  else if (cfg.rotate === "season") idx = Math.floor((new Date().getMonth()) / 3);
+  return pool[Math.abs(idx) % pool.length];
+}
+
+function ensureParallax() {
+  if (!parallaxEngine && window.YoliParallaxEngine) {
+    parallaxEngine = window.YoliParallaxEngine.create(out, {
+      previewAspect: previewAspect,
+      hourNow: hourNow
+    });
+  }
+  return parallaxEngine;
+}
+
 function loadNativeConfig() {
   if (typeof AndroidBridge === "undefined" || !AndroidBridge.getConfig) return;
   try {
@@ -55,13 +107,18 @@ function loadNativeConfig() {
 
 function mergeConfig(d, trigger) {
   if (!d) return;
-  var oldSceneKey = cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
+  var oldKey = cfg.engine + "|" + cfg.collection + "|" + cfg.packBaseUrl + "|" + cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
   var oldFps = cfg.fps;
   var oldReal = cfg.realweather;
   var oldStatic = cfg.staticMode;
   var oldLock = cfg.isLock;
   var oldCrop = cfg.cropMode + "|" + cfg.cropPos;
-  if (SCENE_IDS.indexOf(d.scene) >= 0) cfg.scene = d.scene;
+
+  if (typeof d.collection === "string" && d.collection) cfg.collection = d.collection;
+  if (typeof d.engine === "string" && d.engine) cfg.engine = d.engine;
+  if (typeof d.packBaseUrl === "string") cfg.packBaseUrl = d.packBaseUrl;
+  if (typeof d.scene === "string" && d.scene) cfg.scene = d.scene;
+  if (Array.isArray(d.allowedScenes) && d.allowedScenes.length) cfg.allowedScenes = d.allowedScenes.slice();
   if (LEVELS.indexOf(+d.lines) >= 0) cfg.lines = +d.lines;
   if (ROTATIONS.indexOf(d.rotate) >= 0) cfg.rotate = d.rotate;
   if (d.city !== undefined) cfg.city = Math.max(0, Math.floor(+d.city || 0));
@@ -78,16 +135,31 @@ function mergeConfig(d, trigger) {
   if (d.jets !== undefined) cfg.jets = !!d.jets;
   if (d.oddities !== undefined) cfg.oddities = !!d.oddities;
   if (d.seasons !== undefined) cfg.seasons = !!d.seasons;
+
   if (!trigger) return;
   if (cfg.fps !== oldFps) setFps(cfg.fps);
+
+  if (!isPixelEngine()) {
+    out.className = "";
+    var eng = ensureParallax();
+    if (!cfg.realweather && oldReal) realWeatherData = null;
+    if (eng) {
+      var activeCfg = Object.assign({}, cfg, { scene: pickRotatingScene() });
+      builtScene = activeCfg.scene;
+      eng.configure(activeCfg, realWeatherData);
+    }
+    return;
+  }
+
+  out.className = "pixelated";
   applyOptions();
   if (!cfg.realweather && oldReal) {
     realWeatherData = null;
     if (world) { clearRealWeather(world); repaintStatic(); compose(); }
   }
-  var newSceneKey = cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
+  var newKey = cfg.engine + "|" + cfg.collection + "|" + cfg.packBaseUrl + "|" + cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
   var newCrop = cfg.cropMode + "|" + cfg.cropPos;
-  if (newSceneKey !== oldSceneKey) {
+  if (newKey !== oldKey || !world) {
     clearTimeout(rebuildTimer);
     rebuild();
   } else if (cfg.isLock !== oldLock || cfg.staticMode !== oldStatic || newCrop !== oldCrop) {
@@ -103,16 +175,6 @@ function mergeConfig(d, trigger) {
   }
 }
 
-var builtScene = "";
-var out = document.getElementById("out"), octx = out.getContext("2d");
-var world = null, P = null, lw = 0, lh = 0, vw = 0;
-var cloudOff = 0, lastStep = 0, paused = false;
-var scrollX = 0.5, targetScrollX = 0.5, userScrolled = false, firstScrollVal = null;
-var realWeatherData = null;
-var sky, clouds, city, ambient, life, front;
-
-// Punto de interés principal de cada escenario (en pixeles de arte) para que en vertical
-// siempre se vean la cabaña, el faro, el granero, el árbol navideño o el holograma.
 function heroX(w) {
   if (!w) return lw / 2;
   if (w.cabin) return w.cabin.x - w.cabin.side * 12;
@@ -130,18 +192,6 @@ function focusNorm() {
   return Math.max(0, Math.min(1, (heroX(world) - vw / 2) / maxPan));
 }
 
-function isFrozen() { return paused || cfg.staticMode; }
-
-function now() { return Date.now() / 1000; }
-function hourNow() {
-  if (q.has("hour")) return +q.get("hour");
-  var d = new Date();
-  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
-}
-function currentScene() {
-  if (cfg.rotate === "15min") return SCENE_IDS[Math.floor(Date.now() / 900000) % SCENE_IDS.length];
-  return sceneFor(cfg.rotate, cfg.scene, new Date());
-}
 function applyOptions() {
   if (world) setOptions(world, {
     noFlash: cfg.noflash, clock12: cfg.clock12, flyers: cfg.flyers,
@@ -158,15 +208,28 @@ function cameraX() {
 function rebuild() {
   var W = innerWidth, H = innerHeight;
   if (W < 32 || H < 32) return;
+
+  if (!isPixelEngine()) {
+    out.className = "";
+    var eng = ensureParallax();
+    if (eng) {
+      var activeCfg = Object.assign({}, cfg, { scene: pickRotatingScene() });
+      builtScene = activeCfg.scene;
+      eng.configure(activeCfg, realWeatherData);
+    }
+    return;
+  }
+
+  out.className = "pixelated";
   lh = cfg.lines;
   vw = Math.max(64, Math.ceil(W / H * lh));
-  // En vertical generamos el panorama completo (~16:9) para explorar la escena al deslizar pantallas.
   lw = Math.max(vw, Math.round(lh * 1.78));
   sky = layer(lw, lh); clouds = layer(lw * 2, lh); city = layer(lw, lh);
   ambient = layer(lw, lh); life = layer(lw, lh); front = layer(lw, lh);
   out.width = vw; out.height = lh;
   octx.imageSmoothingEnabled = false;
-  builtScene = currentScene();
+  builtScene = pickRotatingScene();
+  if (PIXEL_SCENES.indexOf(builtScene) < 0) builtScene = "city";
   world = create(lw, lh, 20251115 + cfg.city, { scene: builtScene });
   applyOptions();
   if (q.has("wmo")) {
@@ -191,7 +254,7 @@ function rebuild() {
 }
 
 function repaintStatic() {
-  if (!world) return;
+  if (!world || !isPixelEngine()) return;
   var t = now();
   P = palette(world, hourNow());
   drawSky(sky.getContext("2d"), world, P);
@@ -201,7 +264,7 @@ function repaintStatic() {
 }
 
 function compose() {
-  if (!world) return;
+  if (!world || !isPixelEngine()) return;
   var cx = cameraX();
   var clx = (cloudOff + cx) % lw;
   octx.clearRect(0, 0, vw, lh);
@@ -212,7 +275,6 @@ function compose() {
   octx.drawImage(life, -cx, 0);
   octx.drawImage(front, -cx, 0);
 
-  // En la vista previa 16:9 de los ajustes dibujamos el marco exacto del recorte vertical móvil.
   if (previewAspect > 0 && vw > lh * previewAspect) {
     var sliceW = Math.max(40, Math.round(lh * previewAspect));
     var maxPan = Math.max(0, lw - sliceW);
@@ -232,11 +294,16 @@ function compose() {
 }
 
 function lifeTick() {
-  if (!world || isFrozen()) return;
+  if (isFrozen()) return;
   var t = now();
   var dt = Math.min(t - lastStep, 0.5);
   lastStep = t;
-  // Suaviza el desplazamiento panorámico al cambiar de pantalla de inicio.
+
+  if (!isPixelEngine()) {
+    if (parallaxEngine) parallaxEngine.tick(dt);
+    return;
+  }
+  if (!world) return;
   var ds = targetScrollX - scrollX;
   if (Math.abs(ds) > 0.001) scrollX += ds * Math.min(1, dt * 10);
   else scrollX = targetScrollX;
@@ -252,16 +319,21 @@ function setFps(f) {
 }
 
 setInterval(function () {
-  if (world && cfg.rotate !== "off" && currentScene() !== builtScene) scheduleRebuild();
+  if (cfg.rotate !== "off" && pickRotatingScene() !== builtScene) scheduleRebuild();
 }, 60000);
 setInterval(function () {
-  if (world && !isFrozen()) drawAmbient(ambient.getContext("2d"), world, P, now());
+  if (isPixelEngine() && world && !isFrozen()) drawAmbient(ambient.getContext("2d"), world, P, now());
 }, 250);
 setInterval(function () {
-  if (world && !isFrozen()) cloudOff = (cloudOff + 1) % lw;
+  if (isPixelEngine() && world && !isFrozen()) cloudOff = (cloudOff + 1) % lw;
 }, 3000);
 setInterval(function () {
-  if (world && !paused) {
+  if (paused) return;
+  if (!isPixelEngine()) {
+    if (parallaxEngine && cfg.staticMode) parallaxEngine.renderStatic();
+    return;
+  }
+  if (world) {
     repaintStatic();
     if (cfg.staticMode) {
       drawAmbient(ambient.getContext("2d"), world, P, now());
@@ -277,21 +349,31 @@ function scheduleRebuild() {
   rebuildTimer = setTimeout(rebuild, 120);
 }
 
-// Funciones invocadas desde Java (PixelCityWallpaperService).
 window.applyConfig = function (d) { mergeConfig(d, true); };
 window.setPaused = function (p) {
   p = !!p;
   if (p === paused) return;
   paused = p;
-  if (!paused && world) {
+  if (!paused) {
     lastStep = now();
-    repaintStatic();
-    drawAmbient(ambient.getContext("2d"), world, P, lastStep);
-    drawLife(life.getContext("2d"), world, P, lastStep);
-    compose();
+    if (!isPixelEngine()) {
+      if (parallaxEngine) parallaxEngine.renderStatic();
+    } else if (world) {
+      repaintStatic();
+      drawAmbient(ambient.getContext("2d"), world, P, lastStep);
+      drawLife(life.getContext("2d"), world, P, lastStep);
+      compose();
+    }
   }
 };
 window.setScroll = function (xOffset, hasScroll) {
+  if (!isPixelEngine()) {
+    if (parallaxEngine) {
+      parallaxEngine.setScroll(xOffset, hasScroll);
+      if (cfg.staticMode) parallaxEngine.renderStatic();
+    }
+    return;
+  }
   if (cfg.cropMode === "custom") {
     scrollX = targetScrollX = cfg.cropPos;
     if (cfg.staticMode && world) compose();
@@ -303,8 +385,6 @@ window.setScroll = function (xOffset, hasScroll) {
     return;
   }
   var x = Math.max(0, Math.min(1, xOffset));
-  // Si el lanzador nunca mueve el desplazamiento (como One UI sin scroll), mantenemos el encuadre
-  // centrado en el punto de interés (cabaña, faro, granero...).
   if (firstScrollVal === null) {
     firstScrollVal = x;
     targetScrollX = focusNorm();
@@ -318,16 +398,24 @@ window.setScroll = function (xOffset, hasScroll) {
   targetScrollX = x;
   if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
 };
-// Actualización fluida al arrastrar el recuadro de recorte 16:9 desde Ajustes.
 window.setCropPreview = function (mode, pos) {
   cfg.cropMode = mode === "custom" ? "custom" : "auto";
   if (typeof pos === "number" && !isNaN(pos)) cfg.cropPos = Math.max(0, Math.min(1, pos));
+  if (!isPixelEngine()) {
+    if (parallaxEngine) parallaxEngine.setCropPreview(mode, pos);
+    return;
+  }
   if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
   else scrollX = targetScrollX = focusNorm();
   if (world) compose();
 };
 window.onTap = function (normX, normY) {
-  if (!world || !cfg.touch || isFrozen()) return;
+  if (!cfg.touch || isFrozen()) return;
+  if (!isPixelEngine()) {
+    if (parallaxEngine) parallaxEngine.onTap(normX, normY);
+    return;
+  }
+  if (!world) return;
   var ax = cameraX() + normX * vw;
   var ay = normY * lh;
   poke(world, ax, ay);
@@ -338,6 +426,10 @@ window.applyNativeWeather = function (code, cloud, snowfall) {
   if (!cfg.realweather) return;
   var first = !realWeatherData;
   realWeatherData = { code: code, cloud: cloud, snowfall: snowfall || 0 };
+  if (!isPixelEngine()) {
+    if (parallaxEngine) parallaxEngine.setWeather(realWeatherData);
+    return;
+  }
   if (world) {
     applyRealWeather(world, realWeatherData, first);
     repaintStatic();
@@ -346,6 +438,10 @@ window.applyNativeWeather = function (code, cloud, snowfall) {
 };
 window.clearNativeWeather = function () {
   realWeatherData = null;
+  if (!isPixelEngine()) {
+    if (parallaxEngine) parallaxEngine.setWeather(null);
+    return;
+  }
   if (world) {
     clearRealWeather(world);
     repaintStatic();
@@ -353,9 +449,10 @@ window.clearNativeWeather = function () {
   }
 };
 
-// La visibilidad la controla Java vía setPaused() en WallpaperService.Engine.onVisibilityChanged;
-// no escuchamos document.visibilitychange porque en VirtualDisplay puede quedarse en hidden=true.
-addEventListener("resize", scheduleRebuild);
+addEventListener("resize", function () {
+  if (!isPixelEngine() && parallaxEngine) parallaxEngine.resize();
+  else scheduleRebuild();
+});
 loadNativeConfig();
 rebuild();
 </script>
