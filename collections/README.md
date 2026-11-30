@@ -31,7 +31,11 @@ collections/mi_coleccion/
    python3 scripts/build-cdn.py
    ```
 5. Si la colección es de pago (`"access": "paid"`), da de alta su `sku` (ej. `pack_horizontes_zen`) como **producto de compra única (one-time product)** en Google Play Console.
-6. Sube `dist/cdn/v1/` a tu bucket **`yoli-cdn`** en Cloudflare R2 (`https://cdn.tecnocuache.com/v1/`).
+6. Sube `dist/cdn/v1/` automáticamente a Cloudflare R2 (`https://cdn.tecnocuache.com/v1/`):
+   ```bash
+   cp r2.properties.example r2.properties   # solo la primera vez (pega tu Token API de R2)
+   python3 scripts/deploy-r2.py             # empaqueta y sube solo los archivos nuevos/modificados
+   ```
 
 ## Reglas de caché recomendadas en Cloudflare
 

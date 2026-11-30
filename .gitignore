@@ -10,5 +10,6 @@ android/app/build/
 android/local.properties
 android/keystore.properties
 android/admob.properties
+r2.properties
 *.keystore
 *.jks

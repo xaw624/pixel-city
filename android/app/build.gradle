@@ -9,7 +9,7 @@ def readSharedVersion() {
         def m = (meta.getText('UTF-8') =~ /"Version"\s*:\s*"([^"]+)"/)
         if (m.find()) return m.group(1)
     }
-    return '1.4.0'
+    return '1.5.0'
 }
 
 def computeVersionCode(String ver, int buildNum) {
@@ -21,7 +21,7 @@ def computeVersionCode(String ver, int buildNum) {
 }
 
 def sharedVersionName = readSharedVersion()
-def buildPatch = (project.findProperty('yoliBuildNum') ?: '2').toInteger()
+def buildPatch = (project.findProperty('yoliBuildNum') ?: '1').toInteger()
 def sharedVersionCode = computeVersionCode(sharedVersionName, buildPatch)
 
 // Propiedades de firma de lanzamiento (archivo local fuera de git o variables de entorno).
