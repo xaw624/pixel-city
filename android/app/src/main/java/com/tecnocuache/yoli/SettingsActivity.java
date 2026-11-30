@@ -1,4 +1,4 @@
-package org.xaw.pixelcity;
+package com.tecnocuache.yoli;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -12,11 +12,12 @@ import android.content.res.ColorStateList;
 import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -36,15 +37,17 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.annotation.Keep;
+import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends Activity implements BillingManager.Listener, AdsManager.PrivacyOptionsListener {
     private static final int REQ_LOCATION = 101;
 
-    // Paleta inspirada en el cielo nocturno y ventanas cálidas de Pixel City.
+    // Paleta oscura inspirada en el cielo nocturno y ventanas cálidas.
     private static final int COL_BG = 0xFF0D1124;
     private static final int COL_CARD = 0xFF171E3A;
     private static final int COL_CARD_ALT = 0xFF1E2749;
@@ -56,23 +59,34 @@ public class SettingsActivity extends Activity {
     private static final int COL_DIM = 0xFF6E799E;
 
     private static final String[] SCENE_IDS = { "city", "beach", "mountain", "village", "farm", "cyber" };
-    private static final String[] SCENE_NAMES = { "Ciudad", "Playa", "Montaña", "Pueblo", "Campo", "Ciberpunk" };
+    private static final int[] SCENE_NAME_RES = {
+        R.string.scene_city, R.string.scene_beach, R.string.scene_mountain,
+        R.string.scene_village, R.string.scene_farm, R.string.scene_cyber
+    };
     private static final int[] SCENE_THUMBS = {
         R.drawable.scene_city, R.drawable.scene_beach, R.drawable.scene_mountain,
         R.drawable.scene_village, R.drawable.scene_farm, R.drawable.scene_cyber
     };
 
     private static final String[] ROTATE_IDS = { "off", "15min", "hour", "day", "season" };
-    private static final String[] ROTATE_LABELS = { "Fijo", "15 min", "1 hora", "Diario", "Estación" };
+    private static final int[] ROTATE_LABEL_RES = {
+        R.string.rot_off, R.string.rot_15min, R.string.rot_hour, R.string.rot_day, R.string.rot_season
+    };
 
     private static final String[] LOCK_ROTATE_IDS = { "off", "unlock", "15min", "hour", "day", "season" };
-    private static final String[] LOCK_ROTATE_LABELS = { "Fijo", "Al desbloquear", "15 min", "1 hora", "Diario", "Estación" };
+    private static final int[] LOCK_ROTATE_LABEL_RES = {
+        R.string.rot_off, R.string.rot_unlock, R.string.rot_15min, R.string.rot_hour, R.string.rot_day, R.string.rot_season
+    };
 
     private static final int[] LINE_VALS = { 216, 270, 360, 540 };
-    private static final String[] LINE_LABELS = { "Baja · 216", "Normal · 270", "Alta · 360", "Muy alta · 540" };
+    private static final int[] LINE_LABEL_RES = {
+        R.string.lines_low, R.string.lines_normal, R.string.lines_high, R.string.lines_ultra
+    };
 
     private static final int[] FPS_VALS = { 12, 8, 6 };
-    private static final String[] FPS_LABELS = { "Normal · 12 fps", "Ahorro · 8 fps", "Mínima · 6 fps" };
+    private static final int[] FPS_LABEL_RES = {
+        R.string.fps_normal, R.string.fps_saver, R.string.fps_min
+    };
 
     private SharedPreferences prefs;
     private WebView previewWeb;
@@ -100,6 +114,16 @@ public class SettingsActivity extends Activity {
     private TextView weatherStatus;
     private WeatherClient.Result lastTestedWeather = null;
 
+    // Monetización (AdMob + UMP + pago único sin anuncios).
+    private BillingManager billingManager;
+    private AdsManager adsManager;
+    private FrameLayout adBannerContainer;
+    private TextView headerProPill;
+    private LinearLayout removeAdsActionsRow;
+    private TextView removeAdsBtn;
+    private TextView adsRemovedBadge;
+    private TextView privacyOptionsBtn;
+
     @SuppressWarnings("deprecation")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -114,6 +138,11 @@ public class SettingsActivity extends Activity {
         getWindow().setStatusBarColor(COL_BG);
         getWindow().setNavigationBarColor(COL_BG);
 
+        // Contenedor principal: ScrollView arriba + banner adaptable fijo abajo (fuera del scroll).
+        final LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(COL_BG);
+
         final ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(COL_BG);
         scroll.setFillViewport(true);
@@ -122,17 +151,28 @@ public class SettingsActivity extends Activity {
         final LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         final int padH = dp(16);
-        root.setPadding(padH, dp(14), padH, dp(32));
+        root.setPadding(padH, dp(14), padH, dp(24));
         scroll.addView(root, new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        outer.addView(scroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Contenedor del banner de AdMob (solo en SettingsActivity; desaparece al quitar anuncios).
+        adBannerContainer = new FrameLayout(this);
+        adBannerContainer.setBackgroundColor(0xFF0A0E1F);
+        adBannerContainer.setVisibility(View.GONE);
+        outer.addView(adBannerContainer, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         // Respeta barra de estado, cámara y barra de gestos en Android 10-16.
-        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+        outer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 int top = insets.getSystemWindowInsetTop();
                 int bot = insets.getSystemWindowInsetBottom();
-                root.setPadding(padH, top + dp(12), padH, bot + dp(28));
+                root.setPadding(padH, top + dp(12), padH, dp(22));
+                outer.setPadding(0, 0, 0, bot);
                 return insets;
             }
         });
@@ -153,7 +193,7 @@ public class SettingsActivity extends Activity {
         root.addView(extraTab, matchWrap(0, 0, 0, 0));
 
         TextView footer = new TextView(this);
-        footer.setText("Pixel City · Hecho con ingenio de tlacuache · Tecnocuache");
+        footer.setText(R.string.footer_text);
         footer.setTextColor(COL_DIM);
         footer.setTextSize(12);
         footer.setGravity(Gravity.CENTER);
@@ -161,7 +201,13 @@ public class SettingsActivity extends Activity {
         root.addView(footer, matchWrap(0, 0, 0, 0));
 
         selectTab(0);
-        setContentView(scroll);
+        setContentView(outer);
+
+        // Inicializa Play Billing (restaura estado "sin anuncios") y AdMob + UMP.
+        billingManager = new BillingManager(this, this);
+        adsManager = new AdsManager(this, adBannerContainer, this);
+        billingManager.start();
+        adsManager.start();
     }
 
     @Override
@@ -173,11 +219,14 @@ public class SettingsActivity extends Activity {
             evalPreviewJs("window.setPaused && setPaused(false)");
             pushPreviewConfig();
         }
+        if (adsManager != null) adsManager.onResume();
+        if (billingManager != null) billingManager.queryProductAndPurchases(false);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (adsManager != null) adsManager.onPause();
         if (previewWeb != null) {
             evalPreviewJs("window.setPaused && setPaused(true)");
             previewWeb.onPause();
@@ -187,10 +236,78 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (adsManager != null) {
+            adsManager.destroy();
+            adsManager = null;
+        }
+        if (billingManager != null) {
+            billingManager.destroy();
+            billingManager = null;
+        }
         if (previewWeb != null) {
             try { previewWeb.stopLoading(); previewWeb.destroy(); } catch (Throwable ignored) {}
             previewWeb = null;
         }
+    }
+
+    // ---------- Callbacks de Billing y Privacidad ----------
+
+    @Override
+    public void onBillingStateChanged(boolean adsRemoved, @Nullable String formattedPrice, boolean canPurchase) {
+        if (adsManager != null) {
+            adsManager.setAdsRemoved(adsRemoved);
+        }
+        if (headerProPill != null) {
+            if (adsRemoved) {
+                headerProPill.setText("v" + BuildConfig.VERSION_NAME);
+                headerProPill.setTextColor(COL_GOLD);
+                headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
+                headerProPill.setOnClickListener(null);
+                headerProPill.setClickable(false);
+            } else {
+                headerProPill.setText(R.string.btn_remove_ads);
+                headerProPill.setTextColor(0xFF0A1024);
+                headerProPill.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
+                headerProPill.setClickable(true);
+                headerProPill.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (billingManager != null) {
+                            billingManager.launchRemoveAdsPurchase(SettingsActivity.this);
+                        }
+                    }
+                });
+            }
+        }
+        if (removeAdsActionsRow != null && adsRemovedBadge != null && removeAdsBtn != null) {
+            removeAdsActionsRow.setVisibility(adsRemoved ? View.GONE : View.VISIBLE);
+            adsRemovedBadge.setVisibility(adsRemoved ? View.VISIBLE : View.GONE);
+            if (!adsRemoved) {
+                if (formattedPrice != null && !formattedPrice.isEmpty()) {
+                    removeAdsBtn.setText(getString(R.string.btn_remove_ads_price, formattedPrice));
+                } else {
+                    removeAdsBtn.setText(R.string.btn_remove_ads);
+                }
+                removeAdsBtn.setAlpha(canPurchase ? 1f : 0.7f);
+            }
+        }
+    }
+
+    @Override
+    public void onBillingMessage(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onPrivacyOptionsRequirementChanged(final boolean required) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (privacyOptionsBtn != null) {
+                    privacyOptionsBtn.setVisibility(required ? View.VISIBLE : View.GONE);
+                }
+            }
+        });
     }
 
     // ---------- Encabezado ----------
@@ -201,38 +318,38 @@ public class SettingsActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_launcher);
+        icon.setImageResource(R.mipmap.ic_launcher);
         icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
         clipRounded(icon, dp(11));
-        row.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(dp(12), 0, 0, 0);
+        titles.setPadding(dp(12), 0, dp(8), 0);
 
         TextView t = new TextView(this);
-        t.setText("Pixel City");
+        t.setText(R.string.app_name);
         t.setTextColor(COL_TEXT);
         t.setTextSize(20);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         titles.addView(t);
 
         TextView sub = new TextView(this);
-        sub.setText("Fondos animados en pixel art");
+        sub.setText(R.string.app_subtitle);
         sub.setTextColor(COL_MUTED);
-        sub.setTextSize(12.5f);
+        sub.setTextSize(12);
         titles.addView(sub);
 
         row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView ver = new TextView(this);
-        ver.setText("v1.4");
-        ver.setTextColor(COL_GOLD);
-        ver.setTextSize(11.5f);
-        ver.setTypeface(Typeface.DEFAULT_BOLD);
-        ver.setPadding(dp(10), dp(4), dp(10), dp(4));
-        ver.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
-        row.addView(ver);
+        headerProPill = new TextView(this);
+        headerProPill.setText("v" + BuildConfig.VERSION_NAME);
+        headerProPill.setTextColor(COL_GOLD);
+        headerProPill.setTextSize(11.5f);
+        headerProPill.setTypeface(Typeface.DEFAULT_BOLD);
+        headerProPill.setPadding(dp(11), dp(6), dp(11), dp(6));
+        headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
+        row.addView(headerProPill);
 
         return row;
     }
@@ -309,7 +426,7 @@ public class SettingsActivity extends Activity {
 
     private View buildApplyButton() {
         TextView btn = new TextView(this);
-        btn.setText("Poner como fondo de pantalla");
+        btn.setText(R.string.btn_apply_wallpaper);
         btn.setTextColor(0xFF0A1024);
         btn.setTextSize(15.5f);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
@@ -341,11 +458,11 @@ public class SettingsActivity extends Activity {
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(roundedRect(0xFF141A33, dp(16), dp(1), COL_BORDER));
 
-        String[] names = { "Inicio", "Bloqueo", "Clima y más" };
-        for (int i = 0; i < names.length; i++) {
+        int[] nameRes = { R.string.tab_home, R.string.tab_lock, R.string.tab_extra };
+        for (int i = 0; i < nameRes.length; i++) {
             final int idx = i;
             TextView tb = new TextView(this);
-            tb.setText(names[i]);
+            tb.setText(nameRes[i]);
             tb.setTextSize(13.5f);
             tb.setGravity(Gravity.CENTER);
             tb.setPadding(dp(8), dp(10), dp(8), dp(10));
@@ -384,12 +501,24 @@ public class SettingsActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        // Card 1: Galería de escenarios.
+        // Card 1: Galería de escenarios (colección inicial Pixel City).
         LinearLayout sceneCard = makeCard();
-        addCardTitle(sceneCard, "Escenario principal", "Toca un paisaje para verlo al instante");
+        TextView colBadge = new TextView(this);
+        colBadge.setText(R.string.collection_badge);
+        colBadge.setTextColor(COL_GOLD);
+        colBadge.setTextSize(11);
+        colBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        colBadge.setPadding(dp(9), dp(3), dp(9), dp(3));
+        colBadge.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cbp.setMargins(0, 0, 0, dp(8));
+        sceneCard.addView(colBadge, cbp);
+
+        addCardTitle(sceneCard, getString(R.string.card_home_scene_title), getString(R.string.card_home_scene_sub));
 
         homeRotateHint = new TextView(this);
-        homeRotateHint.setText("Rotación automática activa · toca un paisaje para dejarlo fijo");
+        homeRotateHint.setText(R.string.home_rotate_hint);
         homeRotateHint.setTextColor(COL_GOLD);
         homeRotateHint.setTextSize(12);
         homeRotateHint.setPadding(0, 0, 0, dp(10));
@@ -413,8 +542,7 @@ public class SettingsActivity extends Activity {
 
         // Card 1.5: Encuadre vertical (recorte rectangular del 16:9).
         LinearLayout cropCard = makeCard();
-        addCardTitle(cropCard, "Encuadre vertical (del 16:9)",
-            "Usa el corte predefinido o arrastra el recuadro dorado para elegir tu zona del panorama");
+        addCardTitle(cropCard, getString(R.string.card_crop_home_title), getString(R.string.card_crop_home_sub));
         homeCropPicker = new CropPicker(
             prefs.getString(Prefs.KEY_SCENE, "city"),
             prefs.getString(Prefs.KEY_CROP_MODE, "auto"),
@@ -439,10 +567,11 @@ public class SettingsActivity extends Activity {
 
         // Card 2: Rotación y movimiento.
         LinearLayout rotCard = makeCard();
-        addCardTitle(rotCard, "Cambio y movimiento", "Por omisión la pantalla principal queda fija");
+        addCardTitle(rotCard, getString(R.string.card_motion_title), getString(R.string.card_motion_sub));
 
-        addSubLabel(rotCard, "Cambiar de escenario");
-        homeRotateChips = new ChipGroup(ROTATE_LABELS, indexOf(ROTATE_IDS, prefs.getString(Prefs.KEY_ROTATE, "off")), 3,
+        addSubLabel(rotCard, getString(R.string.label_rotate_scene));
+        homeRotateChips = new ChipGroup(resolveStrings(ROTATE_LABEL_RES),
+            indexOf(ROTATE_IDS, prefs.getString(Prefs.KEY_ROTATE, "off")), 3,
             new OnIndexPick() {
                 @Override
                 public void pick(int i) {
@@ -454,8 +583,8 @@ public class SettingsActivity extends Activity {
         rotCard.addView(homeRotateChips.view, matchWrap(0, dp(6), 0, dp(12)));
 
         rotCard.addView(makeDivider(), matchWrap(0, 0, 0, dp(10)));
-        addSwitchRow(rotCard, "Modo estático",
-            "Congela la animación en inicio (sigue actualizando luz y clima)",
+        addSwitchRow(rotCard, getString(R.string.switch_static_home_title),
+            getString(R.string.switch_static_home_sub),
             prefs.getBoolean(Prefs.KEY_STATIC_MODE, false),
             new OnBoolChange() {
                 @Override
@@ -467,9 +596,9 @@ public class SettingsActivity extends Activity {
             });
         col.addView(rotCard, matchWrap(0, 0, 0, dp(14)));
 
-        // Card 3: Semilla / Ciudad n.º
+        // Card 3: Semilla / variación del paisaje.
         LinearLayout seedCard = makeCard();
-        addCardTitle(seedCard, "Variación del paisaje", "Cada número arma edificios y detalles distintos (0 = original)");
+        addCardTitle(seedCard, getString(R.string.card_seed_title), getString(R.string.card_seed_sub));
 
         LinearLayout seedRow = new LinearLayout(this);
         seedRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -489,7 +618,7 @@ public class SettingsActivity extends Activity {
         });
         seedRow.addView(cityEdit, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView rndBtn = makeSmallButton("Aleatoria", true);
+        TextView rndBtn = makeSmallButton(getString(R.string.btn_random), true);
         rndBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -500,7 +629,7 @@ public class SettingsActivity extends Activity {
         rp.setMargins(dp(8), 0, 0, 0);
         seedRow.addView(rndBtn, rp);
 
-        TextView origBtn = makeSmallButton("Original", false);
+        TextView origBtn = makeSmallButton(getString(R.string.btn_original), false);
         origBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -534,8 +663,8 @@ public class SettingsActivity extends Activity {
 
         // Card maestro.
         LinearLayout masterCard = makeCard();
-        addSwitchRow(masterCard, "Ajuste independiente en bloqueo",
-            "Permite que el bloqueo rote de paisaje o quede estático sin afectar la pantalla principal",
+        addSwitchRow(masterCard, getString(R.string.switch_lock_custom_title),
+            getString(R.string.switch_lock_custom_sub),
             initialCustom,
             new OnBoolChange() {
                 @Override
@@ -554,10 +683,10 @@ public class SettingsActivity extends Activity {
 
         // Card: Cuándo cambiar + estático.
         LinearLayout rotCard = makeCard();
-        addCardTitle(rotCard, "Comportamiento en bloqueo", "Elige si cambia al desbloquear o por tiempo");
+        addCardTitle(rotCard, getString(R.string.card_lock_behavior_title), getString(R.string.card_lock_behavior_sub));
 
-        addSubLabel(rotCard, "Cambiar de escenario");
-        lockRotateChips = new ChipGroup(LOCK_ROTATE_LABELS,
+        addSubLabel(rotCard, getString(R.string.label_rotate_scene));
+        lockRotateChips = new ChipGroup(resolveStrings(LOCK_ROTATE_LABEL_RES),
             indexOf(LOCK_ROTATE_IDS, prefs.getString(Prefs.KEY_LOCK_ROTATE, "off")), 3,
             new OnIndexPick() {
                 @Override
@@ -576,8 +705,8 @@ public class SettingsActivity extends Activity {
         rotCard.addView(lockRotateHint);
 
         rotCard.addView(makeDivider(), matchWrap(0, 0, 0, dp(10)));
-        addSwitchRow(rotCard, "Estático en bloqueo",
-            "Imagen fija sin movimiento mientras está bloqueado (al desbloquear cobra vida en inicio)",
+        addSwitchRow(rotCard, getString(R.string.switch_lock_static_title),
+            getString(R.string.switch_lock_static_sub),
             prefs.getBoolean(Prefs.KEY_LOCK_STATIC, true),
             new OnBoolChange() {
                 @Override
@@ -591,7 +720,7 @@ public class SettingsActivity extends Activity {
 
         // Card: Galería de bloqueo.
         LinearLayout sceneCard = makeCard();
-        addCardTitle(sceneCard, "Escenario fijo de bloqueo", "Toca un paisaje para dejarlo fijo en la pantalla de bloqueo");
+        addCardTitle(sceneCard, getString(R.string.card_lock_scene_title), getString(R.string.card_lock_scene_sub));
         lockGallery = new SceneGallery(prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain"), new OnStringPick() {
             @Override
             public void pick(String id) {
@@ -610,8 +739,7 @@ public class SettingsActivity extends Activity {
 
         // Card: Encuadre vertical de bloqueo.
         LinearLayout lockCropCard = makeCard();
-        addCardTitle(lockCropCard, "Encuadre vertical en bloqueo",
-            "Predefinido centra el punto clave; personalizado fija el recorte que elijas");
+        addCardTitle(lockCropCard, getString(R.string.card_crop_lock_title), getString(R.string.card_crop_lock_sub));
         lockCropPicker = new CropPicker(
             prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain"),
             prefs.getString(Prefs.KEY_LOCK_CROP_MODE, "auto"),
@@ -643,10 +771,10 @@ public class SettingsActivity extends Activity {
         String lr = prefs.getString(Prefs.KEY_LOCK_ROTATE, "off");
         boolean rotating = !"off".equals(lr);
         if ("unlock".equals(lr)) {
-            lockRotateHint.setText("Rotará al siguiente paisaje cada vez que apagues y enciendas la pantalla.");
+            lockRotateHint.setText(R.string.lock_hint_unlock);
             lockRotateHint.setVisibility(View.VISIBLE);
         } else if (rotating) {
-            lockRotateHint.setText("Rotará automáticamente entre los 6 paisajes según el intervalo elegido.");
+            lockRotateHint.setText(R.string.lock_hint_timed);
             lockRotateHint.setVisibility(View.VISIBLE);
         } else {
             lockRotateHint.setVisibility(View.GONE);
@@ -654,7 +782,7 @@ public class SettingsActivity extends Activity {
         lockGallery.setDimmed(rotating);
     }
 
-    // ---------- Pestaña 3: Clima y más ----------
+    // ---------- Pestaña 3: Clima, ajustes, quitar anuncios y privacidad ----------
 
     private View buildExtraTab() {
         LinearLayout col = new LinearLayout(this);
@@ -662,11 +790,11 @@ public class SettingsActivity extends Activity {
 
         // Card 1: Clima real.
         LinearLayout weatherCard = makeCard();
-        addCardTitle(weatherCard, "Clima real", "Adapta cielo, nubes, lluvia, nieve y neblina a tu zona");
+        addCardTitle(weatherCard, getString(R.string.card_weather_title), getString(R.string.card_weather_sub));
 
         final boolean initialReal = prefs.getBoolean(Prefs.KEY_REAL_WEATHER, false);
-        addSwitchRow(weatherCard, "Usar clima real de tu ubicación",
-            "Consulta Open-Meteo cada 15 min (sin clave API; desactivado no usa internet)",
+        addSwitchRow(weatherCard, getString(R.string.switch_real_weather_title),
+            getString(R.string.switch_real_weather_sub),
             initialReal,
             new OnBoolChange() {
                 @Override
@@ -684,12 +812,12 @@ public class SettingsActivity extends Activity {
                 }
             });
 
-        addSubLabel(weatherCard, "Ubicación (vacío = automática, o ciudad / lat, lon)");
+        addSubLabel(weatherCard, getString(R.string.label_location));
         LinearLayout locRow = new LinearLayout(this);
         locRow.setOrientation(LinearLayout.HORIZONTAL);
         locRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        locInput = makeInput("Automática (ej. Madrid)");
+        locInput = makeInput(getString(R.string.hint_location));
         locInput.setSingleLine(true);
         locInput.setText(prefs.getString(Prefs.KEY_LOCATION, ""));
         locInput.setEnabled(initialReal);
@@ -702,7 +830,7 @@ public class SettingsActivity extends Activity {
         });
         locRow.addView(locInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        testBtn = makeSmallButton("Probar", true);
+        testBtn = makeSmallButton(getString(R.string.btn_test), true);
         testBtn.setEnabled(initialReal);
         testBtn.setAlpha(initialReal ? 1f : 0.45f);
         testBtn.setOnClickListener(new View.OnClickListener() {
@@ -728,21 +856,22 @@ public class SettingsActivity extends Activity {
 
         // Card 2: Detalles de la escena.
         LinearLayout showCard = makeCard();
-        addCardTitle(showCard, "Qué se muestra", "Personaliza los elementos vivos del paisaje");
-        addBoolPrefRow(showCard, "Relojes voladores", "Dirigible, avionetas, globo y drones con la hora", Prefs.KEY_FLYERS, true);
-        addBoolPrefRow(showCard, "Jets a la hora en punto", "Formación aérea al cambiar cada hora", Prefs.KEY_JETS, true);
-        addBoolPrefRow(showCard, "Curiosidades", "Ovni, aurora boreal, gato, monstruo del lago…", Prefs.KEY_ODDITIES, true);
-        addBoolPrefRow(showCard, "Adornos de temporada", "Calabazas y papel picado en Halloween / Día de Muertos", Prefs.KEY_SEASONS, true);
-        addBoolPrefRow(showCard, "Reloj de 12 horas", "Formato sin cero inicial en relojes voladores", Prefs.KEY_CLOCK12, false);
-        addBoolPrefRow(showCard, "Sin destellos", "Quita relámpagos, flash de fotos y luces intermitentes", Prefs.KEY_NO_FLASH, false);
+        addCardTitle(showCard, getString(R.string.card_details_title), getString(R.string.card_details_sub));
+        addBoolPrefRow(showCard, getString(R.string.pref_flyers_title), getString(R.string.pref_flyers_sub), Prefs.KEY_FLYERS, true);
+        addBoolPrefRow(showCard, getString(R.string.pref_jets_title), getString(R.string.pref_jets_sub), Prefs.KEY_JETS, true);
+        addBoolPrefRow(showCard, getString(R.string.pref_oddities_title), getString(R.string.pref_oddities_sub), Prefs.KEY_ODDITIES, true);
+        addBoolPrefRow(showCard, getString(R.string.pref_seasons_title), getString(R.string.pref_seasons_sub), Prefs.KEY_SEASONS, true);
+        addBoolPrefRow(showCard, getString(R.string.pref_clock12_title), getString(R.string.pref_clock12_sub), Prefs.KEY_CLOCK12, false);
+        addBoolPrefRow(showCard, getString(R.string.pref_noflash_title), getString(R.string.pref_noflash_sub), Prefs.KEY_NO_FLASH, false);
         col.addView(showCard, matchWrap(0, 0, 0, dp(14)));
 
         // Card 3: Rendimiento e interacción.
         LinearLayout perfCard = makeCard();
-        addCardTitle(perfCard, "Definición y rendimiento", "Ajusta el tamaño del pixel art y el consumo de batería");
+        addCardTitle(perfCard, getString(R.string.card_perf_title), getString(R.string.card_perf_sub));
 
-        addSubLabel(perfCard, "Definición (líneas de pixel art)");
-        ChipGroup lineChips = new ChipGroup(LINE_LABELS, indexOfInt(LINE_VALS, prefs.getInt(Prefs.KEY_LINES, 270)), 2,
+        addSubLabel(perfCard, getString(R.string.label_lines));
+        ChipGroup lineChips = new ChipGroup(resolveStrings(LINE_LABEL_RES),
+            indexOfInt(LINE_VALS, prefs.getInt(Prefs.KEY_LINES, 270)), 2,
             new OnIndexPick() {
                 @Override
                 public void pick(int i) {
@@ -752,8 +881,9 @@ public class SettingsActivity extends Activity {
             });
         perfCard.addView(lineChips.view, matchWrap(0, dp(6), 0, dp(14)));
 
-        addSubLabel(perfCard, "Fluidez de la animación");
-        ChipGroup fpsChips = new ChipGroup(FPS_LABELS, indexOfInt(FPS_VALS, prefs.getInt(Prefs.KEY_FPS, 12)), 3,
+        addSubLabel(perfCard, getString(R.string.label_fps));
+        ChipGroup fpsChips = new ChipGroup(resolveStrings(FPS_LABEL_RES),
+            indexOfInt(FPS_VALS, prefs.getInt(Prefs.KEY_FPS, 12)), 3,
             new OnIndexPick() {
                 @Override
                 public void pick(int i) {
@@ -764,8 +894,94 @@ public class SettingsActivity extends Activity {
         perfCard.addView(fpsChips.view, matchWrap(0, dp(6), 0, dp(14)));
 
         perfCard.addView(makeDivider(), matchWrap(0, 0, 0, dp(10)));
-        addBoolPrefRow(perfCard, "Reaccionar al toque", "Toca el cielo, el agua, el gato, las palomas o el ovni", Prefs.KEY_TOUCH, true);
-        col.addView(perfCard, matchWrap(0, 0, 0, dp(4)));
+        addBoolPrefRow(perfCard, getString(R.string.pref_touch_title), getString(R.string.pref_touch_sub), Prefs.KEY_TOUCH, true);
+        col.addView(perfCard, matchWrap(0, 0, 0, dp(14)));
+
+        // Card 4: Quitar anuncios (pago único).
+        LinearLayout adsCard = makeCard();
+        addCardTitle(adsCard, getString(R.string.card_ads_title), getString(R.string.card_ads_sub));
+
+        removeAdsActionsRow = new LinearLayout(this);
+        removeAdsActionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        removeAdsActionsRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        removeAdsBtn = new TextView(this);
+        removeAdsBtn.setText(R.string.btn_remove_ads);
+        removeAdsBtn.setTextColor(0xFF0A1024);
+        removeAdsBtn.setTextSize(14);
+        removeAdsBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        removeAdsBtn.setGravity(Gravity.CENTER);
+        removeAdsBtn.setPadding(dp(14), dp(11), dp(14), dp(11));
+        removeAdsBtn.setBackground(roundedRect(COL_GOLD, dp(12), 0, 0));
+        removeAdsBtn.setClickable(true);
+        removeAdsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (billingManager != null) {
+                    billingManager.launchRemoveAdsPurchase(SettingsActivity.this);
+                }
+            }
+        });
+        removeAdsActionsRow.addView(removeAdsBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView restoreBtn = makeSmallButton(getString(R.string.btn_restore_purchase), false);
+        restoreBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (billingManager != null) {
+                    billingManager.queryProductAndPurchases(true);
+                }
+            }
+        });
+        LinearLayout.LayoutParams rbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rbp.setMargins(dp(8), 0, 0, 0);
+        removeAdsActionsRow.addView(restoreBtn, rbp);
+        adsCard.addView(removeAdsActionsRow);
+
+        adsRemovedBadge = new TextView(this);
+        adsRemovedBadge.setText(R.string.ads_removed_badge);
+        adsRemovedBadge.setTextColor(COL_GOLD);
+        adsRemovedBadge.setTextSize(13.5f);
+        adsRemovedBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        adsRemovedBadge.setPadding(dp(12), dp(10), dp(12), dp(10));
+        adsRemovedBadge.setBackground(roundedRect(COL_CARD_ALT, dp(12), dp(1), COL_GOLD));
+        adsRemovedBadge.setVisibility(View.GONE);
+        adsCard.addView(adsRemovedBadge);
+
+        col.addView(adsCard, matchWrap(0, 0, 0, dp(14)));
+
+        // Card 5: Acerca de y privacidad.
+        LinearLayout aboutCard = makeCard();
+        addCardTitle(aboutCard, getString(R.string.card_about_title),
+            getString(R.string.about_version, BuildConfig.VERSION_NAME));
+
+        LinearLayout linksRow = new LinearLayout(this);
+        linksRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        TextView privacyLink = makeSmallButton(getString(R.string.btn_privacy_policy), false);
+        privacyLink.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PRIVACY_POLICY_URL)));
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        linksRow.addView(privacyLink, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        aboutCard.addView(linksRow);
+
+        privacyOptionsBtn = makeSmallButton(getString(R.string.btn_privacy_options), false);
+        privacyOptionsBtn.setVisibility(View.GONE);
+        privacyOptionsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (adsManager != null) adsManager.showPrivacyOptionsForm();
+            }
+        });
+        aboutCard.addView(privacyOptionsBtn, matchWrap(0, dp(8), 0, 0));
+
+        col.addView(aboutCard, matchWrap(0, 0, 0, dp(4)));
 
         return col;
     }
@@ -777,16 +993,16 @@ public class SettingsActivity extends Activity {
         boolean lockCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
         boolean isStatic;
         if (previewLockMode && lockCustom) {
-            previewBadge.setText("Vista previa · Bloqueo");
+            previewBadge.setText(R.string.preview_lock);
             isStatic = prefs.getBoolean(Prefs.KEY_LOCK_STATIC, true);
         } else if (previewLockMode) {
-            previewBadge.setText("Vista previa · Bloqueo (igual a inicio)");
+            previewBadge.setText(R.string.preview_lock_same);
             isStatic = prefs.getBoolean(Prefs.KEY_STATIC_MODE, false);
         } else {
-            previewBadge.setText("Vista previa · Inicio");
+            previewBadge.setText(R.string.preview_home);
             isStatic = prefs.getBoolean(Prefs.KEY_STATIC_MODE, false);
         }
-        previewHint.setText(isStatic ? "Modo estático" : "Toca para interactuar");
+        previewHint.setText(isStatic ? R.string.preview_hint_static : R.string.preview_hint_touch);
     }
 
     private void pushPreviewConfig() {
@@ -823,7 +1039,7 @@ public class SettingsActivity extends Activity {
             try {
                 startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
             } catch (Exception e2) {
-                Toast.makeText(this, "Abre Ajustes → Fondo de pantalla → Fondos animados → Pixel City", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.toast_open_wallpaper_manual, Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -838,7 +1054,7 @@ public class SettingsActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_LOCATION && grantResults.length > 0 && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Sin permiso de ubicación se usará ubicación aproximada por IP.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_location_ip_fallback, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -847,7 +1063,7 @@ public class SettingsActivity extends Activity {
         testBtn.setAlpha(0.5f);
         weatherStatus.setVisibility(View.VISIBLE);
         weatherStatus.setTextColor(COL_MUTED);
-        weatherStatus.setText("Consultando ubicación y clima…");
+        weatherStatus.setText(R.string.weather_checking);
         final String q = locInput.getText().toString().trim();
         WeatherClient.fetchAsync(this, q, new WeatherClient.Callback() {
             @Override
@@ -860,7 +1076,7 @@ public class SettingsActivity extends Activity {
                 weatherStatus.setTextColor(COL_GOLD);
                 weatherStatus.setText("📍 " + r.place + "\n" + r.description + t);
                 if (q.isEmpty()) {
-                    locInput.setHint("Automática (" + r.place + ")");
+                    locInput.setHint(getString(R.string.hint_location_detected, r.place));
                 }
                 if (enabled) pushPreviewWeather(r);
             }
@@ -906,7 +1122,6 @@ public class SettingsActivity extends Activity {
                     card.addView(img, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(92)));
 
-                    // Degradado inferior para legibilidad del título.
                     View scrim = new View(SettingsActivity.this);
                     GradientDrawable gd = new GradientDrawable(
                         GradientDrawable.Orientation.TOP_BOTTOM,
@@ -917,7 +1132,7 @@ public class SettingsActivity extends Activity {
                         ViewGroup.LayoutParams.MATCH_PARENT, dp(42), Gravity.BOTTOM));
 
                     TextView label = new TextView(SettingsActivity.this);
-                    label.setText(SCENE_NAMES[idx]);
+                    label.setText(SCENE_NAME_RES[idx]);
                     label.setTextColor(COL_TEXT);
                     label.setTextSize(13);
                     label.setTypeface(Typeface.DEFAULT_BOLD);
@@ -936,7 +1151,6 @@ public class SettingsActivity extends Activity {
                     cp.setMargins(0, dp(7), dp(7), 0);
                     card.addView(check, cp);
 
-                    // Marco de selección encima de la miniatura.
                     FrameLayout borderHost = new FrameLayout(SettingsActivity.this);
                     borderHost.setPadding(dp(2), dp(2), dp(2), dp(2));
                     borderHost.addView(card, new FrameLayout.LayoutParams(
@@ -1194,6 +1408,12 @@ public class SettingsActivity extends Activity {
         return lp;
     }
 
+    private String[] resolveStrings(int[] resIds) {
+        String[] out = new String[resIds.length];
+        for (int i = 0; i < resIds.length; i++) out[i] = getString(resIds[i]);
+        return out;
+    }
+
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
@@ -1235,7 +1455,7 @@ public class SettingsActivity extends Activity {
             view.setOrientation(LinearLayout.VERTICAL);
 
             modeChips = new ChipGroup(
-                new String[] { "Predefinido (auto)", "Personalizado" },
+                new String[] { getString(R.string.crop_mode_auto), getString(R.string.crop_mode_custom) },
                 "custom".equals(mode) ? 1 : 0, 2,
                 new OnIndexPick() {
                     @Override
@@ -1247,7 +1467,6 @@ public class SettingsActivity extends Activity {
                 });
             view.addView(modeChips.view, matchWrap(0, 0, 0, dp(10)));
 
-            // Marco 16:9 interactivo: muestra la escena completa y el rectángulo vertical arrastrable.
             final FrameLayout stage = new FrameLayout(SettingsActivity.this) {
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -1356,12 +1575,12 @@ public class SettingsActivity extends Activity {
             }
             if (custom) {
                 int pct = Math.round(pos * 100);
-                String side = pct < 33 ? "izquierda" : (pct > 66 ? "derecha" : "centro");
+                String side = getString(pct < 33 ? R.string.crop_side_left : (pct > 66 ? R.string.crop_side_right : R.string.crop_side_center));
                 caption.setTextColor(COL_GOLD);
-                caption.setText("Recorte personalizado · " + pct + "% (" + side + ") · arrastra para ajustar");
+                caption.setText(getString(R.string.crop_caption_custom, pct, side));
             } else {
                 caption.setTextColor(COL_MUTED);
-                caption.setText("Predefinido: centra automáticamente cabaña, faro, granero… Arrastra sobre la imagen para personalizar.");
+                caption.setText(R.string.crop_caption_auto);
             }
         }
     }
@@ -1371,7 +1590,9 @@ public class SettingsActivity extends Activity {
         @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
     }
 
+    @Keep
     private final class PreviewBridge {
+        @Keep
         @JavascriptInterface
         public String getConfig() {
             return Prefs.toJson(SettingsActivity.this, previewLockMode);

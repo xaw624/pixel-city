@@ -1,0 +1,5 @@
+# Copia este archivo a android/admob.properties (ignorado por git)
+# y pega tus IDs reales de AdMob para las compilaciones release de Play Store.
+# Las compilaciones debug siempre usan los IDs de prueba oficiales de Google.
+admobAppId=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
+admobBannerId=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ

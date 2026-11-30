@@ -1,11 +1,11 @@
-package org.xaw.pixelcity;
+package com.tecnocuache.yoli;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import org.json.JSONObject;
 
 public final class Prefs {
-    public static final String NAME = "pixel_city_prefs";
+    public static final String NAME = "yoli_prefs";
 
     public static final String KEY_SCENE = "scene";
     public static final String KEY_ROTATE = "rotate";
@@ -32,9 +32,18 @@ public final class Prefs {
     public static final String KEY_JETS = "jets";
     public static final String KEY_ODDITIES = "oddities";
     public static final String KEY_SEASONS = "seasons";
+    public static final String KEY_ADS_REMOVED = "ads_removed";
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    }
+
+    public static boolean isAdsRemoved(Context ctx) {
+        return get(ctx).getBoolean(KEY_ADS_REMOVED, false);
+    }
+
+    public static void setAdsRemoved(Context ctx, boolean removed) {
+        get(ctx).edit().putBoolean(KEY_ADS_REMOVED, removed).apply();
     }
 
     public static boolean isRealWeather(Context ctx) {

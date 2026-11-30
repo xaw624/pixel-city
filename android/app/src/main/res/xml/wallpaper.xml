@@ -3,4 +3,4 @@
     android:label="@string/app_name"
     android:description="@string/wallpaper_desc"
     android:thumbnail="@drawable/thumb"
-    android:settingsActivity="org.xaw.pixelcity.SettingsActivity" />
+    android:settingsActivity="com.tecnocuache.yoli.SettingsActivity" />

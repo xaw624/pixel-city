@@ -1,4 +1,4 @@
-package org.xaw.pixelcity;
+package com.tecnocuache.yoli;
 
 import android.annotation.SuppressLint;
 import android.app.KeyguardManager;
@@ -26,10 +26,11 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.annotation.Keep;
 import java.util.Locale;
 
 public class PixelCityWallpaperService extends WallpaperService {
-    private static final String TAG = "PixelCityWallpaper";
+    private static final String TAG = "YoliWallpaper";
     private static final long WEATHER_INTERVAL_MS = 15L * 60L * 1000L;
     private static final long WEATHER_RETRY_MS = 2L * 60L * 1000L;
 
@@ -75,7 +76,6 @@ public class PixelCityWallpaperService extends WallpaperService {
             public void onReceive(Context context, Intent intent) {
                 if (intent == null) return;
                 String action = intent.getAction();
-                Log.d(TAG, "Broadcast: " + action + " vis=" + visible + " isLock=" + currentIsLock);
                 if (Intent.ACTION_USER_PRESENT.equals(action)) {
                     updateLockState(false, true);
                 } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
@@ -202,7 +202,6 @@ public class PixelCityWallpaperService extends WallpaperService {
         private void updateLockState(boolean lock, boolean forcePush) {
             if (!forcePush && lock == currentIsLock) return;
             currentIsLock = lock;
-            Log.d(TAG, "updateLockState -> isLock=" + lock + " vis=" + visible);
             scheduleKeyguardWatch();
             if (!visible) {
                 pendingConfigPush = true;
@@ -251,7 +250,6 @@ public class PixelCityWallpaperService extends WallpaperService {
             super.onVisibilityChanged(vis);
             this.visible = vis;
             boolean lockedNow = detectLockState();
-            Log.d(TAG, "onVisibilityChanged vis=" + vis + " lockedNow=" + lockedNow + " prevLock=" + currentIsLock + " pending=" + pendingConfigPush);
             if (webView != null) {
                 if (vis) {
                     webView.onResume();
@@ -307,6 +305,7 @@ public class PixelCityWallpaperService extends WallpaperService {
 
         @Override
         public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+            if (Prefs.KEY_ADS_REMOVED.equals(key)) return;
             if (Prefs.KEY_LOCK_INDEX.equals(key) && !visible) return;
             currentIsLock = detectLockState();
             evalJs("window.applyConfig && applyConfig(" + Prefs.toJson(PixelCityWallpaperService.this, currentIsLock) + ")");
@@ -332,7 +331,7 @@ public class PixelCityWallpaperService extends WallpaperService {
                 int dpi = getResources().getDisplayMetrics().densityDpi;
                 int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
                     | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;
-                virtualDisplay = dm.createVirtualDisplay("PixelCity", width, height, dpi, holder.getSurface(), flags);
+                virtualDisplay = dm.createVirtualDisplay("YoliWallpaper", width, height, dpi, holder.getSurface(), flags);
                 if (virtualDisplay == null) throw new IllegalStateException("VirtualDisplay null");
                 Context dctx = getApplicationContext().createDisplayContext(virtualDisplay.getDisplay());
                 presentation = new Presentation(dctx, virtualDisplay.getDisplay());
@@ -462,7 +461,9 @@ public class PixelCityWallpaperService extends WallpaperService {
             });
         }
 
+        @Keep
         private final class Bridge {
+            @Keep
             @JavascriptInterface
             public String getConfig() {
                 return Prefs.toJson(PixelCityWallpaperService.this, currentIsLock);

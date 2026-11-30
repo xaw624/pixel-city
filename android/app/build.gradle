@@ -1,0 +1,136 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Lee la versión desde el manifiesto compartido (package/metadata.json) para mantener las 3 plataformas sincronizadas.
+def readSharedVersion() {
+    def meta = rootProject.file('../package/metadata.json')
+    if (meta.exists()) {
+        def m = (meta.getText('UTF-8') =~ /"Version"\s*:\s*"([^"]+)"/)
+        if (m.find()) return m.group(1)
+    }
+    return '1.4.0'
+}
+
+def computeVersionCode(String ver, int buildNum) {
+    def parts = ver.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+    int maj = parts.size() > 0 ? parts[0] : 1
+    int min = parts.size() > 1 ? parts[1] : 0
+    int pat = parts.size() > 2 ? parts[2] : 0
+    return maj * 10000 + min * 100 + pat * 10 + buildNum
+}
+
+def sharedVersionName = readSharedVersion()
+def buildPatch = (project.findProperty('yoliBuildNum') ?: '0').toInteger()
+def sharedVersionCode = computeVersionCode(sharedVersionName, buildPatch)
+
+// Propiedades de firma de lanzamiento (archivo local fuera de git o variables de entorno).
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+// Propiedades de AdMob (archivo local fuera de git o variables de entorno).
+// En compilaciones debug SIEMPRE se usan los IDs de prueba oficiales de Google para proteger tu cuenta de AdMob.
+def admobProps = new Properties()
+def admobPropsFile = rootProject.file('admob.properties')
+if (admobPropsFile.exists()) {
+    admobPropsFile.withInputStream { admobProps.load(it) }
+}
+
+def TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
+def TEST_ADMOB_BANNER_ID = 'ca-app-pub-3940256099942544/9214589741'
+
+def releaseAdmobAppId = System.getenv('ADMOB_APP_ID') ?: admobProps.getProperty('admobAppId', '').trim()
+def releaseAdmobBannerId = System.getenv('ADMOB_BANNER_ID') ?: admobProps.getProperty('admobBannerId', '').trim()
+def hasRealAdmob = !releaseAdmobAppId.isEmpty() && !releaseAdmobBannerId.isEmpty()
+if (!hasRealAdmob) {
+    releaseAdmobAppId = TEST_ADMOB_APP_ID
+    releaseAdmobBannerId = TEST_ADMOB_BANNER_ID
+}
+
+// Copia automáticamente el motor compartido scene.js hacia los assets generados de Android.
+def generatedSceneDir = layout.buildDirectory.dir('generated/sharedAssets')
+def syncSharedScene = tasks.register('syncSharedScene', Copy) {
+    from rootProject.file('../package/contents/ui/scene.js')
+    into generatedSceneDir
+}
+
+android {
+    namespace 'com.tecnocuache.yoli'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+
+    defaultConfig {
+        applicationId 'com.tecnocuache.yoli'
+        minSdk 26
+        targetSdk 36
+        versionCode sharedVersionCode
+        versionName sharedVersionName
+
+        buildConfigField 'String', 'IAP_REMOVE_ADS_ID', '"remove_ads"'
+        buildConfigField 'String', 'PRIVACY_POLICY_URL', '"https://tecnocuache.com/yoli/privacidad"'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += generatedSceneDir
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = System.getenv('KEYSTORE_FILE') ?: keystoreProps.getProperty('storeFile', '')
+            if (ksFile && file(ksFile).exists()) {
+                storeFile file(ksFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD') ?: keystoreProps.getProperty('storePassword', '')
+                keyAlias System.getenv('KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias', '')
+                keyPassword System.getenv('KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword', '')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: TEST_ADMOB_APP_ID]
+            buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${TEST_ADMOB_BANNER_ID}\""
+            buildConfigField 'boolean', 'USING_TEST_ADS', 'true'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
+            manifestPlaceholders = [admobAppId: releaseAdmobAppId]
+            buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${releaseAdmobBannerId}\""
+            buildConfigField 'boolean', 'USING_TEST_ADS', "${!hasRealAdmob}"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+preBuild.dependsOn(syncSharedScene)
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
+    implementation 'com.android.billingclient:billing:7.1.1'
+}

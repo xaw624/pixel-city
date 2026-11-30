@@ -1,4 +1,4 @@
-package org.xaw.pixelcity;
+package com.tecnocuache.yoli;
 
 import android.Manifest;
 import android.content.Context;
@@ -34,13 +34,13 @@ public final class WeatherClient {
         public final String place;
         public final String description;
 
-        public Result(int code, double cloud, double snowfall, double temp, String place) {
+        public Result(Context ctx, int code, double cloud, double snowfall, double temp, String place) {
             this.code = code;
             this.cloud = cloud;
             this.snowfall = snowfall;
             this.temp = temp;
             this.place = place;
-            this.description = describeWeather(code, cloud);
+            this.description = describeWeather(ctx, code, cloud);
         }
     }
 
@@ -53,6 +53,7 @@ public final class WeatherClient {
         final double lat;
         final double lon;
         final String label;
+
         Coords(double lat, double lon, String label) {
             this.lat = lat;
             this.lon = lon;
@@ -60,23 +61,23 @@ public final class WeatherClient {
         }
     }
 
-    public static String describeWeather(int c, double cloudPct) {
-        if (c == 0) return "Despejado";
-        if (c == 1) return "Mayormente despejado";
-        if (c == 2) return "Parcialmente nublado";
-        if (c == 3) return "Nublado";
-        if (c == 45 || c == 48) return "Neblina";
-        if (c >= 51 && c <= 57) return "Llovizna";
-        if (c == 61 || c == 66 || c == 80) return "Lluvia ligera";
-        if (c == 63 || c == 81) return "Lluvia moderada";
-        if (c == 65 || c == 67 || c == 82) return "Lluvia intensa";
-        if (c == 71 || c == 77 || c == 85) return "Nieve ligera";
-        if (c == 73) return "Nieve";
-        if (c == 75 || c == 86) return "Nevada intensa";
-        if (c >= 95) return "Tormenta eléctrica";
-        if (cloudPct < 20) return "Despejado";
-        if (cloudPct < 65) return "Parcialmente nublado";
-        return "Nublado";
+    public static String describeWeather(Context ctx, int c, double cloudPct) {
+        if (c == 0) return ctx.getString(R.string.weather_clear);
+        if (c == 1) return ctx.getString(R.string.weather_mostly_clear);
+        if (c == 2) return ctx.getString(R.string.weather_partly_cloudy);
+        if (c == 3) return ctx.getString(R.string.weather_cloudy);
+        if (c == 45 || c == 48) return ctx.getString(R.string.weather_fog);
+        if (c >= 51 && c <= 57) return ctx.getString(R.string.weather_drizzle);
+        if (c == 61 || c == 66 || c == 80) return ctx.getString(R.string.weather_light_rain);
+        if (c == 63 || c == 81) return ctx.getString(R.string.weather_moderate_rain);
+        if (c == 65 || c == 67 || c == 82) return ctx.getString(R.string.weather_heavy_rain);
+        if (c == 71 || c == 77 || c == 85) return ctx.getString(R.string.weather_light_snow);
+        if (c == 73) return ctx.getString(R.string.weather_snow);
+        if (c == 75 || c == 86) return ctx.getString(R.string.weather_heavy_snow);
+        if (c >= 95) return ctx.getString(R.string.weather_storm);
+        if (cloudPct < 20) return ctx.getString(R.string.weather_clear);
+        if (cloudPct < 65) return ctx.getString(R.string.weather_partly_cloudy);
+        return ctx.getString(R.string.weather_cloudy);
     }
 
     public static void fetchAsync(final Context ctx, final String manualLocation, final Callback cb) {
@@ -88,7 +89,7 @@ public final class WeatherClient {
                 try {
                     Coords coords = resolveCoords(appCtx, manualLocation == null ? "" : manualLocation.trim());
                     if (coords == null) {
-                        postError(main, cb, "No se pudo detectar la ubicación.");
+                        postError(main, cb, appCtx.getString(R.string.weather_err_location));
                         return;
                     }
                     String url = String.format(Locale.US,
@@ -98,10 +99,11 @@ public final class WeatherClient {
                     JSONObject root = getJson(url);
                     JSONObject cur = root != null ? root.optJSONObject("current") : null;
                     if (cur == null || !cur.has("weather_code")) {
-                        postError(main, cb, "No se pudo leer el clima.");
+                        postError(main, cb, appCtx.getString(R.string.weather_err_read));
                         return;
                     }
                     final Result res = new Result(
+                        appCtx,
                         cur.optInt("weather_code", 0),
                         cur.optDouble("cloud_cover", 0),
                         cur.optDouble("snowfall", 0),
@@ -115,10 +117,10 @@ public final class WeatherClient {
                         }
                     });
                 } catch (Exception e) {
-                    postError(main, cb, "No se pudo consultar el clima (revisa tu conexión).");
+                    postError(main, cb, appCtx.getString(R.string.weather_err_network));
                 }
             }
-        }, "PixelCityWeather");
+        }, "YoliWeather");
         t.setDaemon(true);
         t.start();
     }
@@ -132,7 +134,13 @@ public final class WeatherClient {
         });
     }
 
+    private static String langCode() {
+        String l = Locale.getDefault().getLanguage();
+        return (l != null && l.startsWith("es")) ? "es" : "en";
+    }
+
     private static Coords resolveCoords(Context ctx, String query) throws Exception {
+        String lang = langCode();
         if (!query.isEmpty()) {
             Matcher m = COORD_RE.matcher(query);
             if (m.matches()) {
@@ -144,7 +152,7 @@ public final class WeatherClient {
                 }
             }
             String gurl = "https://geocoding-api.open-meteo.com/v1/search?name="
-                + URLEncoder.encode(query, "UTF-8") + "&count=1&language=es&format=json";
+                + URLEncoder.encode(query, "UTF-8") + "&count=1&language=" + lang + "&format=json";
             JSONObject g = getJson(gurl);
             JSONArray arr = g != null ? g.optJSONArray("results") : null;
             if (arr != null && arr.length() > 0) {
@@ -160,11 +168,12 @@ public final class WeatherClient {
             return null;
         }
 
-        // 1. Intenta la última ubicación conocida del dispositivo (si el usuario concedió permiso).
+        // 1. Última ubicación conocida del dispositivo (si el usuario concedió permiso).
         Coords dev = getDeviceLocation(ctx);
         if (dev != null) return dev;
 
         // 2. Respaldo automático por IP.
+        String fallbackLabel = ctx.getString(R.string.weather_your_location);
         try {
             JSONObject d = getJson("https://get.geojs.io/v1/ip/geo.json");
             if (d != null && d.has("latitude") && d.has("longitude")) {
@@ -172,7 +181,7 @@ public final class WeatherClient {
                 double lon = Double.parseDouble(d.getString("longitude"));
                 String city = d.optString("city", "");
                 String country = d.optString("country", "");
-                String label = city.isEmpty() ? "Tu ubicación" : (country.isEmpty() ? city : city + ", " + country);
+                String label = city.isEmpty() ? fallbackLabel : (country.isEmpty() ? city : city + ", " + country);
                 return new Coords(lat, lon, label);
             }
         } catch (Exception ignored) {
@@ -185,7 +194,7 @@ public final class WeatherClient {
                 double lon = d.getDouble("longitude");
                 String city = d.optString("city", "");
                 String country = d.optString("country", "");
-                String label = city.isEmpty() ? "Tu ubicación" : (country.isEmpty() ? city : city + ", " + country);
+                String label = city.isEmpty() ? fallbackLabel : (country.isEmpty() ? city : city + ", " + country);
                 return new Coords(lat, lon, label);
             }
         } catch (Exception ignored) {
@@ -227,7 +236,7 @@ public final class WeatherClient {
     private static String reverseGeocode(Context ctx, double lat, double lon) {
         try {
             if (Geocoder.isPresent()) {
-                Geocoder geo = new Geocoder(ctx, new Locale("es"));
+                Geocoder geo = new Geocoder(ctx, Locale.getDefault());
                 List<Address> list = geo.getFromLocation(lat, lon, 1);
                 if (list != null && !list.isEmpty()) {
                     Address a = list.get(0);
@@ -244,8 +253,8 @@ public final class WeatherClient {
         }
         try {
             String url = String.format(Locale.US,
-                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=es",
-                lat, lon);
+                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=%s",
+                lat, lon, langCode());
             JSONObject d = getJson(url);
             if (d != null) {
                 String city = d.optString("city", "");
@@ -266,7 +275,7 @@ public final class WeatherClient {
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(8000);
         conn.setRequestMethod("GET");
-        conn.setRequestProperty("User-Agent", "PixelCity-Android/1.4");
+        conn.setRequestProperty("User-Agent", "Yoli-Android/" + BuildConfig.VERSION_NAME);
         try {
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) return null;
