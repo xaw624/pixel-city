@@ -21,7 +21,7 @@ def computeVersionCode(String ver, int buildNum) {
 }
 
 def sharedVersionName = readSharedVersion()
-def buildPatch = (project.findProperty('yoliBuildNum') ?: '1').toInteger()
+def buildPatch = (project.findProperty('yoliBuildNum') ?: '2').toInteger()
 def sharedVersionCode = computeVersionCode(sharedVersionName, buildPatch)
 
 // Propiedades de firma de lanzamiento (archivo local fuera de git o variables de entorno).
@@ -55,7 +55,7 @@ if (releaseAdmobRewardedId.isEmpty()) {
     releaseAdmobRewardedId = TEST_ADMOB_REWARDED_ID
 }
 
-def cdnBaseUrl = System.getenv('YOLI_CDN_BASE_URL') ?: (project.findProperty('yoliCdnBaseUrl') ?: 'https://tecnocuache.com/yoli/cdn/v1/')
+def cdnBaseUrl = System.getenv('YOLI_CDN_BASE_URL') ?: (project.findProperty('yoliCdnBaseUrl') ?: 'https://cdn.tecnocuache.com/v1/')
 if (!cdnBaseUrl.endsWith('/')) {
     cdnBaseUrl = cdnBaseUrl + '/'
 }
