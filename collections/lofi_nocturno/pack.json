@@ -1,0 +1,176 @@
+{
+  "id": "lofi_nocturno",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_lofi_nocturno",
+  "rewardHours": 24,
+  "title": {
+    "es": "Lo-Fi Nocturno",
+    "en": "Lo-Fi Nights"
+  },
+  "subtitle": {
+    "es": "Azoteas cálidas, estaciones tranquilas y faros en la bruma",
+    "en": "Cozy rooftops, midnight stations & misty coastal lighthouses"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "azotea",
+      "title": {
+        "es": "Azotea en Lluvia",
+        "en": "Rooftop Study"
+      },
+      "heroX": 0.5,
+      "freeSample": true,
+      "sky": {
+        "night": [
+          "#0b0d24",
+          "#22244a"
+        ],
+        "dawn": [
+          "#3a2d62",
+          "#e89882"
+        ],
+        "day": [
+          "#4b82be",
+          "#b4cee8"
+        ],
+        "dusk": [
+          "#322456",
+          "#df7a6c"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 24,
+        "color": "#ffd99a",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/azotea_far.png",
+          "depth": 0.14
+        },
+        {
+          "src": "layers/azotea_mid.png",
+          "nightSrc": "layers/azotea_mid_night.png",
+          "depth": 0.52
+        },
+        {
+          "src": "layers/azotea_near.png",
+          "depth": 0.96
+        }
+      ]
+    },
+    {
+      "id": "estacion",
+      "title": {
+        "es": "Estación de Medianoche",
+        "en": "Midnight Station"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#080e24",
+          "#18244a"
+        ],
+        "dawn": [
+          "#343066",
+          "#e69a84"
+        ],
+        "day": [
+          "#4488cc",
+          "#bddcf2"
+        ],
+        "dusk": [
+          "#2a2454",
+          "#da7c6a"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 26,
+        "color": "#ffe29c",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/estacion_far.png",
+          "depth": 0.16
+        },
+        {
+          "src": "layers/estacion_mid.png",
+          "nightSrc": "layers/estacion_mid_night.png",
+          "depth": 0.54
+        },
+        {
+          "src": "layers/estacion_near.png",
+          "depth": 0.95
+        }
+      ]
+    },
+    {
+      "id": "faro_bruma",
+      "title": {
+        "es": "Faro en la Bruma",
+        "en": "Misty Lighthouse"
+      },
+      "heroX": 0.52,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#081024",
+          "#18294c"
+        ],
+        "dawn": [
+          "#323b68",
+          "#e8a284"
+        ],
+        "day": [
+          "#4286c6",
+          "#b6d8ee"
+        ],
+        "dusk": [
+          "#2a2c58",
+          "#df8268"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 22,
+        "color": "#d8e6ff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/faro_far.png",
+          "depth": 0.14
+        },
+        {
+          "src": "layers/faro_mid.png",
+          "nightSrc": "layers/faro_mid_night.png",
+          "depth": 0.52
+        },
+        {
+          "src": "layers/faro_near.png",
+          "depth": 0.96
+        }
+      ]
+    }
+  ]
+}
