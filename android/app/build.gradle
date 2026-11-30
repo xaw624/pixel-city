@@ -21,7 +21,7 @@ def computeVersionCode(String ver, int buildNum) {
 }
 
 def sharedVersionName = readSharedVersion()
-def buildPatch = (project.findProperty('yoliBuildNum') ?: '0').toInteger()
+def buildPatch = (project.findProperty('yoliBuildNum') ?: '1').toInteger()
 def sharedVersionCode = computeVersionCode(sharedVersionName, buildPatch)
 
 // Propiedades de firma de lanzamiento (archivo local fuera de git o variables de entorno).
@@ -132,5 +132,5 @@ dependencies {
     implementation 'androidx.annotation:annotation:1.9.1'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.0.0'
 }

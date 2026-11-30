@@ -20,6 +20,7 @@ import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesResponseListener;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
 import java.util.Collections;
 import java.util.List;
@@ -122,9 +123,10 @@ public final class BillingManager implements PurchasesUpdatedListener {
 
         billingClient.queryProductDetailsAsync(prodParams, new ProductDetailsResponseListener() {
             @Override
-            public void onProductDetailsResponse(@NonNull BillingResult result, @NonNull List<ProductDetails> list) {
+            public void onProductDetailsResponse(@NonNull BillingResult result, @NonNull QueryProductDetailsResult detailsResult) {
                 if (destroyed) return;
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && !list.isEmpty()) {
+                List<ProductDetails> list = detailsResult.getProductDetailsList();
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null && !list.isEmpty()) {
                     removeAdsDetails = list.get(0);
                 }
                 notifyState();
