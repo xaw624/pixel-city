@@ -2,7 +2,7 @@
   "id": "navidad_magica",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "paid",
   "sku": "pack_navidad_magica",
   "rewardHours": 24,
@@ -46,13 +46,8 @@
         ],
         "stars": true,
         "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 30,
-        "color": "#ffd27a",
-        "nightOnly": true
+        "moon": true,
+        "snow": 0.25
       },
       "layers": [
         {
@@ -69,6 +64,106 @@
           "src": "layers/plaza_navidad_near.png",
           "depth": 0.95,
           "nightSrc": "layers/plaza_navidad_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "walkers",
+          "y": 306,
+          "x": [
+            20,
+            620
+          ],
+          "n": 5,
+          "speed": 6,
+          "colors": [
+            "#c8323c",
+            "#2e7d4f",
+            "#f0c040",
+            "#f4f4ee",
+            "#3a6cc8",
+            "#8a3a6a"
+          ]
+        },
+        {
+          "type": "walkers",
+          "layer": "near",
+          "y": 340,
+          "x": [
+            0,
+            640
+          ],
+          "n": 2,
+          "size": 2,
+          "speed": 8,
+          "colors": [
+            "#c8323c",
+            "#2e7d4f",
+            "#f0c040",
+            "#f4f4ee",
+            "#3a6cc8",
+            "#8a3a6a"
+          ]
+        },
+        {
+          "type": "smoke",
+          "x": 223,
+          "y": 262,
+          "col": "#f0f0f4",
+          "rate": 0.7,
+          "size": 1,
+          "rise": 3,
+          "wind": 1,
+          "life": 3,
+          "grow": 0.35
+        },
+        {
+          "type": "flock",
+          "kind": "pigeon",
+          "y": [
+            30,
+            130
+          ],
+          "every": [
+            12,
+            28
+          ],
+          "n": [
+            3,
+            6
+          ]
+        },
+        {
+          "type": "flyer",
+          "sprite": "sleigh",
+          "when": "night",
+          "y": [
+            18,
+            70
+          ],
+          "every": [
+            45,
+            110
+          ],
+          "speed": 26,
+          "bob": 3,
+          "prio": 6
+        },
+        {
+          "type": "fireworks",
+          "x": [
+            60,
+            580
+          ],
+          "y": [
+            20,
+            90
+          ],
+          "ground": 180,
+          "every": [
+            30,
+            80
+          ]
         }
       ]
     },
@@ -99,13 +194,8 @@
         ],
         "stars": true,
         "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "petals",
-        "count": 34,
-        "color": "#f4f8ff",
-        "nightOnly": false
+        "moon": true,
+        "snow": 0.4
       },
       "layers": [
         {
@@ -123,6 +213,87 @@
           "depth": 0.95,
           "sway": 0.6,
           "nightSrc": "layers/cabana_nevada_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 311,
+          "y": 166,
+          "col": "#e4e8f0",
+          "rate": 0.8,
+          "size": 1.5,
+          "rise": 5,
+          "wind": 3,
+          "life": 7
+        },
+        {
+          "type": "walkers",
+          "kind": "rabbit",
+          "y": 304,
+          "x": [
+            130,
+            560
+          ],
+          "n": 2
+        },
+        {
+          "type": "walkers",
+          "y": 300,
+          "x": [
+            180,
+            420
+          ],
+          "n": 1,
+          "speed": 5,
+          "night": "hide",
+          "colors": [
+            "#c8323c",
+            "#2e7d4f",
+            "#f0c040",
+            "#f4f4ee",
+            "#3a6cc8",
+            "#8a3a6a"
+          ]
+        },
+        {
+          "type": "flock",
+          "kind": "crow",
+          "y": [
+            40,
+            140
+          ],
+          "every": [
+            15,
+            35
+          ],
+          "n": [
+            2,
+            4
+          ]
+        },
+        {
+          "type": "flyer",
+          "sprite": "sleigh",
+          "when": "night",
+          "y": [
+            20,
+            80
+          ],
+          "every": [
+            40,
+            100
+          ],
+          "speed": 24,
+          "bob": 3,
+          "prio": 6
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            120
+          ]
         }
       ]
     },
@@ -153,13 +324,8 @@
         ],
         "stars": true,
         "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "petals",
-        "count": 28,
-        "color": "#f4f8ff",
-        "nightOnly": false
+        "moon": true,
+        "snow": 0.3
       },
       "layers": [
         {
@@ -176,6 +342,78 @@
           "src": "layers/tren_navideno_near.png",
           "depth": 0.95,
           "nightSrc": "layers/tren_navideno_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 218,
+          "y": 124,
+          "col": "#eef0f4",
+          "rate": 1.4,
+          "size": 2.5,
+          "rise": 5,
+          "wind": 9,
+          "life": 5,
+          "grow": 1.1
+        },
+        {
+          "type": "walkers",
+          "layer": "near",
+          "y": 334,
+          "x": [
+            0,
+            640
+          ],
+          "n": 3,
+          "speed": 6,
+          "colors": [
+            "#c8323c",
+            "#2e7d4f",
+            "#f0c040",
+            "#f4f4ee",
+            "#3a6cc8",
+            "#8a3a6a"
+          ]
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            30,
+            110
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            3,
+            5
+          ]
+        },
+        {
+          "type": "flyer",
+          "sprite": "sleigh",
+          "when": "night",
+          "y": [
+            16,
+            60
+          ],
+          "every": [
+            45,
+            110
+          ],
+          "speed": 28,
+          "bob": 3,
+          "prio": 6
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            100
+          ]
         }
       ]
     }

@@ -2,7 +2,7 @@
   "id": "horizontes_zen",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "free",
   "sku": "pack_horizontes_zen",
   "rewardHours": 24,
@@ -11,8 +11,8 @@
     "en": "Zen Horizons"
   },
   "subtitle": {
-    "es": "3 paisajes atmosféricos por capas con paralaje 2.5D y clima real",
-    "en": "3 atmospheric layered landscapes with 2.5D parallax & real weather"
+    "es": "Santuario en el lago, valle del templo y dunas estrelladas en pixel art",
+    "en": "Lake shrine, temple valley & starlit dunes in pixel art"
   },
   "badge": {
     "es": "Nuevo",
@@ -48,15 +48,10 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "petals",
-        "count": 26,
-        "color": "#ffc6da",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/torii_far.png",
+          "nightSrc": "layers/torii_far_night.png",
           "depth": 0.15
         },
         {
@@ -66,16 +61,95 @@
         },
         {
           "src": "layers/torii_near.png",
+          "nightSrc": "layers/torii_near_night.png",
           "depth": 0.95,
-          "sway": 1.0
+          "sway": 0.8
+        }
+      ],
+      "life": [
+        {
+          "type": "flyer",
+          "sprite": "crane",
+          "y": [
+            50,
+            150
+          ],
+          "every": [
+            20,
+            50
+          ],
+          "speed": 18,
+          "bob": 5
+        },
+        {
+          "type": "boats",
+          "kind": "rowboat",
+          "y": 330,
+          "x": [
+            230,
+            620
+          ],
+          "n": 1,
+          "speed": 3
+        },
+        {
+          "type": "fish",
+          "x": [
+            240,
+            620
+          ],
+          "y": [
+            262,
+            345
+          ],
+          "every": [
+            4,
+            10
+          ],
+          "col": "#f08040"
+        },
+        {
+          "type": "walkers",
+          "kind": "monk",
+          "y": 240,
+          "x": [
+            8,
+            200
+          ],
+          "n": 2,
+          "speed": 3,
+          "lantern": true
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            3,
+            6
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            120
+          ]
         }
       ]
     },
     {
       "id": "valle",
       "title": {
-        "es": "Valle de Luciérnagas",
-        "en": "Firefly Valley"
+        "es": "Valle del Templo",
+        "en": "Temple Valley"
       },
       "heroX": 0.46,
       "freeSample": false,
@@ -100,25 +174,99 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 34,
-        "color": "#ffe88a",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/valle_far.png",
-          "depth": 0.18
+          "nightSrc": "layers/valle_far_night.png",
+          "depth": 0.15
         },
         {
           "src": "layers/valle_mid.png",
           "nightSrc": "layers/valle_mid_night.png",
-          "depth": 0.55
+          "depth": 0.52
         },
         {
           "src": "layers/valle_near.png",
+          "nightSrc": "layers/valle_near_night.png",
           "depth": 0.95
+        }
+      ],
+      "life": [
+        {
+          "type": "walkers",
+          "kind": "monk",
+          "y": 302,
+          "x": [
+            0,
+            640
+          ],
+          "n": 3,
+          "speed": 4,
+          "lantern": true
+        },
+        {
+          "type": "smoke",
+          "x": 202,
+          "y": 232,
+          "col": "#e0e0e4",
+          "rate": 0.4,
+          "size": 1.5,
+          "wind": 2,
+          "life": 5
+        },
+        {
+          "type": "flyer",
+          "sprite": "crane",
+          "y": [
+            40,
+            120
+          ],
+          "every": [
+            18,
+            45
+          ],
+          "speed": 18,
+          "bob": 5
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            30,
+            140
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            3,
+            6
+          ],
+          "night": "bats"
+        },
+        {
+          "type": "fish",
+          "x": [
+            330,
+            380
+          ],
+          "y": [
+            315,
+            350
+          ],
+          "every": [
+            8,
+            16
+          ],
+          "col": "#f08040"
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            120
+          ]
         }
       ]
     },
@@ -128,7 +276,7 @@
         "es": "Dunas Estrelladas",
         "en": "Starlit Dunes"
       },
-      "heroX": 0.52,
+      "heroX": 0.45,
       "freeSample": false,
       "sky": {
         "night": [
@@ -151,15 +299,10 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 24,
-        "color": "#ffd89c",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/dunas_far.png",
+          "nightSrc": "layers/dunas_far_night.png",
           "depth": 0.15
         },
         {
@@ -169,7 +312,73 @@
         },
         {
           "src": "layers/dunas_near.png",
+          "nightSrc": "layers/dunas_near_night.png",
           "depth": 0.95
+        }
+      ],
+      "life": [
+        {
+          "type": "flame",
+          "x": 478,
+          "y": 302,
+          "w": 3
+        },
+        {
+          "type": "smoke",
+          "x": 478,
+          "y": 292,
+          "col": "#b8aaa0",
+          "rate": 0.5,
+          "size": 1.5,
+          "wind": 3,
+          "life": 5
+        },
+        {
+          "type": "walkers",
+          "kind": "camel",
+          "y": 318,
+          "x": [
+            -20,
+            660
+          ],
+          "n": 2,
+          "speed": 4
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 318,
+          "x": [
+            180,
+            520
+          ],
+          "n": 2,
+          "speed": 3,
+          "lantern": true
+        },
+        {
+          "type": "flock",
+          "kind": "vulture",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            15,
+            40
+          ],
+          "n": [
+            1,
+            3
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            170
+          ],
+          "rate": 4
         }
       ]
     }

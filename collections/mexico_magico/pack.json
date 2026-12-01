@@ -2,7 +2,7 @@
   "id": "mexico_magico",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "free",
   "sku": "pack_mexico_magico",
   "rewardHours": 24,
@@ -48,12 +48,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 26,
-        "color": "#ffdf8c",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/volcanes_far.png",
@@ -69,6 +63,66 @@
           "src": "layers/volcanes_near.png",
           "depth": 0.95,
           "nightSrc": "layers/volcanes_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 455,
+          "y": 76,
+          "col": "#e6e4e4",
+          "rate": 0.45,
+          "size": 3,
+          "grow": 1.3,
+          "wind": 5,
+          "life": 10,
+          "layer": "far"
+        },
+        {
+          "type": "flock",
+          "kind": "vulture",
+          "y": [
+            40,
+            170
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            1,
+            3
+          ]
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 337,
+          "x": [
+            0,
+            640
+          ],
+          "n": 3,
+          "speed": 5,
+          "night": "hide",
+          "lantern": true,
+          "layer": "near"
+        },
+        {
+          "type": "fireworks",
+          "x": [
+            220,
+            420
+          ],
+          "y": [
+            170,
+            225
+          ],
+          "ground": 250,
+          "every": [
+            50,
+            140
+          ]
         }
       ]
     },
@@ -101,12 +155,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "petals",
-        "count": 24,
-        "color": "#ffbe6b",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/callejon_far.png",
@@ -122,6 +170,57 @@
           "src": "layers/callejon_near.png",
           "depth": 0.96,
           "nightSrc": "layers/callejon_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": [
+            301,
+            302
+          ],
+          "x": [
+            -10,
+            650
+          ],
+          "n": 7,
+          "speed": 6,
+          "night": "hide",
+          "layer": "mid",
+          "size": 2
+        },
+        {
+          "type": "flock",
+          "kind": "pigeon",
+          "y": [
+            100,
+            220
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            3,
+            6
+          ]
+        },
+        {
+          "type": "fireworks",
+          "x": [
+            180,
+            460
+          ],
+          "y": [
+            60,
+            150
+          ],
+          "ground": 230,
+          "every": [
+            40,
+            110
+          ]
         }
       ]
     },
@@ -154,12 +253,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 36,
-        "color": "#7cf5e6",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/cenote_far.png",
@@ -176,6 +269,81 @@
           "depth": 0.94,
           "sway": 1.6,
           "nightSrc": "layers/cenote_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "fish",
+          "x": [
+            90,
+            560
+          ],
+          "y": [
+            272,
+            340
+          ],
+          "every": [
+            4,
+            10
+          ],
+          "col": "#f0a050",
+          "layer": "far"
+        },
+        {
+          "type": "boats",
+          "kind": "swimmer",
+          "y": 290,
+          "x": [
+            100,
+            540
+          ],
+          "n": 2,
+          "speed": 4,
+          "layer": "far"
+        },
+        {
+          "type": "drips",
+          "pts": [
+            [
+              140,
+              42,
+              280
+            ],
+            [
+              290,
+              32,
+              280
+            ],
+            [
+              410,
+              48,
+              280
+            ],
+            [
+              520,
+              60,
+              280
+            ]
+          ],
+          "rate": 0.15,
+          "layer": "near"
+        },
+        {
+          "type": "flock",
+          "kind": "parrot",
+          "y": [
+            40,
+            90
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            1,
+            3
+          ],
+          "night": "bats"
         }
       ]
     }

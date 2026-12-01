@@ -2,7 +2,7 @@
   "id": "lofi_nocturno",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "free",
   "sku": "pack_lofi_nocturno",
   "rewardHours": 24,
@@ -48,12 +48,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 24,
-        "color": "#ffd99a",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/azotea_far.png",
@@ -69,6 +63,73 @@
           "src": "layers/azotea_near.png",
           "depth": 0.96,
           "nightSrc": "layers/azotea_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flyer",
+          "sprite": "plane",
+          "y": [
+            15,
+            60
+          ],
+          "every": [
+            20,
+            50
+          ],
+          "speed": 30,
+          "bob": 0
+        },
+        {
+          "type": "flock",
+          "kind": "pigeon",
+          "y": [
+            60,
+            200
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            2,
+            5
+          ],
+          "night": "bats"
+        },
+        {
+          "type": "smoke",
+          "x": 393,
+          "y": 166,
+          "col": "#f0f0f4",
+          "rate": 0.5,
+          "size": 1,
+          "grow": 0.5,
+          "rise": 5,
+          "wind": 1,
+          "life": 3
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 316,
+          "x": [
+            170,
+            560
+          ],
+          "n": 1,
+          "speed": 4,
+          "night": "stay",
+          "size": 2,
+          "layer": "near"
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            90
+          ],
+          "rate": 0.8
         }
       ]
     },
@@ -101,12 +162,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 26,
-        "color": "#ffe29c",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/estacion_far.png",
@@ -122,6 +177,68 @@
           "src": "layers/estacion_near.png",
           "depth": 0.95,
           "nightSrc": "layers/estacion_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "train",
+          "y": 331,
+          "cars": 2,
+          "every": [
+            35,
+            80
+          ],
+          "col": "#ecebd8",
+          "stripe": "#3a9a62",
+          "signal": [
+            [
+              551,
+              211
+            ],
+            [
+              573,
+              211
+            ]
+          ],
+          "w": 124,
+          "h": 40
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 271,
+          "x": [
+            20,
+            620
+          ],
+          "n": 4,
+          "speed": 6,
+          "night": "hide",
+          "layer": "mid",
+          "size": 2
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            40,
+            160
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            3,
+            6
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            140
+          ]
         }
       ]
     },
@@ -154,12 +271,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 22,
-        "color": "#d8e6ff",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/faro_far.png",
@@ -175,6 +286,93 @@
           "src": "layers/faro_near.png",
           "depth": 0.96,
           "nightSrc": "layers/faro_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "beam",
+          "x": 224,
+          "y": 41,
+          "len": 150
+        },
+        {
+          "type": "boats",
+          "kind": "sail",
+          "y": 229,
+          "x": [
+            300,
+            640
+          ],
+          "n": 1,
+          "speed": 3,
+          "layer": "far"
+        },
+        {
+          "type": "boats",
+          "kind": "rowboat",
+          "y": 300,
+          "x": [
+            -20,
+            660
+          ],
+          "n": 1,
+          "speed": 5,
+          "layer": "mid"
+        },
+        {
+          "type": "fish",
+          "x": [
+            470,
+            640
+          ],
+          "y": [
+            236,
+            290
+          ],
+          "every": [
+            6,
+            14
+          ],
+          "col": "#b8c8d8",
+          "layer": "far"
+        },
+        {
+          "type": "flock",
+          "kind": "gull",
+          "y": [
+            40,
+            170
+          ],
+          "every": [
+            8,
+            20
+          ],
+          "n": [
+            2,
+            5
+          ]
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 339,
+          "x": [
+            0,
+            640
+          ],
+          "n": 2,
+          "speed": 5,
+          "night": "hide",
+          "lantern": true,
+          "layer": "near",
+          "size": 2
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            130
+          ]
         }
       ]
     }

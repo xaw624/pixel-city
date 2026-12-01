@@ -2,7 +2,7 @@
   "id": "reino_dragones",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "paid",
   "sku": "pack_reino_dragones",
   "rewardHours": 24,
@@ -48,12 +48,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 24,
-        "color": "#ffd27a",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/castillo_dragon_far.png",
@@ -70,6 +64,59 @@
           "depth": 0.95,
           "sway": 0.7,
           "nightSrc": "layers/castillo_dragon_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flyer",
+          "sprite": "dragon",
+          "y": [
+            40,
+            130
+          ],
+          "every": [
+            15,
+            40
+          ],
+          "speed": 30,
+          "col": "#c03a2a",
+          "fire": true
+        },
+        {
+          "type": "flock",
+          "kind": "crow",
+          "y": [
+            60,
+            200
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            2,
+            5
+          ],
+          "night": "bats"
+        },
+        {
+          "type": "walkers",
+          "kind": "knight",
+          "y": 213,
+          "x": [
+            425,
+            535
+          ],
+          "n": 2,
+          "speed": 3,
+          "lantern": true
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            120
+          ]
         }
       ]
     },
@@ -102,12 +149,6 @@
         "sun": true,
         "moon": false
       },
-      "particles": {
-        "type": "dust",
-        "count": 36,
-        "color": "#ffa04a",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/nido_volcan_far.png",
@@ -123,6 +164,71 @@
           "src": "layers/nido_volcan_near.png",
           "depth": 0.95,
           "nightSrc": "layers/nido_volcan_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 330,
+          "y": 138,
+          "col": "#6a5a5e",
+          "rate": 0.6,
+          "size": 3,
+          "grow": 1.3,
+          "wind": 3,
+          "life": 8
+        },
+        {
+          "type": "embers",
+          "pts": [
+            [
+              365,
+              230,
+              6
+            ],
+            [
+              95,
+              300,
+              4
+            ],
+            [
+              553,
+              300,
+              4
+            ]
+          ],
+          "rate": 4
+        },
+        {
+          "type": "flyer",
+          "sprite": "dragon",
+          "y": [
+            30,
+            100
+          ],
+          "every": [
+            20,
+            45
+          ],
+          "speed": 24,
+          "col": "#3e6a4a",
+          "fire": true
+        },
+        {
+          "type": "flock",
+          "kind": "bat",
+          "y": [
+            60,
+            180
+          ],
+          "every": [
+            14,
+            30
+          ],
+          "n": [
+            3,
+            6
+          ]
         }
       ]
     },
@@ -155,12 +261,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 36,
-        "color": "#a8ffe0",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/bosque_encantado_far.png",
@@ -177,6 +277,59 @@
           "depth": 0.95,
           "nightSrc": "layers/bosque_encantado_near_night.png",
           "sway": 1.3
+        }
+      ],
+      "life": [
+        {
+          "type": "butterflies",
+          "area": [
+            140,
+            220,
+            620,
+            310
+          ],
+          "n": 6
+        },
+        {
+          "type": "walkers",
+          "kind": "rabbit",
+          "y": 318,
+          "x": [
+            60,
+            600
+          ],
+          "n": 3
+        },
+        {
+          "type": "flyer",
+          "sprite": "dragon",
+          "y": [
+            40,
+            100
+          ],
+          "every": [
+            25,
+            60
+          ],
+          "speed": 22,
+          "col": "#5a86c8"
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            2,
+            5
+          ],
+          "night": "bats"
         }
       ]
     }

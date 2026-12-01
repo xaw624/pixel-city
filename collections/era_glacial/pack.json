@@ -2,7 +2,7 @@
   "id": "era_glacial",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "paid",
   "sku": "pack_era_glacial",
   "rewardHours": 24,
@@ -48,12 +48,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 34,
-        "color": "#ffffff",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/manada_mamuts_far.png",
@@ -70,6 +64,57 @@
           "depth": 0.95,
           "sway": 0.7,
           "nightSrc": "layers/manada_mamuts_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 509,
+          "y": 280,
+          "col": "#d4d8e0",
+          "rate": 0.7,
+          "size": 1.5,
+          "wind": 3
+        },
+        {
+          "type": "flame",
+          "x": 509,
+          "y": 292,
+          "w": 2
+        },
+        {
+          "type": "walkers",
+          "kind": "caveman",
+          "y": 300,
+          "x": [
+            430,
+            610
+          ],
+          "n": 2,
+          "speed": 5
+        },
+        {
+          "type": "flock",
+          "kind": "crow",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            2,
+            5
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            140
+          ]
         }
       ]
     },
@@ -102,12 +147,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 26,
-        "color": "#ffb46a",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/fogata_cueva_far.png",
@@ -123,6 +162,87 @@
           "src": "layers/fogata_cueva_near.png",
           "depth": 0.95,
           "nightSrc": "layers/fogata_cueva_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flame",
+          "x": 320,
+          "y": 336,
+          "w": 5
+        },
+        {
+          "type": "smoke",
+          "x": 320,
+          "y": 312,
+          "col": "#9a9aa4",
+          "rate": 0.6,
+          "size": 2,
+          "wind": 1,
+          "rise": 6
+        },
+        {
+          "type": "drips",
+          "pts": [
+            [
+              113,
+              92,
+              338
+            ],
+            [
+              233,
+              46,
+              300
+            ],
+            [
+              290,
+              52,
+              300
+            ],
+            [
+              384,
+              52,
+              300
+            ],
+            [
+              486,
+              70,
+              300
+            ],
+            [
+              541,
+              92,
+              338
+            ]
+          ],
+          "rate": 0.12
+        },
+        {
+          "type": "walkers",
+          "kind": "caveman",
+          "y": 338,
+          "x": [
+            140,
+            290
+          ],
+          "n": 1,
+          "speed": 4
+        },
+        {
+          "type": "flock",
+          "kind": "crow",
+          "y": [
+            100,
+            200
+          ],
+          "every": [
+            15,
+            35
+          ],
+          "n": [
+            2,
+            4
+          ]
         }
       ]
     },
@@ -155,12 +275,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 36,
-        "color": "#f2f8ff",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/aurora_glaciar_far.png",
@@ -177,6 +291,54 @@
           "depth": 0.95,
           "sway": 0.7,
           "nightSrc": "layers/aurora_glaciar_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "aurora",
+          "y": [
+            10,
+            150
+          ]
+        },
+        {
+          "type": "fish",
+          "x": [
+            30,
+            290
+          ],
+          "y": [
+            302,
+            344
+          ],
+          "every": [
+            5,
+            14
+          ],
+          "col": "#c8d4e0"
+        },
+        {
+          "type": "flock",
+          "kind": "gull",
+          "y": [
+            60,
+            170
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            2,
+            4
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            140
+          ]
         }
       ]
     }

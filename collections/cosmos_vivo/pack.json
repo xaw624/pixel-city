@@ -2,7 +2,7 @@
   "id": "cosmos_vivo",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "free",
   "sku": "pack_cosmos_vivo",
   "rewardHours": 24,
@@ -46,13 +46,8 @@
         ],
         "stars": true,
         "sun": false,
-        "moon": false
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 32,
-        "color": "#b8dcff",
-        "nightOnly": false
+        "moon": false,
+        "clouds": false
       },
       "layers": [
         {
@@ -68,6 +63,68 @@
           "src": "layers/saturno_near.png",
           "depth": 0.94,
           "nightSrc": "layers/saturno_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flyer",
+          "sprite": "ship",
+          "y": [
+            40,
+            120
+          ],
+          "every": [
+            25,
+            70
+          ],
+          "speed": 34
+        },
+        {
+          "type": "walkers",
+          "kind": "astronaut",
+          "y": 334,
+          "x": [
+            150,
+            460
+          ],
+          "n": 2,
+          "speed": 4
+        },
+        {
+          "type": "walkers",
+          "kind": "rover",
+          "y": 334,
+          "x": [
+            380,
+            610
+          ],
+          "n": 1
+        },
+        {
+          "type": "geyser",
+          "pts": [
+            [
+              446,
+              242
+            ],
+            [
+              506,
+              240
+            ],
+            [
+              562,
+              242
+            ]
+          ],
+          "height": 34
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            150
+          ],
+          "rate": 2
         }
       ]
     },
@@ -98,13 +155,8 @@
         ],
         "stars": true,
         "sun": false,
-        "moon": false
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 38,
-        "color": "#d9b4ff",
-        "nightOnly": false
+        "moon": false,
+        "clouds": false
       },
       "layers": [
         {
@@ -120,6 +172,52 @@
           "src": "layers/nebulosa_near.png",
           "depth": 0.95,
           "nightSrc": "layers/nebulosa_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "floaters",
+          "area": [
+            20,
+            30,
+            620,
+            230
+          ],
+          "n": 6
+        },
+        {
+          "type": "flyer",
+          "sprite": "manta",
+          "y": [
+            60,
+            170
+          ],
+          "every": [
+            20,
+            50
+          ],
+          "speed": 16,
+          "bob": 8,
+          "col": "#7ce8dc"
+        },
+        {
+          "type": "walkers",
+          "kind": "alien",
+          "y": 301,
+          "x": [
+            30,
+            610
+          ],
+          "n": 3,
+          "speed": 5
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            140
+          ],
+          "rate": 2
         }
       ]
     },
@@ -150,13 +248,8 @@
         ],
         "stars": true,
         "sun": false,
-        "moon": false
-      },
-      "particles": {
-        "type": "dust",
-        "count": 28,
-        "color": "#ffd49c",
-        "nightOnly": false
+        "moon": false,
+        "clouds": false
       },
       "layers": [
         {
@@ -172,6 +265,43 @@
           "src": "layers/eclipse_near.png",
           "depth": 0.95,
           "nightSrc": "layers/eclipse_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flock",
+          "kind": "vulture",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            15,
+            35
+          ],
+          "n": [
+            1,
+            3
+          ]
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 321,
+          "x": [
+            250,
+            500
+          ],
+          "n": 3,
+          "speed": 5
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            150
+          ],
+          "rate": 2
         }
       ]
     }

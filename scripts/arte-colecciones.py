@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera en pixel art las capas de las colecciones (México Mágico, Cosmos Vivo, Lo-Fi Nocturno,
-Paisajes Románticos, Isla Prehistórica, Era Glacial, Reino de Dragones y Navidad Mágica).
+Paisajes Románticos, Isla Prehistórica, Era Glacial, Reino de Dragones, Navidad Mágica y Horizontes Zen).
 
 Uso:
   python3 scripts/arte-colecciones.py                 # todas las escenas
@@ -32,6 +32,7 @@ import escenas_jurasico  # noqa: E402
 import escenas_glacial  # noqa: E402
 import escenas_dragones  # noqa: E402
 import escenas_navidad  # noqa: E402
+import escenas_zen  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COL = ROOT / "collections"
@@ -46,6 +47,7 @@ for mod, pack in (
     (escenas_glacial, "era_glacial"),
     (escenas_dragones, "reino_dragones"),
     (escenas_navidad, "navidad_magica"),
+    (escenas_zen, "horizontes_zen"),
 ):
     for sid, (archivo, capas) in mod.ESCENAS.items():
         ESCENAS[sid] = (pack, archivo, capas)

@@ -91,7 +91,15 @@ Copia el formato de `collections/lofi_nocturno/pack.json`:
   es vegetación).
 - `sky` con `night`, `dawn`, `day`, `dusk` (dos colores cada uno, arriba y abajo) que combinen con
   la paleta; `stars`, `sun`, `moon` en `false` si estorban al motivo.
-- `particles`: `fireflies`, `petals`, `leaves` o `dust`, `count` 20–38, color de la paleta.
+- **Nada de `particles`** (el motor ya no pinta partículas de brillo). La vida va en `life`: una
+  lista de actores en pixeles de arte 640×360 con su capa (`sky`, `far`, `mid`, `near`). Tipos:
+  `flock` (pájaros, gaviotas, murciélagos, pterosaurios), `flyer` (dragón, avión, nave, grulla,
+  manta, trineo `sleigh`; `when: "night"|"day"` y `prio` para ganarle el toque al cielo), `walkers` (gente, monjes, caballeros, astronautas, conejos, camellos; `size: 2` para
+  gente grande), `boats` (góndola, barca, velero, canoa, cisne, nadador), `fish`, `smoke`,
+  `flame`, `embers`, `meteors`, `fireworks`, `aurora`, `beam` (faro), `train`, `butterflies`,
+  `petals`, `geyser`, `drips` y `floaters`. Cada uno responde al toque. Ejemplos en
+  `collections/lofi_nocturno/pack.json` y la implementación en `parallax.js` (`ACTORS`).
+  `sky.clouds: false` quita las nubes (escenas del espacio) y `sky.snow: 0.3` deja nevando siempre (invierno).
 - `heroX` sobre el motivo principal. Si cambias el arte de una colección ya publicada, sube su
   `packVersion`.
 

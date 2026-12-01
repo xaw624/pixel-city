@@ -699,7 +699,7 @@ def _cabana(c: Capa, cx, base):
     c.rect(cx, top - 22, 1, 11, MADERA[3])
     c.rect(cx - 5, top - 17, 11, 1, MADERA[3])
     c.glow(cx, top - 17, 14, (255, 200, 120), 0.35)
-    # Chimenea de piedra con humo.
+    # Chimenea de piedra.
     chx = cx + 34
     for y in range(pico - 18, top + 4):
         for x in range(chx, chx + 14):
@@ -709,7 +709,7 @@ def _cabana(c: Capa, cx, base):
     c.rect(chx - 2, pico - 22, 18, 4, NIEVE[1])
     c.rect(chx - 2, pico - 22, 18, 1, NIEVE[0])
     c.rect(chx + 10, pico - 20, 6, 2, NIEVE[2])
-    _humo(c, [(chx + 7 + math.sin(i * 0.7) * 3 + i * 1.5, pico - 28 - i * 7, 3 + i * 0.7) for i in range(11)])
+    # El humo lo echa el motor (actor smoke en pack.json), no va pintado.
     # Techo de dos aguas: vigas y nieve gruesa con carámbanos.
     alero = 16
     for lado in (-1, 1):

@@ -2,7 +2,7 @@
   "id": "paisajes_romanticos",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "paid",
   "sku": "pack_paisajes_romanticos",
   "rewardHours": 24,
@@ -28,24 +28,91 @@
       "heroX": 0.52,
       "freeSample": true,
       "sky": {
-        "night": ["#0c1030", "#2a2550"],
-        "dawn": ["#4a3a72", "#f7a98a"],
-        "day": ["#5b9ad8", "#f4cfc4"],
-        "dusk": ["#3a2a66", "#f08a78"],
+        "night": [
+          "#0c1030",
+          "#2a2550"
+        ],
+        "dawn": [
+          "#4a3a72",
+          "#f7a98a"
+        ],
+        "day": [
+          "#5b9ad8",
+          "#f4cfc4"
+        ],
+        "dusk": [
+          "#3a2a66",
+          "#f08a78"
+        ],
         "stars": true,
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 24,
-        "color": "#ffd98a",
-        "nightOnly": true
-      },
       "layers": [
-        { "src": "layers/canal_far.png", "nightSrc": "layers/canal_far_night.png", "depth": 0.15 },
-        { "src": "layers/canal_mid.png", "nightSrc": "layers/canal_mid_night.png", "depth": 0.52 },
-        { "src": "layers/canal_near.png", "nightSrc": "layers/canal_near_night.png", "depth": 0.96, "sway": 0.8 }
+        {
+          "src": "layers/canal_far.png",
+          "nightSrc": "layers/canal_far_night.png",
+          "depth": 0.15
+        },
+        {
+          "src": "layers/canal_mid.png",
+          "nightSrc": "layers/canal_mid_night.png",
+          "depth": 0.52
+        },
+        {
+          "src": "layers/canal_near.png",
+          "nightSrc": "layers/canal_near_night.png",
+          "depth": 0.96,
+          "sway": 0.8
+        }
+      ],
+      "life": [
+        {
+          "type": "boats",
+          "kind": "gondola",
+          "y": 296,
+          "x": [
+            -30,
+            670
+          ],
+          "n": 1,
+          "speed": 6
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 205,
+          "x": [
+            185,
+            455
+          ],
+          "n": 3,
+          "speed": 4,
+          "lantern": true
+        },
+        {
+          "type": "flock",
+          "kind": "pigeon",
+          "y": [
+            60,
+            170
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            3,
+            6
+          ]
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            100
+          ]
+        }
       ]
     },
     {
@@ -57,24 +124,126 @@
       "heroX": 0.5,
       "freeSample": false,
       "sky": {
-        "night": ["#0d1230", "#2b3060"],
-        "dawn": ["#5a4a8a", "#ffc0b0"],
-        "day": ["#6aa8e0", "#ffe0ea"],
-        "dusk": ["#4a3070", "#ff9a9a"],
+        "night": [
+          "#0d1230",
+          "#2b3060"
+        ],
+        "dawn": [
+          "#5a4a8a",
+          "#ffc0b0"
+        ],
+        "day": [
+          "#6aa8e0",
+          "#ffe0ea"
+        ],
+        "dusk": [
+          "#4a3070",
+          "#ff9a9a"
+        ],
         "stars": true,
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "petals",
-        "count": 30,
-        "color": "#ffb8d0",
-        "nightOnly": false
-      },
       "layers": [
-        { "src": "layers/cerezos_far.png", "nightSrc": "layers/cerezos_far_night.png", "depth": 0.14 },
-        { "src": "layers/cerezos_mid.png", "nightSrc": "layers/cerezos_mid_night.png", "depth": 0.52 },
-        { "src": "layers/cerezos_near.png", "nightSrc": "layers/cerezos_near_night.png", "depth": 0.95, "sway": 1.0 }
+        {
+          "src": "layers/cerezos_far.png",
+          "nightSrc": "layers/cerezos_far_night.png",
+          "depth": 0.14
+        },
+        {
+          "src": "layers/cerezos_mid.png",
+          "nightSrc": "layers/cerezos_mid_night.png",
+          "depth": 0.52
+        },
+        {
+          "src": "layers/cerezos_near.png",
+          "nightSrc": "layers/cerezos_near_night.png",
+          "depth": 0.95,
+          "sway": 1.0
+        }
+      ],
+      "life": [
+        {
+          "type": "petals",
+          "area": [
+            20,
+            120,
+            280,
+            190
+          ],
+          "floor": 330,
+          "n": 7,
+          "col": "#ffbcd4"
+        },
+        {
+          "type": "boats",
+          "kind": "swan",
+          "y": 293,
+          "x": [
+            430,
+            600
+          ],
+          "n": 2,
+          "speed": 3,
+          "layer": "far"
+        },
+        {
+          "type": "boats",
+          "kind": "rowboat",
+          "y": 312,
+          "x": [
+            230,
+            620
+          ],
+          "n": 1,
+          "speed": 4,
+          "layer": "far"
+        },
+        {
+          "type": "fish",
+          "x": [
+            230,
+            620
+          ],
+          "y": [
+            250,
+            340
+          ],
+          "every": [
+            6,
+            14
+          ],
+          "col": "#f08a50",
+          "layer": "far"
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 277,
+          "x": [
+            130,
+            400
+          ],
+          "n": 2,
+          "speed": 4,
+          "lantern": true
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            40,
+            150
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            3,
+            6
+          ]
+        }
       ]
     },
     {
@@ -86,24 +255,91 @@
       "heroX": 0.66,
       "freeSample": false,
       "sky": {
-        "night": ["#070a22", "#221a48"],
-        "dawn": ["#3c2f6a", "#f2a07a"],
-        "day": ["#4a8fd8", "#bfe0f6"],
-        "dusk": ["#2d1f5a", "#f09060"],
+        "night": [
+          "#070a22",
+          "#221a48"
+        ],
+        "dawn": [
+          "#3c2f6a",
+          "#f2a07a"
+        ],
+        "day": [
+          "#4a8fd8",
+          "#bfe0f6"
+        ],
+        "dusk": [
+          "#2d1f5a",
+          "#f09060"
+        ],
         "stars": true,
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 34,
-        "color": "#ffe28a",
-        "nightOnly": true
-      },
       "layers": [
-        { "src": "layers/mirador_far.png", "nightSrc": "layers/mirador_far_night.png", "depth": 0.14 },
-        { "src": "layers/mirador_mid.png", "nightSrc": "layers/mirador_mid_night.png", "depth": 0.54 },
-        { "src": "layers/mirador_near.png", "nightSrc": "layers/mirador_near_night.png", "depth": 0.96, "sway": 1.2 }
+        {
+          "src": "layers/mirador_far.png",
+          "nightSrc": "layers/mirador_far_night.png",
+          "depth": 0.14
+        },
+        {
+          "src": "layers/mirador_mid.png",
+          "nightSrc": "layers/mirador_mid_night.png",
+          "depth": 0.54
+        },
+        {
+          "src": "layers/mirador_near.png",
+          "nightSrc": "layers/mirador_near_night.png",
+          "depth": 0.96,
+          "sway": 1.2
+        }
+      ],
+      "life": [
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            160
+          ],
+          "rate": 4
+        },
+        {
+          "type": "butterflies",
+          "area": [
+            20,
+            280,
+            620,
+            330
+          ],
+          "n": 5
+        },
+        {
+          "type": "walkers",
+          "kind": "person",
+          "y": 300,
+          "x": [
+            20,
+            300
+          ],
+          "n": 1,
+          "speed": 4,
+          "lantern": true
+        },
+        {
+          "type": "flock",
+          "kind": "bird",
+          "y": [
+            40,
+            160
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            3,
+            6
+          ]
+        }
       ]
     }
   ]

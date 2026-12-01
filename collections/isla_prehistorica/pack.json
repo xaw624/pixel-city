@@ -2,7 +2,7 @@
   "id": "isla_prehistorica",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 2,
+  "packVersion": 3,
   "access": "paid",
   "sku": "pack_isla_prehistorica",
   "rewardHours": 24,
@@ -48,12 +48,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 30,
-        "color": "#d8ff8a",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/valle_saurios_far.png",
@@ -70,6 +64,53 @@
           "depth": 0.95,
           "sway": 1.3,
           "nightSrc": "layers/valle_saurios_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "smoke",
+          "x": 437,
+          "y": 80,
+          "col": "#d8d4d0",
+          "rate": 0.5,
+          "size": 3,
+          "grow": 1.2,
+          "wind": 4,
+          "life": 9,
+          "layer": "far"
+        },
+        {
+          "type": "flock",
+          "kind": "pterosaur",
+          "y": [
+            40,
+            130
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            1,
+            3
+          ]
+        },
+        {
+          "type": "butterflies",
+          "area": [
+            20,
+            300,
+            620,
+            340
+          ],
+          "n": 4
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            130
+          ]
         }
       ]
     },
@@ -102,12 +143,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "fireflies",
-        "count": 34,
-        "color": "#ffe27a",
-        "nightOnly": true
-      },
       "layers": [
         {
           "src": "layers/ruinas_selva_far.png",
@@ -124,6 +159,59 @@
           "depth": 0.95,
           "sway": 1.3,
           "nightSrc": "layers/ruinas_selva_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "flock",
+          "kind": "pterosaur",
+          "y": [
+            30,
+            90
+          ],
+          "every": [
+            12,
+            30
+          ],
+          "n": [
+            1,
+            2
+          ]
+        },
+        {
+          "type": "flock",
+          "kind": "parrot",
+          "y": [
+            100,
+            200
+          ],
+          "every": [
+            10,
+            25
+          ],
+          "n": [
+            2,
+            4
+          ],
+          "night": "bats",
+          "layer": "far"
+        },
+        {
+          "type": "butterflies",
+          "area": [
+            150,
+            250,
+            560,
+            330
+          ],
+          "n": 5
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            120
+          ]
         }
       ]
     },
@@ -156,12 +244,6 @@
         "sun": true,
         "moon": true
       },
-      "particles": {
-        "type": "dust",
-        "count": 22,
-        "color": "#e6f6ff",
-        "nightOnly": false
-      },
       "layers": [
         {
           "src": "layers/laguna_pterosaurios_far.png",
@@ -178,6 +260,57 @@
           "depth": 0.95,
           "sway": 1.3,
           "nightSrc": "layers/laguna_pterosaurios_near_night.png"
+        }
+      ],
+      "life": [
+        {
+          "type": "fish",
+          "x": [
+            20,
+            360
+          ],
+          "y": [
+            300,
+            345
+          ],
+          "every": [
+            3,
+            9
+          ],
+          "col": "#8ab0a0"
+        },
+        {
+          "type": "flock",
+          "kind": "pterosaur",
+          "y": [
+            40,
+            130
+          ],
+          "every": [
+            8,
+            20
+          ],
+          "n": [
+            1,
+            3
+          ]
+        },
+        {
+          "type": "butterflies",
+          "area": [
+            400,
+            280,
+            630,
+            320
+          ],
+          "n": 3
+        },
+        {
+          "type": "meteors",
+          "y": [
+            10,
+            130
+          ]
         }
       ]
     }
