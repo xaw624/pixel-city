@@ -207,4 +207,38 @@
     <string name="weather_err_location">No se pudo detectar la ubicación.</string>
     <string name="weather_err_read">No se pudo leer el clima.</string>
     <string name="weather_err_network">No se pudo consultar el clima (revisa tu conexión).</string>
+    <!-- Explorar -->
+    <string name="tab_explore">Explorar</string>
+    <string name="explore_search_hint">Busca: playa, dragones, noche…</string>
+    <string name="explore_clear_search">Borrar búsqueda</string>
+    <string name="explore_filter_all">Todos</string>
+    <string name="explore_filter_free">Gratis</string>
+    <string name="explore_filter_premium">Premium</string>
+    <string name="explore_filter_new">Nuevos</string>
+    <string name="explore_filter_installed">En mi teléfono</string>
+    <string name="theme_city">Ciudad</string>
+    <string name="theme_nature">Naturaleza</string>
+    <string name="theme_night">Noche</string>
+    <string name="theme_space">Espacio</string>
+    <string name="theme_fantasy">Fantasía</string>
+    <string name="theme_prehistoric">Prehistoria</string>
+    <string name="theme_winter">Invierno</string>
+    <string name="theme_lofi">Lo-Fi</string>
+    <string name="theme_mexico">México</string>
+    <string name="explore_badge_free">GRATIS</string>
+    <string name="explore_badge_pro">PRO</string>
+    <string name="explore_badge_new">NUEVO</string>
+    <string name="explore_empty_query">Ningún fondo coincide con «%1$s».</string>
+    <string name="explore_empty_filters">Ningún fondo coincide con estos filtros.</string>
+    <string name="explore_reset_filters">Quitar filtros</string>
+    <plurals name="explore_count">
+        <item quantity="one">%1$d fondo</item>
+        <item quantity="many">%1$d fondos</item>
+        <item quantity="other">%1$d fondos</item>
+    </plurals>
+    <plurals name="explore_results_for">
+        <item quantity="one">%1$d resultado para «%2$s»</item>
+        <item quantity="many">%1$d resultados para «%2$s»</item>
+        <item quantity="other">%1$d resultados para «%2$s»</item>
+    </plurals>
 </resources>

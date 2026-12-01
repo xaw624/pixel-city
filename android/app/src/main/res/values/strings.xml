@@ -207,4 +207,36 @@
     <string name="weather_err_location">Could not detect your location.</string>
     <string name="weather_err_read">Could not read weather data.</string>
     <string name="weather_err_network">Could not fetch weather (check your connection).</string>
+    <!-- Explorar -->
+    <string name="tab_explore">Explore</string>
+    <string name="explore_search_hint">Search: beach, dragons, night…</string>
+    <string name="explore_clear_search">Clear search</string>
+    <string name="explore_filter_all">All</string>
+    <string name="explore_filter_free">Free</string>
+    <string name="explore_filter_premium">Premium</string>
+    <string name="explore_filter_new">New</string>
+    <string name="explore_filter_installed">On my phone</string>
+    <string name="theme_city">City</string>
+    <string name="theme_nature">Nature</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_space">Space</string>
+    <string name="theme_fantasy">Fantasy</string>
+    <string name="theme_prehistoric">Prehistoric</string>
+    <string name="theme_winter">Winter</string>
+    <string name="theme_lofi">Lo-Fi</string>
+    <string name="theme_mexico">Mexico</string>
+    <string name="explore_badge_free">FREE</string>
+    <string name="explore_badge_pro">PRO</string>
+    <string name="explore_badge_new">NEW</string>
+    <string name="explore_empty_query">No wallpapers match “%1$s”.</string>
+    <string name="explore_empty_filters">No wallpapers match these filters.</string>
+    <string name="explore_reset_filters">Clear filters</string>
+    <plurals name="explore_count">
+        <item quantity="one">%1$d wallpaper</item>
+        <item quantity="other">%1$d wallpapers</item>
+    </plurals>
+    <plurals name="explore_results_for">
+        <item quantity="one">%1$d result for “%2$s”</item>
+        <item quantity="other">%1$d results for “%2$s”</item>
+    </plurals>
 </resources>

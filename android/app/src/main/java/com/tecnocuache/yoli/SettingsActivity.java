@@ -50,12 +50,14 @@ import java.util.Locale;
 import java.util.Random;
 
 public class SettingsActivity extends Activity
-        implements BillingManager.Listener, AdsManager.PrivacyOptionsListener, StoreTabView.Host {
+        implements BillingManager.Listener, AdsManager.PrivacyOptionsListener, StoreTabView.Host,
+        ExploreTabView.Host {
     private static final int REQ_LOCATION = 101;
-    private static final int TAB_HOME = 0;
-    private static final int TAB_LOCK = 1;
-    private static final int TAB_STORE = 2;
-    private static final int TAB_EXTRA = 3;
+    private static final int TAB_EXPLORE = 0;
+    private static final int TAB_HOME = 1;
+    private static final int TAB_LOCK = 2;
+    private static final int TAB_STORE = 3;
+    private static final int TAB_EXTRA = 4;
 
     // Paleta oscura inspirada en el cielo nocturno y ventanas cálidas.
     private static final int COL_BG = 0xFF0D1124;
@@ -129,6 +131,8 @@ public class SettingsActivity extends Activity
     private BillingManager billingManager;
     private AdsManager adsManager;
     private StoreTabView storeTabView;
+    private ExploreTabView exploreTabView;
+    private ScrollView mainScroll;
     private FrameLayout adBannerContainer;
     private TextView headerProPill;
     private TextView privacyOptionsBtn;
@@ -160,6 +164,7 @@ public class SettingsActivity extends Activity
         outer.setBackgroundColor(COL_BG);
 
         final ScrollView scroll = new ScrollView(this);
+        mainScroll = scroll;
         scroll.setBackgroundColor(COL_BG);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -198,16 +203,19 @@ public class SettingsActivity extends Activity
         root.addView(buildApplyButton(), matchWrap(0, 0, 0, dp(16)));
         root.addView(buildTabBar(), matchWrap(0, 0, 0, dp(14)));
 
+        exploreTabView = new ExploreTabView(this, this);
         View homeTab = buildHomeTab();
         View lockTab = buildLockTab();
         storeTabView = new StoreTabView(this, this);
         View extraTab = buildExtraTab();
 
+        tabPanels.add(exploreTabView.root);
         tabPanels.add(homeTab);
         tabPanels.add(lockTab);
         tabPanels.add(storeTabView.root);
         tabPanels.add(extraTab);
 
+        root.addView(exploreTabView.root, matchWrap(0, 0, 0, 0));
         root.addView(homeTab, matchWrap(0, 0, 0, 0));
         root.addView(lockTab, matchWrap(0, 0, 0, 0));
         root.addView(storeTabView.root, matchWrap(0, 0, 0, 0));
@@ -221,7 +229,7 @@ public class SettingsActivity extends Activity
         footer.setPadding(0, dp(18), 0, dp(4));
         root.addView(footer, matchWrap(0, 0, 0, 0));
 
-        selectTab(TAB_HOME);
+        selectTab(TAB_EXPLORE);
         setContentView(outer);
 
         // Inicializa Play Billing multi-SKU, AdMob + UMP + Rewarded y sincroniza catálogo CDN.
@@ -335,6 +343,21 @@ public class SettingsActivity extends Activity
                 }
             }
         });
+    }
+
+    @Override
+    public String getActiveHomeSceneKey() {
+        if (!"off".equals(prefs.getString(Prefs.KEY_ROTATE, "off"))) return "";
+        return Prefs.getCollection(this) + ":" + prefs.getString(Prefs.KEY_SCENE, "city");
+    }
+
+    @Override
+    public void onExploreScenePicked(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
+        // Igual que tocar una escena en Inicio: descarga, aplica o abre el desbloqueo.
+        // Si ya está descargada, sube al principio para ver el resultado en la vista previa en vivo.
+        handleSceneClick(col, scene, false);
+        boolean ready = col.bundled || PackManager.isInstalled(this, col);
+        if (ready && mainScroll != null) mainScroll.smoothScrollTo(0, 0);
     }
 
     @Override
@@ -460,6 +483,9 @@ public class SettingsActivity extends Activity
         }
         if (storeTabView != null) {
             storeTabView.refresh();
+        }
+        if (exploreTabView != null) {
+            exploreTabView.refresh();
         }
         updateHomeGalleryHint();
         updateLockGalleryHint();
@@ -626,7 +652,7 @@ public class SettingsActivity extends Activity
         return btn;
     }
 
-    // ---------- Barra de pestañas (4 pestañas: Inicio · Bloqueo · Tienda · Más) ----------
+    // ---------- Barra de pestañas (5 pestañas: Explorar · Inicio · Bloqueo · Tienda · Más) ----------
 
     private View buildTabBar() {
         LinearLayout bar = new LinearLayout(this);
@@ -634,14 +660,15 @@ public class SettingsActivity extends Activity
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(roundedRect(0xFF141A33, dp(16), dp(1), COL_BORDER));
 
-        int[] nameRes = { R.string.tab_home, R.string.tab_lock, R.string.tab_store, R.string.tab_extra };
+        int[] nameRes = { R.string.tab_explore, R.string.tab_home, R.string.tab_lock, R.string.tab_store, R.string.tab_extra };
         for (int i = 0; i < nameRes.length; i++) {
             final int idx = i;
             TextView tb = new TextView(this);
             tb.setText(nameRes[i]);
-            tb.setTextSize(13f);
+            tb.setTextSize(12.5f);
+            tb.setSingleLine(true);
             tb.setGravity(Gravity.CENTER);
-            tb.setPadding(dp(6), dp(10), dp(6), dp(10));
+            tb.setPadding(dp(2), dp(10), dp(2), dp(10));
             tb.setClickable(true);
             tb.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -666,8 +693,11 @@ public class SettingsActivity extends Activity
         for (int i = 0; i < tabPanels.size(); i++) {
             tabPanels.get(i).setVisibility(i == idx ? View.VISIBLE : View.GONE);
         }
-        if (idx == TAB_HOME || idx == TAB_LOCK) {
+        if (idx == TAB_EXPLORE || idx == TAB_HOME || idx == TAB_LOCK) {
             clearPreviewOverride();
+        }
+        if (idx != TAB_EXPLORE && exploreTabView != null) {
+            exploreTabView.hideKeyboard();
         }
         previewLockMode = (idx == TAB_LOCK);
         if (idx == TAB_STORE && storeTabView != null) {
@@ -1147,6 +1177,12 @@ public class SettingsActivity extends Activity
         testBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (locInput.getText().toString().trim().isEmpty()
+                    && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    // Si ya lo negó para siempre, Android responde "negado" sin diálogo y se usa la IP.
+                    maybeAskLocationPermission();   // la respuesta vuelve a lanzar la prueba
+                    return;
+                }
                 runWeatherTest();
             }
         });
@@ -1317,9 +1353,12 @@ public class SettingsActivity extends Activity
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_LOCATION && grantResults.length > 0 && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+        if (requestCode != REQ_LOCATION || grantResults.length == 0) return;
+        if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, R.string.toast_location_ip_fallback, Toast.LENGTH_SHORT).show();
         }
+        // Con o sin permiso, consulta ya: así se guarda la ubicación que usará el fondo de pantalla.
+        if (testBtn != null && prefs.getBoolean(Prefs.KEY_REAL_WEATHER, false)) runWeatherTest();
     }
 
     private void runWeatherTest() {
@@ -1329,7 +1368,8 @@ public class SettingsActivity extends Activity
         weatherStatus.setTextColor(COL_MUTED);
         weatherStatus.setText(R.string.weather_checking);
         final String q = locInput.getText().toString().trim();
-        WeatherClient.fetchAsync(this, q, new WeatherClient.Callback() {
+        // En automático pide una lectura nueva (la Activity está en primer plano) y la guarda para el fondo.
+        WeatherClient.fetchAsync(this, q, q.isEmpty(), new WeatherClient.Callback() {
             @Override
             public void onSuccess(WeatherClient.Result r) {
                 boolean enabled = prefs.getBoolean(Prefs.KEY_REAL_WEATHER, false);
