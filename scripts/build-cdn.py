@@ -196,6 +196,10 @@ def build_collection(col_dir: Path) -> dict:
         cover_rel = cover_out.relative_to(OUT_DIR).as_posix()
     else:
         cover_rel = ""
+    if cover_rel:
+        # Cache-busting igual que pack.zip: la portada vive siempre en la misma ruta y se sirve
+        # immutable, y la app la guarda en disco por URL; ?h= cambia la URL si cambia la imagen.
+        cover_rel = f"{cover_rel}?h={sha256_file(cover_out)[:10]}"
 
     # Empaqueta pack.zip 100% determinista (fecha fija para que el sha256 no cambie si el contenido es igual).
     zip_path = out_pack_dir / "pack.zip"
