@@ -197,7 +197,7 @@ def build_collection(col_dir: Path) -> dict:
     else:
         cover_rel = ""
 
-    # Empaqueta pack.zip determinista.
+    # Empaqueta pack.zip 100% determinista (fecha fija para que el sha256 no cambie si el contenido es igual).
     zip_path = out_pack_dir / "pack.zip"
     if zip_path.exists():
         zip_path.unlink()
@@ -205,13 +205,16 @@ def build_collection(col_dir: Path) -> dict:
         for file_path in sorted(staging_dir.rglob("*")):
             if file_path.is_file():
                 arc = file_path.relative_to(staging_dir).as_posix()
-                zf.write(file_path, arcname=arc)
+                zi = zipfile.ZipInfo(arc, date_time=(2026, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zi.external_attr = 0o644 << 16
+                zf.writestr(zi, file_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
     shutil.rmtree(staging_dir)
 
     size_bytes = zip_path.stat().st_size
     digest = sha256_file(zip_path)
-    pack_rel = zip_path.relative_to(OUT_DIR).as_posix()
+    pack_rel = f"{zip_path.relative_to(OUT_DIR).as_posix()}?h={digest[:10]}"
 
     return {
         "id": col_id,
