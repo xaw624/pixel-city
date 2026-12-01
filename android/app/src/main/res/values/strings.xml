@@ -11,8 +11,6 @@
 
     <string name="tab_home">Home</string>
     <string name="tab_lock">Lock</string>
-    <string name="tab_store">Store</string>
-    <string name="tab_extra">More</string>
 
     <string name="preview_lock">Preview · Lock screen</string>
     <string name="preview_lock_same">Preview · Lock (same as Home)</string>
@@ -207,4 +205,61 @@
     <string name="weather_err_location">Could not detect your location.</string>
     <string name="weather_err_read">Could not read weather data.</string>
     <string name="weather_err_network">Could not fetch weather (check your connection).</string>
+    <!-- Explorar -->
+    <string name="explore_search_hint">Search: beach, dragons, night…</string>
+    <string name="explore_clear_search">Clear search</string>
+    <string name="explore_filter_all">All</string>
+    <string name="explore_filter_free">Free</string>
+    <string name="explore_filter_premium">Premium</string>
+    <string name="explore_filter_new">New</string>
+    <string name="explore_filter_installed">On my phone</string>
+    <string name="theme_city">City</string>
+    <string name="theme_nature">Nature</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_space">Space</string>
+    <string name="theme_fantasy">Fantasy</string>
+    <string name="theme_prehistoric">Prehistoric</string>
+    <string name="theme_winter">Winter</string>
+    <string name="theme_lofi">Lo-Fi</string>
+    <string name="theme_mexico">Mexico</string>
+    <string name="explore_badge_free">FREE</string>
+    <string name="explore_badge_pro">PRO</string>
+    <string name="explore_badge_new">NEW</string>
+    <string name="explore_empty_query">No wallpapers match “%1$s”.</string>
+    <string name="explore_empty_filters">No wallpapers match these filters.</string>
+    <string name="explore_reset_filters">Clear filters</string>
+    <plurals name="explore_count">
+        <item quantity="one">%1$d wallpaper</item>
+        <item quantity="other">%1$d wallpapers</item>
+    </plurals>
+    <plurals name="explore_results_for">
+        <item quantity="one">%1$d result for “%2$s”</item>
+        <item quantity="other">%1$d results for “%2$s”</item>
+    </plurals>
+    <!-- Navegación y detalle -->
+    <string name="nav_explore">Explore</string>
+    <string name="nav_collections">Collections</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_settings">Settings</string>
+    <string name="settings_tab_general">General</string>
+    <string name="fav_empty">No favorites yet.\nTap ♥ on any wallpaper to save it here.</string>
+    <string name="fav_go_explore">Explore wallpapers</string>
+    <string name="detail_close">Close</string>
+    <string name="detail_fav_add">Add to favorites</string>
+    <string name="detail_fav_remove">Remove from favorites</string>
+    <string name="detail_owned">Yours</string>
+    <string name="detail_more_from">More from this collection</string>
+    <string name="detail_download">Download · %1$s</string>
+    <string name="detail_needs_download">Download the collection to see it live</string>
+    <string name="detail_apply_to">Set as wallpaper on</string>
+    <string name="detail_apply_home">Home</string>
+    <string name="detail_apply_lock">Lock</string>
+    <string name="detail_apply_both">Both</string>
+    <string name="detail_active_home">Active on your home screen</string>
+    <string name="detail_active_lock">Active on your lock screen</string>
+    <string name="detail_active_both">Active on home and lock screens</string>
+    <string name="detail_reward_left">Free for %1$s more</string>
+    <string name="toast_applied_home">“%1$s” set on your home screen</string>
+    <string name="toast_applied_lock">“%1$s” set on your lock screen</string>
+    <string name="toast_applied_both">“%1$s” set on home and lock screens</string>
 </resources>

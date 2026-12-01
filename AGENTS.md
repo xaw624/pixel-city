@@ -166,6 +166,21 @@ con `forceOddity`: `cat`, `opossum`, `nessie`, `whale`, `sat`, `starlink`, `ball
 - Montaña: las canoas van en la parte lejana del lago (`w.yW + 1..5`) para no pasar delante de los
   pinos de la orilla ni de la cabaña.
 
+## Colecciones descargables (app Android Yoli)
+
+- Las colecciones viven en `collections/<id>/` (`pack.json` + capas en `layers/`) y las dibuja el
+  motor `parallax-live` (`android/app/src/main/assets/engines/parallax.js`). Cómo empaquetarlas y
+  publicarlas: `collections/README.md`.
+- **Antes de dibujar o cambiar capas, lee [`docs/GUIA_ESTILO_COLECCIONES.md`](docs/GUIA_ESTILO_COLECCIONES.md)**
+  y síguela. Hoy el estilo es pixel art detallado generado por código (más adelante se agregarán
+  otros; cada uno tendrá su sección en esa guía): se pinta a 640×360 con
+  `scripts/arte_lib.py`, cada colección es un `scripts/escenas_<tema>.py` registrado en
+  `scripts/arte-colecciones.py`, se escala ×2 sin suavizado y todas las capas tienen versión `_night`.
+  Las referencias son `mexico_magico`, `cosmos_vivo` y `lofi_nocturno`. No mezcles estilos dentro
+  de una colección.
+- Vista previa (día, tarde, noche y recorte de celular):
+  `python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png <escenas>`.
+
 ## Estilo
 
 Comentarios y textos en español, como el resto del código. Funciones de dibujo con `fillRect` en

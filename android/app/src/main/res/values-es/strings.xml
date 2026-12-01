@@ -11,8 +11,6 @@
 
     <string name="tab_home">Inicio</string>
     <string name="tab_lock">Bloqueo</string>
-    <string name="tab_store">Tienda</string>
-    <string name="tab_extra">Más</string>
 
     <string name="preview_lock">Vista previa · Bloqueo</string>
     <string name="preview_lock_same">Vista previa · Bloqueo (igual a inicio)</string>
@@ -207,4 +205,63 @@
     <string name="weather_err_location">No se pudo detectar la ubicación.</string>
     <string name="weather_err_read">No se pudo leer el clima.</string>
     <string name="weather_err_network">No se pudo consultar el clima (revisa tu conexión).</string>
+    <!-- Explorar -->
+    <string name="explore_search_hint">Busca: playa, dragones, noche…</string>
+    <string name="explore_clear_search">Borrar búsqueda</string>
+    <string name="explore_filter_all">Todos</string>
+    <string name="explore_filter_free">Gratis</string>
+    <string name="explore_filter_premium">Premium</string>
+    <string name="explore_filter_new">Nuevos</string>
+    <string name="explore_filter_installed">En mi teléfono</string>
+    <string name="theme_city">Ciudad</string>
+    <string name="theme_nature">Naturaleza</string>
+    <string name="theme_night">Noche</string>
+    <string name="theme_space">Espacio</string>
+    <string name="theme_fantasy">Fantasía</string>
+    <string name="theme_prehistoric">Prehistoria</string>
+    <string name="theme_winter">Invierno</string>
+    <string name="theme_lofi">Lo-Fi</string>
+    <string name="theme_mexico">México</string>
+    <string name="explore_badge_free">GRATIS</string>
+    <string name="explore_badge_pro">PRO</string>
+    <string name="explore_badge_new">NUEVO</string>
+    <string name="explore_empty_query">Ningún fondo coincide con «%1$s».</string>
+    <string name="explore_empty_filters">Ningún fondo coincide con estos filtros.</string>
+    <string name="explore_reset_filters">Quitar filtros</string>
+    <plurals name="explore_count">
+        <item quantity="one">%1$d fondo</item>
+        <item quantity="many">%1$d fondos</item>
+        <item quantity="other">%1$d fondos</item>
+    </plurals>
+    <plurals name="explore_results_for">
+        <item quantity="one">%1$d resultado para «%2$s»</item>
+        <item quantity="many">%1$d resultados para «%2$s»</item>
+        <item quantity="other">%1$d resultados para «%2$s»</item>
+    </plurals>
+    <!-- Navegación y detalle -->
+    <string name="nav_explore">Explorar</string>
+    <string name="nav_collections">Colecciones</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="settings_tab_general">General</string>
+    <string name="fav_empty">Aún no tienes favoritos.\nToca ♥ en un fondo para guardarlo aquí.</string>
+    <string name="fav_go_explore">Explorar fondos</string>
+    <string name="detail_close">Cerrar</string>
+    <string name="detail_fav_add">Agregar a favoritos</string>
+    <string name="detail_fav_remove">Quitar de favoritos</string>
+    <string name="detail_owned">Tuyo</string>
+    <string name="detail_more_from">Más de esta colección</string>
+    <string name="detail_download">Descargar · %1$s</string>
+    <string name="detail_needs_download">Descarga la colección para verlo en vivo</string>
+    <string name="detail_apply_to">Poner como fondo en</string>
+    <string name="detail_apply_home">Inicio</string>
+    <string name="detail_apply_lock">Bloqueo</string>
+    <string name="detail_apply_both">Ambos</string>
+    <string name="detail_active_home">Activo en la pantalla de inicio</string>
+    <string name="detail_active_lock">Activo en la pantalla de bloqueo</string>
+    <string name="detail_active_both">Activo en inicio y bloqueo</string>
+    <string name="detail_reward_left">Gratis por %1$s más</string>
+    <string name="toast_applied_home">«%1$s» puesto en la pantalla de inicio</string>
+    <string name="toast_applied_lock">«%1$s» puesto en la pantalla de bloqueo</string>
+    <string name="toast_applied_both">«%1$s» puesto en inicio y bloqueo</string>
 </resources>

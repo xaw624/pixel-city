@@ -97,6 +97,8 @@ public final class CatalogModels {
         public final long packSizeBytes;
         public final String packSha256;
         public final List<SceneInfo> scenes;
+        // Etiquetas opcionales del catálogo ("tags": ["espacio", "noche"]) para buscar y filtrar.
+        public final List<String> tags;
 
         public CollectionInfo(
                 String id, String engine, int minEngineVersion, boolean bundled,
@@ -107,6 +109,20 @@ public final class CatalogModels {
                 String coverUrl, int coverRes,
                 int packVersion, String packUrl, long packSizeBytes, String packSha256,
                 List<SceneInfo> scenes) {
+            this(id, engine, minEngineVersion, bundled, access, sku, rewardHours, titleEs, titleEn,
+                subtitleEs, subtitleEn, badgeEs, badgeEn, coverUrl, coverRes,
+                packVersion, packUrl, packSizeBytes, packSha256, scenes, null);
+        }
+
+        public CollectionInfo(
+                String id, String engine, int minEngineVersion, boolean bundled,
+                String access, @Nullable String sku, int rewardHours,
+                String titleEs, String titleEn,
+                String subtitleEs, String subtitleEn,
+                String badgeEs, String badgeEn,
+                String coverUrl, int coverRes,
+                int packVersion, String packUrl, long packSizeBytes, String packSha256,
+                List<SceneInfo> scenes, @Nullable List<String> tags) {
             this.id = id;
             this.engine = engine;
             this.minEngineVersion = minEngineVersion;
@@ -127,6 +143,8 @@ public final class CatalogModels {
             this.packSizeBytes = Math.max(0L, packSizeBytes);
             this.packSha256 = packSha256 == null ? "" : packSha256.trim().toLowerCase(Locale.US);
             this.scenes = Collections.unmodifiableList(new ArrayList<SceneInfo>(scenes));
+            this.tags = tags == null ? Collections.<String>emptyList()
+                : Collections.unmodifiableList(new ArrayList<String>(tags));
         }
 
         public boolean isFree() {
@@ -173,9 +191,16 @@ public final class CatalogModels {
         public final int bundledThumbRes;
         public final float heroX;
         public final boolean freeSample;
+        public final List<String> tags;
 
         public SceneInfo(String id, String collectionId, String titleEs, String titleEn,
                          String thumbUrl, int bundledThumbRes, float heroX, boolean freeSample) {
+            this(id, collectionId, titleEs, titleEn, thumbUrl, bundledThumbRes, heroX, freeSample, null);
+        }
+
+        public SceneInfo(String id, String collectionId, String titleEs, String titleEn,
+                         String thumbUrl, int bundledThumbRes, float heroX, boolean freeSample,
+                         @Nullable List<String> tags) {
             this.id = id;
             this.collectionId = collectionId;
             this.titleEs = titleEs;
@@ -184,6 +209,8 @@ public final class CatalogModels {
             this.bundledThumbRes = bundledThumbRes;
             this.heroX = Math.max(0f, Math.min(1f, heroX));
             this.freeSample = freeSample;
+            this.tags = tags == null ? Collections.<String>emptyList()
+                : Collections.unmodifiableList(new ArrayList<String>(tags));
         }
 
         public String getTitle(Context ctx) {
@@ -311,14 +338,15 @@ public final class CatalogModels {
                             String thumb = so.optString("thumb", "");
                             float heroX = (float) so.optDouble("heroX", 0.5);
                             boolean freeSample = so.optBoolean("freeSample", false);
-                            scenes.add(new SceneInfo(sid, id, stEs, stEn, thumb, 0, heroX, freeSample));
+                            scenes.add(new SceneInfo(sid, id, stEs, stEn, thumb, 0, heroX, freeSample,
+                                parseTags(so.optJSONArray("tags"))));
                         }
                     }
 
                     CollectionInfo info = new CollectionInfo(
                         id, engine, minVer, bundled, access, sku, rewardHours,
                         tEs, tEn, sEs, sEn, bEs, bEn, cover, 0,
-                        packVer, packUrl, packSize, packSha, scenes
+                        packVer, packUrl, packSize, packSha, scenes, parseTags(co.optJSONArray("tags"))
                     );
                     if (info.isEngineSupported() || info.isComingSoon()) {
                         list.add(info);
@@ -330,6 +358,16 @@ public final class CatalogModels {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static List<String> parseTags(@Nullable JSONArray arr) {
+        List<String> out = new ArrayList<String>();
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            String t = arr.optString(i, "").trim().toLowerCase(Locale.ROOT);
+            if (!t.isEmpty() && t.length() <= 40) out.add(t);
+        }
+        return out;
     }
 
     public static CatalogData buildEmbeddedDefault() {

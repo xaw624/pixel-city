@@ -32,6 +32,9 @@ python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png # vista previa: día, t
 
 Si cambias el arte de una colección ya publicada, sube su `packVersion` en `pack.json` (ver abajo).
 
+Reglas de estilo para dibujar colecciones nuevas (prompt listo para pasar a cualquier agente):
+[`docs/GUIA_ESTILO_COLECCIONES.md`](../docs/GUIA_ESTILO_COLECCIONES.md).
+
 ## Flujo para publicar una colección nueva
 
 1. Copia `collections/_template/` a `collections/<id>/` (solo minúsculas, números, `_` o `-`).

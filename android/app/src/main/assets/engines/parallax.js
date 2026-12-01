@@ -537,6 +537,11 @@
         }
         targetScrollX = clamp(xOffset, 0, 1);
       },
+      // 0 quita el marco dorado (vista de detalle a pantalla completa).
+      setPreviewAspect: function (a) {
+        previewAspect = a > 0 ? a : 0;
+        render(0);
+      },
       setCropPreview: function (mode, pos) {
         cfg.cropMode = mode === "custom" ? "custom" : "auto";
         if (typeof pos === "number" && !isNaN(pos)) cfg.cropPos = clamp(pos, 0, 1);
