@@ -2,7 +2,7 @@
   "id": "cosmos_vivo",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "free",
   "sku": "pack_cosmos_vivo",
   "rewardHours": 24,
@@ -25,7 +25,7 @@
         "es": "Anillos del Horizonte",
         "en": "Ringed Horizon"
       },
-      "heroX": 0.5,
+      "heroX": 0.3,
       "freeSample": true,
       "sky": {
         "night": [
@@ -66,7 +66,8 @@
         },
         {
           "src": "layers/saturno_near.png",
-          "depth": 0.94
+          "depth": 0.94,
+          "nightSrc": "layers/saturno_near_night.png"
         }
       ]
     },
@@ -117,7 +118,8 @@
         },
         {
           "src": "layers/nebulosa_near.png",
-          "depth": 0.95
+          "depth": 0.95,
+          "nightSrc": "layers/nebulosa_near_night.png"
         }
       ]
     },
@@ -127,7 +129,7 @@
         "es": "Estación Eclipse",
         "en": "Eclipse Station"
       },
-      "heroX": 0.5,
+      "heroX": 0.6,
       "freeSample": false,
       "sky": {
         "night": [
@@ -168,7 +170,8 @@
         },
         {
           "src": "layers/eclipse_near.png",
-          "depth": 0.95
+          "depth": 0.95,
+          "nightSrc": "layers/eclipse_near_night.png"
         }
       ]
     }
