@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera en pixel art las capas de México Mágico, Cosmos Vivo y Lo-Fi Nocturno.
+"""Genera en pixel art las capas de México Mágico, Cosmos Vivo, Lo-Fi Nocturno y Paisajes Románticos.
 
 Uso:
   python3 scripts/arte-colecciones.py                 # todas las escenas
@@ -26,12 +26,14 @@ from arte_lib import AH, AW, Capa  # noqa: E402
 import escenas_mexico  # noqa: E402
 import escenas_cosmos  # noqa: E402
 import escenas_lofi  # noqa: E402
+import escenas_romanticos  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COL = ROOT / "collections"
 
 ESCENAS = {}
-for mod, pack in ((escenas_mexico, "mexico_magico"), (escenas_cosmos, "cosmos_vivo"), (escenas_lofi, "lofi_nocturno")):
+for mod, pack in ((escenas_mexico, "mexico_magico"), (escenas_cosmos, "cosmos_vivo"), (escenas_lofi, "lofi_nocturno"),
+                  (escenas_romanticos, "paisajes_romanticos")):
     for sid, (archivo, capas) in mod.ESCENAS.items():
         ESCENAS[sid] = (pack, archivo, capas)
 
