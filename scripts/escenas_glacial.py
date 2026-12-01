@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from arte_lib import (AH, AW, BAYER, Capa, L, mix, paleta_tramada, perfil,
-                      rellenar_perfil, ruido, sombrear_perfil, suave)
+                      montana, rellenar_perfil, ruido, sombrear_perfil, suave, volumen)
 
 NIEVE_L = (244, 248, 254)
 NIEVE_M = (212, 226, 244)
@@ -21,29 +21,11 @@ ROCA_CUEVA = [(134, 114, 102), (110, 92, 84), (86, 72, 68), (64, 54, 54), (44, 3
 # ---------------------------------------------------------------- helpers glaciales
 
 def _pico_alpino(c: Capa, picos, base_y, linea_nieve=0.48, bruma=(184, 206, 232)):
-    """Cordillera alpina facetada con nieve tramada, aristas y sombra azul."""
-    r = c.r
-    n1 = perfil(r, 0, 4.5, 0.6)
-    for px, py, hw in picos:
-        for x in range(max(0, px - hw), min(AW, px + hw + 1)):
-            u = (x - px) / hw
-            h = int(py + (base_y - py) * (abs(u) ** 1.05) + n1[x] * (0.4 + 0.6 * abs(u)))
-            if h >= base_y:
-                continue
-            nieve_lim = py + (base_y - py) * linea_nieve + n1[(x * 7) % AW] * 4 + abs(u) * 14
-            for y in range(max(0, h), base_y):
-                by = BAYER[y & 3][x & 3]
-                en_sombra = x > px + math.sin(y * 0.08) * 5
-                t = (0.72 if en_sombra else 0.18) + (y - h) * 0.0022
-                if y < nieve_lim:
-                    col = NIEVE_S if t * 16 > by + 0.5 else (NIEVE_L if not en_sombra and t < 0.35 else NIEVE_M)
-                else:
-                    roca_l, roca_s = (124, 140, 168), (82, 98, 130)
-                    col = roca_s if t * 16 > by + 0.5 else roca_l
-                col = mix(col, bruma, max(0.0, (y - (base_y - 70)) / 95))
-                c.pix(x, y, col)
-            if 0 <= h < AH and x <= px:
-                c.pix(x, h, NIEVE_L)
+    """Cordillera alpina de picos irregulares con aristas, facetas, canaletas y nieve tramada."""
+    nieve = [NIEVE_L, NIEVE_M, NIEVE_S, (128, 150, 192)]
+    roca = [(150, 162, 188), (118, 130, 160), (86, 98, 132), (60, 70, 102)]
+    montana(c, picos, base_y, roca, nieve, bruma=bruma, linea_nieve=linea_nieve, bruma_alto=90,
+            semilla=base_y)
 
 
 def _pino_nevado(c: Capa, x, base, alto, col_l=PINO_L, col_s=PINO_S, con_nieve=True):
@@ -64,39 +46,54 @@ def _pino_nevado(c: Capa, x, base, alto, col_l=PINO_L, col_s=PINO_S, con_nieve=T
             c.poly([(x, y0), (x + wn / 2, yn), (x + 1, yn + 1)], NIEVE_M)
 
 
-def _mamut(c: Capa, x, y, esc=1.0, flip=1, paso=0, luz=(132, 90, 62), med=(96, 62, 46),
-           sombra=(60, 40, 34), colmillo=(242, 232, 204)):
-    """Mamut lanudo en pixel art con pelaje hirsuto, lomo nevado y colmillos curvos."""
+def _mamut(c: Capa, x, y, esc=1.0, flip=1, paso=0, luz=(150, 104, 70), med=(112, 74, 52),
+           sombra=(76, 50, 40), colmillo=(242, 232, 204), oscuro=(50, 34, 32), plano=False):
+    """Mamut lanudo con volumen y pelaje en mechones, cabeza en domo, joroba nevada y colmillos.
+    Con `plano` sale de un solo tono por parte (pintura rupestre)."""
     def pt(px, py):
         return (x + px * esc * flip, y + py * esc)
-    # Patas lejanas en sombra.
+    # Patas lejanas en sombra, con flecos.
     for lx, d in ((-20, -paso), (18, paso)):
-        c.poly([pt(lx - 5, -30), pt(lx + 5, -30), pt(lx + 5 + d, 0), pt(lx - 5 + d, 0)], sombra)
-    # Silueta lanuda (lomo abombado + cabeza alta + trompa).
-    cuerpo = [(-44, -26), (-46, -44), (-36, -60), (-14, -67), (8, -71), (22, -79), (34, -76),
-              (42, -66), (44, -52), (46, -34), (48, -18), (52, -7), (46, -5), (43, -18),
-              (40, -36), (34, -44), (26, -40), (24, -24), (-38, -24)]
-    c.poly([pt(px, py) for px, py in cuerpo], med)
-    # Flecos de pelaje en la panza.
-    for fx in range(-36, 22, 6):
-        c.poly([pt(fx, -26), pt(fx + 3, -20), pt(fx + 6, -26)], sombra)
-    # Lomo iluminado y nieve fina sobre la joroba.
-    c.line([pt(-36, -60), pt(-14, -67), pt(8, -71), pt(22, -79), pt(34, -76), pt(42, -66)],
-           luz, w=max(1, int(round(3 * esc))))
-    c.line([pt(-24, -64), pt(-8, -68), pt(16, -77), pt(30, -77)], NIEVE_M, w=max(1, int(round(1.5 * esc))))
-    # Patas cercanas con luz y pelaje.
+        c.poly([pt(lx - 5, -30), pt(lx + 5, -30), pt(lx + 5 + d, 0), pt(lx - 5 + d, 0)], sombra if plano else oscuro)
+    f = c if plano else Capa(c.noche, 7)
+    # Silueta: lomo abombado, cabeza en domo, trompa colgando.
+    cuerpo = [(-46, -28), (-48, -46), (-38, -60), (-16, -67), (6, -70), (18, -76), (24, -84),
+              (32, -86), (40, -80), (44, -68), (47, -52), (49, -34), (51, -18), (55, -8), (50, -5),
+              (45, -18), (41, -36), (34, -44), (26, -40), (24, -24), (-40, -24)]
+    f.poly([pt(px, py) for px, py in cuerpo], med)
+    # Mechones largos colgando de la panza y los flancos.
+    for i, fx in enumerate(range(-44, 26, 4)):
+        largo = (9, 6, 11, 7)[i % 4]
+        f.poly([pt(fx, -27), pt(fx + 2, -27 + largo), pt(fx + 4, -27)], med)
+    # Patas cercanas, gruesas, con pelo hasta el tobillo.
     for lx, d in ((-28, paso), (10, -paso)):
-        c.poly([pt(lx - 6, -32), pt(lx + 6, -32), pt(lx + 5 + d, 0), pt(lx - 5 + d, 0)], med)
-        c.line([pt(lx - 6, -30), pt(lx - 5 + d, -1)], luz)
-        c.line([pt(lx + 5, -30), pt(lx + 5 + d, -1)], sombra)
+        f.poly([pt(lx - 7, -34), pt(lx + 7, -34), pt(lx + 6 + d, -3), pt(lx - 6 + d, -3)], med)
+        f.poly([pt(lx - 7 + d, -6), pt(lx + 7 + d, -6), pt(lx + 6 + d, 0), pt(lx - 6 + d, 0)], med)
+    if not plano:
+        def pelaje(px_, py_):
+            return (ruido(px_ * 2.6, py_ * 0.32, 5, 9, 2) - 0.5) * 0.55
+        volumen(f, [luz, med, sombra, oscuro], t0=0.05, t1=0.80, vert=0.35, textura=pelaje,
+                borde=mix(luz, (236, 214, 176), 0.35), sol=-1)
+        c.pegar(f)
+        # Mechones oscuros que marcan el pelo largo.
+        for fx in range(-40, 24, 6):
+            c.line([pt(fx, -40), pt(fx + 1, -29), pt(fx, -22)], oscuro)
+        # Nieve en polvo sobre la joroba y la cabeza.
+        c.line([pt(-30, -63), pt(-14, -67), pt(6, -70), pt(18, -76)], NIEVE_M, w=max(1, int(round(1.5 * esc))))
+        c.line([pt(-22, -66), pt(-6, -68), pt(12, -73)], NIEVE_L)
+        # Oreja pequeña y ojo con brillo.
+        c.poly([pt(26, -66), pt(31, -70), pt(32, -60), pt(27, -58)], oscuro)
+        c.pix(*pt(37, -68), (24, 20, 22))
+        c.pix(*pt(36, -69), (210, 196, 170))
+        # Uñas claras.
+        for lx, d in ((-28, paso), (10, -paso)):
+            for k in (-4, 0, 4):
+                c.pix(*pt(lx + d + k, -1), (196, 182, 156))
     # Colmillo curvo de marfil (dos tonos) y colita.
-    col_pts = [pt(38, -46), pt(50, -34), pt(62, -36), pt(68, -46)]
+    col_pts = [pt(42, -50), pt(52, -36), pt(64, -36), pt(71, -46)]
     c.line(col_pts, colmillo, w=max(1, int(round(3 * esc))))
-    c.line([pt(40, -45), pt(50, -33), pt(61, -35)], (198, 184, 154), w=1)
-    c.line([pt(-44, -42), pt(-50, -34), pt(-49, -25)], sombra, w=max(1, int(esc)))
-    # Ojo pequeño y oreja.
-    c.pix(*pt(34, -66), (26, 22, 24))
-    c.rect(*pt(24, -66), max(2, int(3 * esc)), max(2, int(4 * esc)), sombra)
+    c.line([pt(44, -48), pt(53, -35), pt(63, -35)], (198, 184, 154), w=1)
+    c.line([pt(-46, -44), pt(-52, -36), pt(-51, -27)], sombra, w=max(1, int(esc)))
 
 
 def _smilodon(c: Capa, x, y, esc=1.0, flip=1):
@@ -174,17 +171,26 @@ def _fogata(c: Capa, cx, cy, esc=1.0):
 def mamuts_far(c: Capa):
     r = c.r
     _pico_alpino(c, [(110, 128, 156), (278, 162, 132), (452, 112, 168), (598, 148, 140)], 308, linea_nieve=0.46)
-    # Lengua de glaciar azul con grietas bajando del pico mayor.
-    for y in range(166, 286):
-        t = (y - 166) / 120
-        hw = 10 + t * 56
-        cx = 452 + math.sin(t * 2.4) * 8
-        for x in range(int(cx - hw), int(cx + hw)):
+    # Lengua de glaciar que baja serpenteando del pico mayor: bordes irregulares, ojivas (bandas
+    # curvas) y grietas transversales, con nieve encima en la parte alta.
+    for y in range(176, 290):
+        t = (y - 176) / 114
+        hw = 5 + 34 * t ** 0.8 + (ruido(0, y, 6, 81) - 0.5) * 6
+        cx = 446 + math.sin(t * 3.1 + 0.4) * 14 * t
+        for x in range(int(cx - hw), int(cx + hw) + 1):
             if not (0 <= x < AW):
                 continue
-            col = paleta_tramada([HIELO_L, HIELO_M, HIELO_S], 0.2 + abs(x - cx) / max(1, hw) * 0.65, x, y)
-            if (x - int(cx)) % 11 == 0 and y % 5 < 3:
-                col = HIELO_S
+            u = (x - cx) / max(1.0, hw)
+            if abs(u) > 0.92 + (ruido(x, y, 4, 82) - 0.5) * 0.3:
+                continue
+            arco = y - 10 * (1 - u * u) * t
+            ojiva = (arco / 9) % 1
+            tt = 0.18 + abs(u) * 0.45 + (0.25 if u > 0.15 else 0) + (0.22 if ojiva < 0.22 else 0)
+            col = paleta_tramada([HIELO_L, HIELO_M, HIELO_S], tt, x, y)
+            if ojiva < 0.08 and abs(u) < 0.8 and ruido(x, y, 5, 83) > 0.4:
+                col = (52, 98, 150)
+            if t < 0.35 and ruido(x, y * 1.5, 7, 84) > 0.48 - t:
+                col = NIEVE_L if u < 0.1 else NIEVE_M
             c.pix(x, y, col)
     # Valle nevado lejano y pinos en el horizonte.
     loma = suave(perfil(r, 274, 4, 0.5), 2)
@@ -332,7 +338,8 @@ def cueva_near(c: Capa):
     # Pinturas rupestres en ocre y carbón en las paredes laterales.
     ocre = (198, 106, 58)
     ocre_l = (232, 148, 84)
-    _mamut(c, 58, 178, esc=0.42, flip=1, luz=ocre_l, med=ocre, sombra=(142, 72, 44), colmillo=ocre_l)
+    _mamut(c, 58, 178, esc=0.42, flip=1, luz=ocre_l, med=ocre, sombra=(142, 72, 44), colmillo=ocre_l,
+           plano=True)
     # Cazadores rupestres bajo el mamut.
     for k in range(3):
         cx = 36 + k * 20

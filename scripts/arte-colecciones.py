@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Genera en pixel art las capas de México Mágico, Cosmos Vivo, Lo-Fi Nocturno y Paisajes Románticos.
+"""Genera en pixel art las capas de las colecciones (México Mágico, Cosmos Vivo, Lo-Fi Nocturno,
+Paisajes Románticos, Isla Prehistórica, Era Glacial y Reino de Dragones).
 
 Uso:
   python3 scripts/arte-colecciones.py                 # todas las escenas

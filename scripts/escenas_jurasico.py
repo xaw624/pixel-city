@@ -1,10 +1,10 @@
-"""Isla Prehistórica: valle de saurios, gran portón y laguna de pterosaurios."""
+"""Isla Prehistórica: valle de saurios, ruinas de la selva y laguna de pterosaurios."""
 
 from __future__ import annotations
 
 import math
 
-from arte_lib import (AH, AW, BAYER, Capa, L, encendido, mix, paleta_tramada, perfil,
+from arte_lib import (AH, AW, BAYER, Capa, L, encendido, mix, paleta_tramada, perfil, volumen,
                       rellenar_perfil, ruido, sombrear_perfil, suave)
 
 # Paletas base (luz lateral desde la izquierda).
@@ -201,49 +201,50 @@ def _brachio(c: Capa, x, y, esc=1.0, flip=1, luz=(132, 160, 128), med=(96, 124, 
     c.pix(ex, ey, (28, 34, 30))
 
 
-def _trex(c: Capa, x, y, esc=1.0, flip=1, luz=(124, 134, 88), med=(88, 98, 66),
-          sombra=(54, 62, 46), panza=(150, 146, 108), rugir=True):
-    """T-Rex en pixel art con rayas dorsales, dientes blancos y ojo nocturno."""
+def _trice(c: Capa, x, y, esc=1.0, flip=1):
+    """Triceratops pastando, con volumen, gola con manchas, tres cuernos y pico."""
     def pt(px, py):
         return (x + px * esc * flip, y + py * esc)
-    # Pierna lejana.
-    c.poly([pt(-4, -42), pt(7, -42), pt(12, -20), pt(4, -2), pt(14, 0), pt(-4, 0), pt(-1, -18)], sombra)
-    # Cuerpo y cabeza.
-    if rugir:
-        cuerpo = [(-86, -42), (-52, -52), (-18, -60), (6, -59), (22, -58), (30, -68), (42, -72),
-                  (60, -70), (67, -64), (66, -58), (47, -56), (62, -50), (59, -45), (42, -46),
-                  (32, -44), (24, -38), (4, -33), (-18, -36), (-52, -44)]
-    else:
-        cuerpo = [(-86, -42), (-52, -52), (-18, -60), (6, -59), (22, -58), (30, -68), (42, -72),
-                  (60, -70), (67, -64), (65, -55), (42, -48), (24, -38), (4, -33), (-18, -36), (-52, -44)]
-    c.poly([pt(px, py) for px, py in cuerpo], med)
-    # Boca abierta con interior carmesí y dientes blancos.
-    if rugir:
-        c.poly([pt(47, -56), pt(64, -58), pt(58, -48), pt(45, -48)], (134, 48, 52))
-        for dx in (50, 54, 58, 62):
-            tx, ty = pt(dx, -58)
-            c.rect(tx, ty, 1, max(2, int(2 * esc)), (242, 238, 224))
-        for dx in (51, 55, 59):
-            tx, ty = pt(dx, -50)
-            c.rect(tx, ty, 1, max(1, int(2 * esc)), (236, 230, 214))
-    # Lomo iluminado y rayas atigradas.
-    c.line([pt(-74, -45), pt(-48, -52), pt(-16, -60), pt(8, -59), pt(24, -58), pt(34, -69), pt(58, -70)],
-           luz, w=max(1, int(round(2 * esc))))
-    for rx in (-36, -24, -12, 0, 12):
-        c.line([pt(rx, -58 + abs(rx) * 0.14), pt(rx - 3, -46 + abs(rx) * 0.14)], sombra, w=max(1, int(round(2 * esc))))
-    # Panza clara.
-    c.poly([pt(-14, -37), pt(22, -39), pt(32, -45), pt(22, -37), pt(-14, -34)], panza)
-    # Pierna musculosa cercana.
-    c.poly([pt(-24, -46), pt(-4, -46), pt(0, -24), pt(-12, -2), pt(2, 0), pt(-20, 0), pt(-14, -22), pt(-26, -34)], med)
-    c.line([pt(-24, -45), pt(-25, -34), pt(-14, -22), pt(-19, -1)], luz)
-    c.line([pt(-4, -44), pt(-1, -24), pt(-10, -2)], sombra)
-    # Bracito con garras.
-    c.line([pt(24, -42), pt(32, -36), pt(36, -34)], med, w=max(1, int(round(2 * esc))))
-    c.pix(*pt(37, -34), (220, 214, 196))
-    # Ojo (ámbar brillante de noche).
-    ex, ey = pt(46, -65)
-    c.rect(ex, ey, max(1, int(2 * esc)), max(1, int(1.5 * esc)), L((224, 174, 54), (255, 218, 92)))
-    c.glow(ex + 1, ey + 1, int(6 * esc), (255, 195, 70), 0.55)
+    luz, med, sombra, oscuro = (170, 152, 108), (132, 116, 84), (94, 82, 62), (62, 54, 44)
+    gola_l, gola_m, gola_s = (214, 132, 74), (176, 98, 58), (122, 64, 44)
+    # Patas lejanas en sombra.
+    for lx in (-30, 16):
+        c.poly([pt(lx - 5, -16), pt(lx + 5, -16), pt(lx + 5, 0), pt(lx - 5, 0)], oscuro)
+    f = Capa(c.noche, 11)
+    cuerpo = [(-50, -20), (-42, -36), (-18, -46), (8, -44), (26, -36), (34, -24), (32, -12),
+              (-8, -10), (-40, -12)]
+    f.poly([pt(px, py) for px, py in cuerpo], med)
+    f.poly([pt(-48, -30), pt(-76, -18), pt(-78, -15), pt(-46, -16)], med)  # cola
+    for lx in (-22, 22):  # patas cercanas, gruesas
+        f.poly([pt(lx - 7, -18), pt(lx + 7, -18), pt(lx + 6, 0), pt(lx - 7, 0)], med)
+    # Cabeza baja (pastando) con pico.
+    f.poly([pt(30, -32), pt(46, -30), pt(58, -18), pt(64, -8), pt(56, -5), pt(42, -14), pt(30, -18)], med)
+    volumen(f, [luz, med, sombra, oscuro], t0=0.10, t1=0.75, vert=0.45,
+            textura=lambda a, b: (ruido(a, b, 4, 12, 2) - 0.5) * 0.35, borde=mix(luz, (236, 222, 176), 0.4))
+    c.pegar(f)
+    # Pliegues de piel.
+    for wx in (-30, -14, 2):
+        c.line([pt(wx, -40), pt(wx + 3, -30)], sombra)
+    # Gola (escudo) con borde dentado y manchas.
+    gola = [(26, -22), (24, -42), (30, -56), (40, -60), (48, -52), (48, -38), (42, -26)]
+    c.poly([pt(px, py) for px, py in gola], gola_m)
+    c.poly([pt(26, -24), pt(25, -40), pt(30, -52), pt(34, -50), pt(32, -30)], gola_l)
+    c.poly([pt(42, -26), pt(48, -38), pt(48, -52), pt(44, -40), pt(40, -28)], gola_s)
+    for k, (bx, by) in enumerate(((27, -46), (31, -55), (39, -59), (46, -53), (48, -44))):
+        c.poly([pt(bx - 2, by + 1), pt(bx + (1 if k < 2 else 3), by - 4), pt(bx + 3, by + 2)], gola_l)
+    for mx, my in ((34, -46), (40, -50), (38, -38), (44, -44)):
+        c.rect(*pt(mx, my), max(2, int(2 * esc)), max(2, int(2 * esc)), gola_s)
+    # Cuernos: dos sobre los ojos (uno detrás) y uno corto en la nariz.
+    marfil, marfil_s = (234, 224, 196), (184, 170, 140)
+    c.line([pt(44, -28), pt(54, -40), pt(66, -46)], marfil_s, w=max(2, int(round(2 * esc))))
+    c.line([pt(46, -26), pt(58, -36), pt(72, -40)], marfil, w=max(2, int(round(2.5 * esc))))
+    c.line([pt(58, -14), pt(64, -20)], marfil, w=max(1, int(round(2 * esc))))
+    c.poly([pt(60, -8), pt(68, -6), pt(62, -3)], (84, 74, 58))  # pico
+    # Ojo con brillo y uñas.
+    c.rect(*pt(48, -24), max(1, int(1.5 * esc)), max(1, int(1.5 * esc)), (30, 24, 22))
+    for lx in (-22, 22):
+        for k in (-4, 0, 4):
+            c.pix(*pt(lx + k, -1), (206, 194, 160))
 
 
 def _stego(c: Capa, x, y, esc=1.0, flip=1, beber=False):
@@ -293,34 +294,8 @@ def _plesio(c: Capa, x, y, esc=1.0, flip=1):
         c.line([(x - int(rx * esc), y + dy), (x + int(rx * esc * 0.7), y + dy)], (178, 230, 232))
 
 
-def _jeep(c: Capa, x, y, flip=1):
-    """Todoterreno de expedición en pixel art con franja amarilla y faros nocturnos."""
-    def rx(px, w):
-        return (x + px) if flip > 0 else (x - px - w)
-    c.rect(rx(-14, 28), y - 10, 28, 7, (194, 186, 162))  # carrocería arena
-    c.rect(rx(-14, 28), y - 6, 28, 2, (196, 72, 54))  # franja roja
-    c.rect(rx(-10, 14), y - 15, 14, 5, (70, 96, 114))  # parabrisas/jaula
-    c.rect(rx(-11, 16), y - 16, 16, 1, (196, 72, 54))  # toldo
-    c.rect(rx(-14, 28), y - 3, 28, 1, (64, 62, 60))  # chasis
-    for wx in (-10, 8):
-        wx0 = rx(wx, 5)
-        c.rect(wx0, y - 4, 5, 5, (38, 40, 44))
-        c.rect(wx0 + 1, y - 3, 3, 3, (124, 126, 128))
-    # Faro delantero encendido de noche + haz tramado.
-    fx = x + 14 if flip > 0 else x - 15
-    c.rect(fx, y - 9, 2, 2, L((230, 224, 196), (255, 246, 190)))
-    c.glow(fx + flip * 2, y - 8, 9, (255, 236, 160), 0.5)
-    for k in range(1, 36):
-        rad = 1 + k // 5
-        hx = fx + flip * k
-        for dy in range(-rad, rad + 1):
-            hy = y - 8 + dy
-            if 0 <= hx < AW and 0 <= hy < AH and (k / 36) * 14 < BAYER[hy & 3][hx & 3]:
-                c.pix(hx, hy, L(None, (255, 236, 160, 88)))
-
-
 # =========================================================================================
-# 1. Valle de los Saurios: volcán humeante, braquiosaurios, río y torre de vigilancia
+# 1. Valle de los Saurios: volcán humeante, braquiosaurios, río, nido y torre de vigilancia
 # =========================================================================================
 
 def _volcan_y(x):
@@ -471,8 +446,14 @@ def valle_mid(c: Capa):
     c.rect(hx, hy - 78, 1, 12, (140, 146, 154))
     c.foco(hx, hy - 79, (255, 76, 62), r=7, fuerza=0.55)
 
-    # Todoterreno de expedición junto al camino en la derecha.
-    _jeep(c, 474, 304, flip=-1)
+    # Nido de huevos moteados junto al camino.
+    c.ell(458, 300, 492, 307, TIERRA_M)
+    c.line([(460, 302), (490, 302)], TIERRA_L)
+    for hx, hy in ((466, 302), (474, 304), (482, 301)):
+        c.ell(hx - 3, hy - 7, hx + 3, hy - 1, (226, 214, 184))
+        c.pix(hx - 1, hy - 5, (150, 128, 96))
+        c.pix(hx + 1, hy - 3, (150, 128, 96))
+        c.pix(hx - 2, hy - 6, (246, 240, 222))
 
     # Matorral medio más cercano para asentar el frente.
     frente = suave(perfil(r, 314, 6, 0.55), 2)
@@ -509,11 +490,15 @@ def valle_near(c: Capa):
 
 
 # =========================================================================================
-# 2. El Gran Portón: portón de madera con antorchas, cerca eléctrica y T-Rex
+# 2. Ruinas de la Selva: arco de piedra antiguo tragado por raíces, columnas caídas y triceratops
 # =========================================================================================
 
-def porton_far(c: Capa):
-    r = c.r
+PIEDRA = [(214, 200, 166), (184, 170, 138), (152, 140, 116), (118, 110, 96), (84, 80, 74)]
+RAIZ_L, RAIZ_M, RAIZ_S = (150, 126, 96), (114, 94, 72), (78, 64, 52)
+HONGO_LUZ = (120, 255, 226)
+
+
+def ruinas_far(c: Capa):
     bruma = (166, 202, 206)
     # Picos kársticos selváticos al fondo.
     picos = ((76, 116, 56, 0.48), (196, 148, 52, 0.52), (452, 126, 60, 0.48), (566, 108, 64, 0.44),
@@ -535,10 +520,52 @@ def porton_far(c: Capa):
     _ptero(c, 492, 68, 0.7, -1, -0.2, (92, 110, 126), (62, 76, 94))
 
 
-def porton_mid(c: Capa):
+def _sillar(c: Capa, x0, y0, x1, y1, semilla, osc=0.0):
+    """Bloque de piedra tallada: cara con textura, arista clara arriba/izquierda, junta oscura."""
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            t = 0.12 + osc + (ruido(x, y, 7, semilla, 2) - 0.5) * 0.5
+            if ruido(x * 1.5, y * 1.5, 5, semilla + 3, 2) > 0.74:
+                col = paleta_tramada(MUSGO_PAL, 0.5, x, y)
+            else:
+                col = paleta_tramada(PIEDRA, t, x, y)
+            if y == y0 or x == x0:
+                col = PIEDRA[0] if osc < 0.3 else PIEDRA[1]
+            if y == y1 - 1 or x == x1 - 1:
+                col = PIEDRA[4]
+            c.pix(x, y, col)
+
+
+def _columna_rota(c: Capa, x, base, alto, ancho, semilla, osc=0.0):
+    """Fuste de columna en tambores con estrías, roto arriba en diagonal, con musgo.
+    Se pinta aparte y se pega, para que la rotura no deje huecos en lo que hay detrás."""
+    f = Capa(c.noche, semilla)
+    x0, x1 = x - ancho // 2, x + ancho - ancho // 2
+    y = base
+    k = 0
+    while y > base - alto - 6:
+        h = min(14, y - (base - alto - 6))
+        _sillar(f, x0, y - h, x1, y, semilla + k, osc)
+        for sx in range(x0 + 3, x1 - 2, 4):
+            f.rect(sx, y - h + 1, 1, h - 2, PIEDRA[3])
+        y -= h
+        k += 1
+    top = base - alto - 6
+    for xx in range(x0, x1):
+        yy = top + int((xx - x0) * 8 / max(1, ancho))
+        for k2 in range(top, yy):
+            f.px[xx, k2] = (0, 0, 0, 0)
+        f.pix(xx, yy, PIEDRA[0])
+    for _ in range(6):
+        f.rect(x + f.r.randint(-ancho // 2, ancho // 2 - 2), top + f.r.randint(8, 16), 2, 2,
+               f.r.choice(MUSGO_PAL))
+    c.pegar(f)
+
+
+def ruinas_mid(c: Capa):
     r = c.r
     cx = 320
-    # Muro de selva a los lados, bajando un poco a la derecha para recortar al T-Rex.
+    # Muro de selva a los lados, con un claro al centro para el arco y a la derecha para el triceratops.
     alt = []
     for x in range(AW):
         y = 196 + math.sin(x * 0.015) * 18 + ruido(x, 10, 26, 22) * 20
@@ -549,152 +576,154 @@ def porton_mid(c: Capa):
         alt.append(y)
     _copa_selva(c, alt, SELVA_L, SELVA_M, SELVA_S, SELVA_O, hasta=AH)
 
-    # T-Rex rugiendo detrás de la cerca, a la derecha.
-    _trex(c, 558, 300, esc=1.75, flip=-1, rugir=True)
-
-    # Palmeras enmarcando la selva (sin tapar al T-Rex).
+    # Palmeras enmarcando la selva.
     for px, py, alto, incl, sc in ((36, 286, 128, 0.14, 1.15), (104, 288, 108, -0.1, 1.05),
                                    (164, 286, 86, 0.12, 0.92), (618, 288, 122, -0.14, 1.15)):
         _palmera(c, px, py, alto, incl, sc)
 
-    # Cerca eléctrica de seguridad a ambos lados del portón.
-    for side in (-1, 1):
-        for i in range(6):
-            px = cx + side * (114 + i * 38)
-            ytop = 236 + i * 3
-            c.rect(px - 2, ytop, 4, 80, (96, 102, 106))
-            c.rect(px - 2, ytop, 1, 80, (136, 144, 148))
-            c.rect(px - 4, ytop, 8, 3, (74, 78, 84))
-            # Luz roja de alerta arriba de cada poste.
-            c.foco(px, ytop - 2, (255, 62, 50), r=5, fuerza=0.55)
-            # Letrero amarillo de peligro (sin texto) en postes alternos.
-            if i % 2 == 1:
-                c.rect(px - 3, ytop + 16, 7, 5, (236, 198, 62))
-                c.rect(px - 2, ytop + 18, 5, 1, (48, 44, 40))
-        for k in range(5):
-            y0 = 244 + k * 14
-            c.line([(cx + side * 108, y0), (cx + side * 320, y0 + 14)], (152, 160, 166))
-
-    # Matorral bajo delante de la cerca.
+    # Matorral bajo.
     bajo = suave(perfil(r, 298, 6, 0.55), 2)
     for x in range(AW):
         if 210 < x < 430:
             bajo[x] = 326
     _copa_selva(c, bajo, SELVA_M, SELVA_S, SELVA_O, (14, 34, 24), hasta=AH)
 
-    # Camino de terracería con huellas de llantas y charcos.
+    # Columnas en pie y rotas a los lados del arco (restos del mismo templo) y un tambor caído.
+    _columna_rota(c, 150, 318, 64, 18, 300)
+    _columna_rota(c, 188, 320, 36, 18, 310, 0.08)
+    c.ell(196, 314, 238, 328, PIEDRA[2])
+    c.ell(196, 314, 216, 328, PIEDRA[1])
+    c.ell(198, 317, 212, 325, PIEDRA[3])
+
+    # Triceratops pastando a la derecha, mirando al arco.
+    _trice(c, 552, 322, esc=1.5, flip=-1)
+
+    # Calzada de losas de piedra que sube al arco, con pasto entre las juntas.
     for y in range(298, AH):
         t = (y - 298) / (AH - 298)
-        hw = 78 + t * 135
+        hw = 70 + t * 130
         x0, x1 = int(cx - hw), int(cx + hw)
+        fila = int((y - 298) / (5 + t * 9))
         for x in range(max(0, x0), min(AW, x1)):
-            u = abs(x - cx) / max(1, hw)
-            col = paleta_tramada([TIERRA_L, TIERRA_M, TIERRA_S], 0.15 + u * 0.55 + ruido(x, y, 8, 19) * 0.25, x, y)
-            if 0.30 < u < 0.40 or 0.54 < u < 0.64:
-                col = mix(col, TIERRA_S, 0.35)  # rodada
+            u = (x - cx) / max(1, hw)
+            ancho_losa = 0.22 + 0.06 * (fila % 2)
+            col_losa = math.floor(u / ancho_losa + (fila % 2) * 0.5)
+            fu = (u / ancho_losa + (fila % 2) * 0.5) % 1
+            fy = ((y - 298) / (5 + t * 9)) % 1
+            junta = fu < 0.06 or fy < 0.12
+            if junta:
+                col = SELVA_M if ruido(x, y, 5, 33) > 0.5 else TIERRA_S
+            else:
+                tt = 0.18 + abs(u) * 0.35 + (ruido(col_losa * 7, fila * 5, 1, 34, 1) - 0.5) * 0.4
+                col = paleta_tramada(PIEDRA[1:], tt, x, y)
             c.pix(x, y, col)
-        # Borde de piedra junto al camino.
-        c.rect(x0 - 2, y, 3, 1, (104, 104, 108))
-        c.rect(x1, y, 3, 1, (76, 76, 84))
-    # Charcos que reflejan las antorchas de noche.
-    for px, py, rx, ry in ((286, 336, 18, 4), (362, 344, 22, 5)):
-        c.ell(px - rx, py - ry, px + rx, py + ry, L((110, 152, 174), (110, 74, 50)))
-        c.line([(px - rx + 4, py), (px + rx - 4, py)], L((168, 210, 226), (220, 150, 76)))
+    # Charcos entre las losas.
+    for px, py, rx, ry in ((286, 336, 16, 3), (366, 346, 20, 4)):
+        c.ell(px - rx, py - ry, px + rx, py + ry, (110, 152, 174))
+        c.line([(px - rx + 4, py), (px + rx - 4, py)], L((168, 210, 226), (130, 220, 210)))
 
-    # === GRAN PORTÓN DE MADERA Y PIEDRA (motivo central en heroX=0.5) ===
-    mad_l, mad_m, mad_s, mad_o = (146, 102, 66), (114, 78, 52), (82, 56, 38), (54, 38, 28)
-    # Puertas dobles entabladas con bisagras de hierro y travesaños.
+    # === ARCO DE PIEDRA (motivo central en heroX=0.5) ===
+    ro, ri, cy_a = 116, 72, 176
+    # Pilares de sillares sobre un zócalo.
     for side in (-1, 1):
-        xa, xb = (cx - 74, cx - 3) if side < 0 else (cx + 3, cx + 74)
-        c.rect(xa, 158, xb - xa, 146, mad_m)
-        for tx in range(xa + 4, xb, 8):
-            c.rect(tx, 158, 1, 146, mad_s)
-            c.rect(tx + 1, 158, 1, 146, mad_l)
-        # Travesaños horizontales y diagonales.
-        for ty in (176, 276):
-            c.rect(xa, ty, xb - xa, 6, mad_s)
-            c.rect(xa, ty, xb - xa, 1, mad_l)
-            for rx in range(xa + 8, xb - 4, 16):
-                c.rect(rx, ty + 2, 2, 2, (164, 158, 146))
-        if side < 0:
-            c.line([(xa + 3, 182), (xb - 3, 276)], mad_s, w=4)
-            c.line([(xa + 3, 181), (xb - 3, 275)], mad_l, w=1)
-        else:
-            c.line([(xb - 3, 182), (xa + 3, 276)], mad_s, w=4)
-            c.line([(xb - 3, 181), (xa + 3, 275)], mad_l, w=1)
-        # Bisagras de hierro junto a los pilares.
-        hx0 = xa if side < 0 else xb - 10
-        for hy in (178, 278):
-            c.rect(hx0, hy, 10, 4, (58, 60, 66))
-    # Rendija oscura entre hojas.
-    c.rect(cx - 3, 158, 6, 146, (26, 36, 30))
+        xa = cx + side * ri if side > 0 else cx - ro
+        xb = cx + ro if side > 0 else cx - ri
+        _sillar(c, xa - 4, 286, xb + 4, 306, 200 + side, 0.05 if side < 0 else 0.30)
+        hilada = 0
+        for y0 in range(cy_a, 286, 14):
+            off = 0 if hilada % 2 == 0 else (xb - xa) // 2
+            cortes = sorted({xa, xb, xa + off, xa + (xb - xa) // 2 + off if off == 0 else xa + off})
+            cortes = [cx_ for cx_ in cortes if xa <= cx_ <= xb]
+            if cortes[-1] != xb:
+                cortes.append(xb)
+            for k in range(len(cortes) - 1):
+                if cortes[k + 1] - cortes[k] < 4:
+                    continue
+                osc = 0.30 if side > 0 else 0.0
+                _sillar(c, cortes[k], y0, cortes[k + 1], min(286, y0 + 14), 210 + hilada * 3 + k + side, osc)
+            hilada += 1
+    # Dovelas del arco (medio punto), con la cara al sol a la izquierda.
+    n_dov = 11
+    for y in range(cy_a - ro, cy_a + 1):
+        for x in range(cx - ro, cx + ro + 1):
+            dx, dy = x - cx, y - cy_a
+            rr = math.hypot(dx, dy)
+            if not (ri <= rr <= ro):
+                continue
+            ang = math.atan2(-dy, dx)  # 0 a la derecha, pi a la izquierda
+            k = int(ang / math.pi * n_dov)
+            fa = (ang / math.pi * n_dov) % 1
+            if k == n_dov // 2:  # clave, más alta
+                pass
+            t = 0.10 + (1 - ang / math.pi) * 0.38 + (ruido(x, y, 7, 230 + k, 2) - 0.5) * 0.45
+            col = paleta_tramada(PIEDRA, t, x, y)
+            if ruido(x * 1.5, y * 1.5, 5, 240, 2) > 0.76:
+                col = paleta_tramada(MUSGO_PAL, 0.4, x, y)
+            if fa < 0.05 or rr > ro - 1:
+                col = PIEDRA[0] if rr > ro - 1 and x < cx else PIEDRA[4]
+            if rr < ri + 1.2:
+                col = PIEDRA[3]  # intradós en sombra
+            c.pix(x, y, col)
+    # Clave saliente con espiral de amonita tallada (brilla de noche).
+    kx, ky = cx, cy_a - ro + 4
+    _sillar(c, kx - 13, ky - 8, kx + 13, ky + 26, 250, 0.02)
+    for i in range(55):
+        t = i / 54 * 3.8 * math.pi
+        rad = 1.0 + t * 0.62
+        sx = int(round(kx + math.cos(t) * rad))
+        sy = int(round(ky + 9 + math.sin(t) * rad * 0.9))
+        c.pix(sx, sy, L(PIEDRA[4], (130, 255, 222)))
+    c.glow(kx, ky + 9, 20, (110, 240, 210), 0.40)
+    # Una dovela caída: falta un trozo arriba a la derecha y yace al pie del pilar.
+    for y in range(cy_a - ro - 1, cy_a - ro + 40):
+        for x in range(cx + 48, cx + 90):
+            dx, dy = x - cx, y - cy_a
+            if ro - 14 < math.hypot(dx, dy) <= ro + 1 and math.atan2(-dy, dx) > 0.55 and math.atan2(-dy, dx) < 0.78:
+                c.px[x, y] = (0, 0, 0, 0)
+    c.poly([(398, 304), (404, 292), (422, 290), (428, 302)], PIEDRA[2])
+    c.poly([(398, 304), (404, 292), (414, 291), (412, 303)], PIEDRA[1])
+    c.line([(404, 292), (422, 290)], PIEDRA[0])
 
-    # Pilares macizos con base de piedra, anillos de madera, techito de teja y brasero.
-    for side in (-1, 1):
-        px = cx + side * 98
-        # Base de mampostería de piedra.
-        for y in range(268, 308):
-            for x in range(px - 26, px + 26):
-                c.pix(x, y, _roca_selva(x, y, 51, 0.1 + (0.2 if x > px + 6 else 0.0)))
-        c.rect(px - 27, 266, 54, 3, (148, 142, 132))
-        # Fuste de troncos verticales.
-        c.rect(px - 22, 88, 44, 180, mad_m)
-        for tx in range(px - 18, px + 20, 9):
-            c.rect(tx, 88, 2, 180, mad_s)
-            c.rect(tx - 1, 88, 1, 180, mad_l)
-        c.rect(px + 14, 88, 8, 180, mad_o)
-        # Cincho de hierro con remaches.
-        for cy in (118, 162, 206, 248):
-            c.rect(px - 24, cy, 48, 5, mad_o)
-            c.rect(px - 24, cy, 48, 1, (124, 96, 72))
-            for rx in range(px - 18, px + 20, 12):
-                c.pix(rx, cy + 2, (186, 174, 150))
-        # Enredaderas trepando el pilar.
-        for _ in range(18):
-            vx = px + r.randint(-22, 22)
-            vy = r.randint(150, 290)
-            c.rect(vx, vy, 2, 2, r.choice(MUSGO_PAL))
-        # Techito piramidal con tejas.
-        c.poly([(px - 31, 90), (px, 64), (px + 31, 90)], (118, 70, 52))
-        c.poly([(px, 64), (px + 31, 90), (px + 4, 90)], (82, 48, 40))
-        c.line([(px - 31, 90), (px, 64)], (158, 102, 74))
-        c.rect(px - 26, 88, 52, 4, mad_o)
-        # Soporte de hierro y brasero de fuego.
-        c.rect(px - 2, 50, 4, 16, (54, 56, 62))
-        c.poly([(px - 9, 48), (px + 9, 48), (px + 5, 55), (px - 5, 55)], (48, 50, 56))
-        c.rect(px - 8, 47, 16, 1, (108, 110, 118))
-        # Flama viva (más intensa de noche).
-        c.poly([(px - 6, 47), (px - 3, 35), (px, 28), (px + 3, 37), (px + 6, 47)],
-               L((234, 118, 42), (255, 138, 44)))
-        c.poly([(px - 3, 47), (px, 34), (px + 3, 47)], L((252, 206, 98), (255, 232, 134)))
-        c.glow(px, 40, 36, (255, 150, 58), 0.65)
-        c.glow(px, 84, 34, (255, 146, 64), 0.25)
-
-    # Dintel macizo + letrero colgante con espiral de amonita (sin texto real).
-    c.rect(cx - 76, 108, 152, 16, mad_m)
-    c.rect(cx - 76, 108, 152, 2, mad_l)
-    c.rect(cx - 76, 122, 152, 3, mad_o)
-    for sx in (-42, 42):
-        c.rect(cx + sx, 125, 2, 7, (58, 60, 66))
-    c.rect(cx - 58, 131, 116, 24, mad_o)
-    c.rect(cx - 55, 133, 110, 20, (132, 94, 62))
-    c.rect(cx - 54, 134, 108, 1, (168, 128, 86))
-    # Espiral dorada de amonita al centro + líneas talladas a los lados.
-    for i in range(65):
-        t = i / 64 * 4.1 * math.pi
-        rad = 1.2 + t * 0.65
-        sx = int(round(cx + math.cos(t) * rad))
-        sy = int(round(143 + math.sin(t) * rad * 0.88))
-        c.rect(sx, sy, 2, 2, L((238, 184, 72), (255, 224, 120)))
-    c.glow(cx, 143, 28, (255, 196, 104), 0.35)
-    for k in range(3):
-        c.rect(cx - 48, 138 + k * 4, 24 - k * 2, 2, mad_o)
-        c.rect(cx + 24 + k * 2, 138 + k * 4, 24 - k * 2, 2, mad_o)
+    # Raíces de un higuerón que bajan abrazando el arco por fuera y el pilar izquierdo.
+    for k in range(5):
+        rk = ro - 3 - k * 9
+        a0 = math.radians(96 + k * 7)
+        pts = []
+        for i in range(20):
+            ang = a0 + (math.pi - a0) * i / 19
+            pts.append((cx + math.cos(ang) * rk, cy_a - math.sin(ang) * rk))
+        x_baja = cx - rk
+        for y in range(cy_a, 300 - k * 3, 6):
+            pts.append((x_baja + math.sin(y * 0.07 + k) * 3, y))
+        c.line(pts, RAIZ_S, w=3 if k % 2 == 0 else 2)
+        c.line([(a - 1, b - 1) for a, b in pts], RAIZ_L if k % 2 == 0 else RAIZ_M)
+        if k % 2 == 0:  # raíz secundaria que se desprende
+            sx, sy = pts[24] if len(pts) > 24 else pts[-1]
+            c.line([(sx, sy), (sx + 8, sy + 18), (sx + 6, sy + 34)], RAIZ_M, w=2)
+    # Copa del higuerón sobre el arco.
+    for ox, oy, rad in ((-92, 52, 26), (-56, 40, 30), (-20, 46, 22), (-74, 70, 20)):
+        c.ell(cx + ox - rad, oy - rad * 2 // 3, cx + ox + rad, oy + rad * 2 // 3, SELVA_S)
+        c.ell(cx + ox - rad + 3, oy - rad * 2 // 3, cx + ox + rad // 2, oy + rad // 4, SELVA_M)
+        c.ell(cx + ox - rad + 6, oy - rad * 2 // 3 + 1, cx + ox, oy - rad // 6, SELVA_L)
+    # Lianas colgando del intradós.
+    for lx, largo in ((cx - 52, 46), (cx - 24, 30), (cx + 8, 58), (cx + 40, 36)):
+        y0 = int(cy_a - math.sqrt(max(0, ri * ri - (lx - cx) ** 2)))
+        for y in range(y0, y0 + largo):
+            xx = int(lx + math.sin(y * 0.09) * 2)
+            c.pix(xx, y, (44, 72, 44))
+            if y % 6 == 0:
+                c.rect(xx - 1, y, 3, 2, MUSGO_PAL[1])
+    # Hongos luminosos al pie de los pilares (luz de noche de la escena).
+    for hx, hy in ((cx - 116, 284), (cx - 104, 286), (cx - 78, 285), (cx + 84, 285), (cx + 98, 284),
+                   (cx + 112, 286), (cx - 2, 296), (cx + 12, 298)):
+        c.rect(hx, hy - 3, 1, 3, (206, 214, 196))
+        c.rect(hx - 1, hy - 4, 3, 1, L((176, 204, 190), HONGO_LUZ))
+        c.glow(hx, hy - 3, 7, HONGO_LUZ, 0.45)
 
 
-def porton_near(c: Capa):
+def ruinas_near(c: Capa):
     r = c.r
-    # Marco de selva densa en las cuatro esquinas (centro libre para el portón).
+    # Marco de selva densa en las cuatro esquinas (centro libre para el arco).
     _monstera(c, -8, 56, 22, 108, (64, 118, 56), (38, 78, 44), (20, 46, 30))
     _monstera(c, -6, 22, 8, 92, (58, 110, 52), (34, 70, 40), (18, 42, 28))
     _monstera(c, 648, 48, 158, 112, (64, 118, 56), (38, 78, 44), (20, 46, 30))
@@ -849,6 +878,6 @@ def laguna_near(c: Capa):
 
 ESCENAS = {
     "valle_saurios": ("valle_saurios", {"far": valle_far, "mid": valle_mid, "near": valle_near}),
-    "gran_porton": ("gran_porton", {"far": porton_far, "mid": porton_mid, "near": porton_near}),
+    "ruinas_selva": ("ruinas_selva", {"far": ruinas_far, "mid": ruinas_mid, "near": ruinas_near}),
     "laguna_pterosaurios": ("laguna_pterosaurios", {"far": laguna_far, "mid": laguna_mid, "near": laguna_near}),
 }

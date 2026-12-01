@@ -2,7 +2,7 @@
   "id": "reino_dragones",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "paid",
   "sku": "pack_reino_dragones",
   "rewardHours": 24,
@@ -104,7 +104,7 @@
       },
       "particles": {
         "type": "dust",
-        "count": 46,
+        "count": 36,
         "color": "#ffa04a",
         "nightOnly": false
       },
@@ -157,7 +157,7 @@
       },
       "particles": {
         "type": "fireflies",
-        "count": 44,
+        "count": 36,
         "color": "#a8ffe0",
         "nightOnly": true
       },

@@ -358,3 +358,104 @@ def paleta_tramada(paleta, t, x, y):
     if i + 1 < len(paleta) and f * 16 > BAYER[y & 3][x & 3] + 0.5:
         return paleta[i + 1]
     return paleta[i]
+
+
+# --- montañas y volumen ----------------------------------------------------------------------
+
+def montana(capa: Capa, picos, base_y, roca, nieve=None, bruma=None, linea_nieve=0.45,
+            bruma_alto=80, sol=-1, semilla=0, aspereza=1.0):
+    """Cordillera de picos irregulares (no triángulos): hombros, dientes en la cresta, una arista
+    principal que separa la cara al sol de la cara en sombra, facetas, canaletas y nieve tramada.
+
+    picos: (x_cima, y_cima, medio_ancho), del fondo hacia el frente. roca y nieve son paletas de
+    claro a oscuro (3–5 tonos). Sin `nieve` todo es roca. La bruma se mezcla en los últimos
+    `bruma_alto` pixeles sobre base_y."""
+    r = capa.r
+    rug = perfil(r, 0, 1.0, 0.62, pasos=9)
+    # Cada pico lleva un hombro (pico secundario) delante, a un lado: la cordillera deja de ser
+    # una fila de triángulos y gana planos.
+    lista = []
+    for idx, (px, py, hw) in enumerate(picos):
+        lado = 1 if idx % 2 else -1
+        lista.append((px, py, hw, lado, 0.0))
+        alto = base_y - py
+        lista.append((px + int(lado * hw * r.uniform(0.40, 0.55)), py + int(alto * r.uniform(0.30, 0.42)),
+                      int(hw * r.uniform(0.50, 0.62)), -lado, 0.08))
+    for idx, (px, py, hw, lado, extra_bruma) in enumerate(lista):
+        alto = base_y - py
+        s = semilla + idx * 37
+        hombro_f = r.uniform(1.6, 2.8)
+        for x in range(max(0, px - hw), min(AW, px + hw + 1)):
+            u = (x - px) / hw
+            au = min(1.0, abs(u))
+            forma = 1 - (1 - au) ** 1.6
+            hombro = 0.22 * math.sin(au * math.pi * hombro_f + idx) * au * (1 - au)
+            dientes = rug[(x * 3 + idx * 97) % AW] * (2.5 + 12 * au) * aspereza
+            h = int(py + alto * (forma + hombro) + dientes)
+            if h >= base_y:
+                continue
+            lim = py + alto * linea_nieve + (ruido(x, 0, 18, s + 2) - 0.5) * alto * 0.3
+            for y in range(max(0, h), base_y):
+                d = y - py
+                arista = px + lado * d * 0.16 + (ruido(0, y, 14, s) - 0.5) * 14
+                en_sombra = (x > arista) if sol < 0 else (x < arista)
+                faceta = (x - arista) / max(8.0, d * 0.45 + 6) + (ruido(x, y, 9, s + 1, 2) - 0.5) * 0.9
+                t = 0.66 if en_sombra else 0.12
+                t += (math.floor(faceta) & 1) * 0.13 + (y - h) * 0.0015
+                if nieve is not None:
+                    # Roca en la arista, en canaletas verticales y, bajo la línea de nieve, casi toda.
+                    espina = abs(x - arista) < 1.5 + d * 0.035 and ruido(x, y, 6, s + 5, 2) > 0.42
+                    canal = ruido(x * 3.2, y * 0.16, 9, s + 4, 2)
+                    rocoso = ruido(x * 1.4, y * 0.45, 10, s + 3, 2)
+                    if y < lim:
+                        es_roca = espina or canal > 0.70 or rocoso > 0.76
+                    else:
+                        es_roca = espina or rocoso > 0.40 or canal > 0.62
+                else:
+                    es_roca = True
+                    # Sin nieve: estratos de roca que siguen la ladera.
+                    e = ((y + ruido(x, y, 20, s + 6) * 14) / 7) % 1
+                    t += 0.24 if e < 0.14 else (-0.10 if e < 0.28 else 0.0)
+                col = paleta_tramada(roca if es_roca else nieve, t, x, y)
+                if bruma is not None:
+                    f = max(0.0, (y - (base_y - bruma_alto)) / (bruma_alto * 1.3)) + extra_bruma
+                    col = mix(col, bruma, round(min(1.0, f) * 8) / 8)  # bruma en escalones
+                capa.pix(x, y, col)
+            if 0 <= h < AH and ((x <= px + 2) if sol < 0 else (x >= px - 2)):
+                tope = (nieve or roca)[0]
+                capa.pix(x, h, tope if bruma is None else mix(tope, bruma, 0.1 + extra_bruma))
+
+
+def volumen(capa: Capa, paleta, t0=0.12, t1=0.78, vert=0.30, textura=None, borde=None, sol=-1):
+    """Sombrea con volumen una forma pintada sola en una capa temporal: cara al sol clara,
+    la contraria oscura, un poco más oscura abajo, todo tramado sobre `paleta` (clara → oscura).
+    `textura(x, y)` suma a t (pelaje, escamas). `borde` pinta el contorno que mira al sol y hacia
+    arriba. Después se pega con `capa_destino.pegar(capa)` y se dibujan los detalles encima."""
+    px = capa.px
+    fil, col = {}, {}
+    for y in range(AH):
+        for x in range(AW):
+            if px[x, y][3]:
+                a, b = fil.get(y, (x, x))
+                fil[y] = (min(a, x), max(b, x))
+                a, b = col.get(x, (y, y))
+                col[x] = (min(a, y), max(b, y))
+    for y, (xa, xb) in fil.items():
+        for x in range(xa, xb + 1):
+            if not px[x, y][3]:
+                continue
+            fx = (x - xa) / max(1, xb - xa)
+            if sol > 0:
+                fx = 1 - fx
+            ya, yb = col[x]
+            fy = (y - ya) / max(1, yb - ya)
+            t = t0 + (t1 - t0) * fx + vert * (fy - 0.5)
+            if textura is not None:
+                t += textura(x, y)
+            c = paleta_tramada(paleta, t, x, y)
+            if borde is not None:
+                arriba = y == 0 or not px[x, y - 1][3]
+                lado = (x == 0 or not px[x - 1, y][3]) if sol < 0 else (x == AW - 1 or not px[x + 1, y][3])
+                if arriba or lado:
+                    c = borde
+            capa.pix(x, y, c)

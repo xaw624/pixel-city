@@ -2,7 +2,7 @@
   "id": "era_glacial",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "paid",
   "sku": "pack_era_glacial",
   "rewardHours": 24,
@@ -50,7 +50,7 @@
       },
       "particles": {
         "type": "dust",
-        "count": 40,
+        "count": 34,
         "color": "#ffffff",
         "nightOnly": false
       },

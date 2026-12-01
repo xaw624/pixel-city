@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from arte_lib import (AH, AW, BAYER, Capa, L, mix, paleta_tramada, perfil, pino,
+from arte_lib import (AH, AW, BAYER, Capa, L, mix, montana, paleta_tramada, perfil, pino,
                       rellenar_perfil, ruido, sombrear_perfil, suave, ventanas)
 
 PIEDRA_CAST = [(164, 154, 178), (134, 124, 152), (104, 96, 126), (76, 70, 98), (52, 48, 72)]
@@ -157,24 +157,9 @@ def castillo_far(c: Capa):
     r = c.r
     bruma = (164, 166, 206)
     picos = ((66, 152, 136), (206, 118, 152), (506, 138, 160), (608, 166, 116))
-    n1 = perfil(r, 0, 4, 0.6)
-    for px, py, hw in picos:
-        for x in range(max(0, px - hw), min(AW, px + hw + 1)):
-            u = (x - px) / hw
-            h = int(py + (318 - py) * (abs(u) ** 1.08) + n1[x] * 0.7)
-            if h >= 318:
-                continue
-            nieve = py + (318 - py) * 0.30 + n1[(x * 5) % AW] * 3
-            for y in range(max(0, h), 322):
-                by = BAYER[y & 3][x & 3]
-                somb = x > px + math.sin(y * 0.09) * 4
-                t = (0.72 if somb else 0.22) + (y - h) * 0.002
-                if y < nieve:
-                    col = (204, 204, 232) if t * 16 > by + 0.5 else (242, 240, 252)
-                else:
-                    col = (94, 90, 132) if t * 16 > by + 0.5 else (130, 124, 168)
-                col = mix(col, bruma, max(0.0, (y - 235) / 90))
-                c.pix(x, y, col)
+    nieve = [(242, 240, 252), (214, 212, 238), (180, 178, 216), (146, 142, 190)]
+    roca = [(138, 132, 176), (112, 106, 150), (88, 84, 126), (66, 62, 100)]
+    montana(c, picos, 322, roca, nieve, bruma=bruma, linea_nieve=0.32, bruma_alto=88, semilla=7)
     # Bruma de valle en la base (evita huecos entre far y mid).
     c.rect(0, 294, AW, 34, mix((116, 112, 152), bruma, 0.4))
     # Dragón lejano planeando a la izquierda.
@@ -291,17 +276,8 @@ def nido_far(c: Capa):
     r = c.r
     bruma = (132, 102, 106)
     picos = ((86, 164, 134), (236, 144, 152), (548, 156, 156))
-    n1 = perfil(r, 0, 4.5, 0.65)
-    for px, py, hw in picos:
-        for x in range(max(0, px - hw), min(AW, px + hw + 1)):
-            u = (x - px) / hw
-            h = int(py + (330 - py) * (abs(u) ** 1.05) + n1[x] * 0.8)
-            for y in range(max(0, h), 334):
-                by = BAYER[y & 3][x & 3]
-                somb = x > px
-                col = (74, 58, 68) if (0.7 if somb else 0.25) * 16 > by + 0.5 else (106, 86, 96)
-                col = mix(col, bruma, max(0.0, (y - 240) / 100))
-                c.pix(x, y, col)
+    roca = [(124, 100, 108), (102, 82, 92), (80, 64, 76), (60, 48, 60)]
+    montana(c, picos, 334, roca, None, bruma=bruma, bruma_alto=100, semilla=11, aspereza=1.8)
     c.rect(0, 304, AW, 40, (80, 62, 72))
     # Resplandor volcánico nocturno detrás de la aguja central para recortar al dragón.
     c.glow(326, 134, 128, (255, 104, 42), 0.58, ry=92)
@@ -309,7 +285,7 @@ def nido_far(c: Capa):
         t = ((y - 230) / 96) ** 1.4
         for x in range(AW):
             if t * 8 > BAYER[y & 3][x & 3] + 1:
-                c.pix(x, y, L(None, (255, 96, 40, 118)))
+                c.velo(x, y, L(None, (255, 96, 40)), 0.46)
 
 
 def _rio_lava(c: Capa, pts, w_ini, w_fin):
@@ -344,15 +320,25 @@ def nido_mid(c: Capa):
         for y in range(int(top), AH):
             c.pix(x, y, _roca_pal(x, y, BASALTO, 37, 0.25))
 
-    # Aguja volcánica escarpada central (heroX=0.5).
+    # Aguja volcánica escarpada central (heroX=0.5): perfil quebrado con cornisas, arista que
+    # separa la cara al sol de la cara en sombra y columnas de basalto en la parte baja.
+    quiebre = perfil(r, 0, 1.0, 0.6, pasos=8)
     for x in range(180, 476):
         u = (x - 328) / 148
         if abs(u) >= 1:
             continue
-        top = 134 + 224 * (abs(u) ** 1.25) + math.sin(x * 0.14) * 5 + ruido(x, 0, 12, 5) * 10
+        au = abs(u)
+        top = 134 + 200 * (au ** 1.35) + quiebre[x] * (4 + 26 * au) + ruido(x, 0, 12, 5) * 8
+        top += 10 * math.floor(au * 6 + ruido(x, 3, 20, 6) * 0.8) * au  # cornisas escalonadas
         for y in range(int(top), AH):
-            osc = 0.35 if x > 344 else 0.12
-            c.pix(x, y, _roca_pal(x, y, BASALTO, 41, osc))
+            arista = 340 + (y - 134) * 0.12 + (ruido(0, y, 16, 8) - 0.5) * 10
+            osc = 0.36 if x > arista else 0.06
+            if y > 250 and (x // 7) % 2 == 0:
+                osc += 0.08  # columnas de basalto
+            col = _roca_pal(x, y, BASALTO, 41, osc)
+            if y == int(top) and x < arista:
+                col = BASALTO[0]
+            c.pix(x, y, col)
 
     # Ríos de lava incandescentes.
     _rio_lava(c, [(344, 146), (358, 190), (348, 236), (378, 282), (368, 358)], 5, 12)
@@ -397,21 +383,42 @@ def nido_near(c: Capa):
 def bosque_far(c: Capa):
     r = c.r
     bruma = (158, 174, 212)
-    # Dos planos de bosque antiguo neblinoso con copas orgánicas.
-    for col_t, col_c, n_arb, hmin, hmax in (((116, 126, 162), (108, 134, 162), 18, 130, 210),
-                                            ((86, 98, 136), (76, 110, 134), 13, 115, 180)):
+    # Dos planos de bosque antiguo: troncos con corteza (luz a la izquierda) y copas en tres tonos
+    # con textura de follaje, mezclados hacia la bruma.
+    for plano, (col_t, col_c, n_arb, hmin, hmax, neb) in enumerate((
+            ((116, 126, 162), (108, 140, 162), 18, 130, 210, 0.42),
+            ((86, 98, 136), (76, 116, 134), 13, 115, 180, 0.24))):
+        t_l, t_m, t_s = (mix(mix(col_t, (214, 224, 246), 0.3), bruma, neb), mix(col_t, bruma, neb),
+                         mix(mix(col_t, (40, 44, 70), 0.35), bruma, neb))
+        c_l, c_m, c_s = (mix(mix(col_c, (220, 236, 236), 0.3), bruma, neb), mix(col_c, bruma, neb),
+                         mix(mix(col_c, (34, 52, 70), 0.35), bruma, neb))
         for i in range(n_arb):
             x = int((i + 0.5) * (AW / n_arb) + r.randint(-14, 14))
             alto = r.randint(hmin, hmax)
             w = r.randint(8, 16)
-            c.rect(x - w // 2, 310 - alto, w, alto, mix(col_t, bruma, 0.35))
-            c.rect(x - w // 2, 310 - alto, 2, alto, mix(col_t, (214, 224, 246), 0.25))
+            y0 = 310 - alto
+            for xx in range(x - w // 2, x + w - w // 2):
+                f = (xx - (x - w // 2)) / max(1, w - 1)
+                for yy in range(y0, 310):
+                    veta = ruido(xx * 2.2, yy * 0.2, 5, 70 + plano, 2)
+                    tt = 0.15 + f * 0.7 + (veta - 0.5) * 0.5
+                    c.pix(xx, yy, paleta_tramada([t_l, t_m, t_s], tt, xx, yy))
+            # Raíces que se abren en la base.
+            c.poly([(x - w // 2 - 5, 310), (x - w // 2, 296), (x + w // 2, 296), (x + w // 2 + 5, 310)], t_m)
             for _ in range(3):
                 cx = x + r.randint(-20, 20)
-                cy = 310 - alto + r.randint(-12, 12)
+                cy = y0 + r.randint(-12, 12)
                 rx = r.randint(18, 34)
                 ry = r.randint(12, 22)
-                c.ell(cx - rx, cy - ry, cx + rx, cy + ry, mix(col_c, bruma, 0.3))
+                for yy in range(cy - ry, cy + ry + 1):
+                    for xx in range(cx - rx, cx + rx + 1):
+                        dd = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2
+                        borde_n = ruido(xx, yy, 5, 90 + plano, 2) * 0.35
+                        if dd > 0.85 + borde_n or not (0 <= xx < AW and 0 <= yy < AH):
+                            continue
+                        tt = 0.2 + (xx - cx) / rx * 0.3 + (yy - cy) / ry * 0.35 + \
+                            (ruido(xx, yy, 4, 95 + plano, 2) - 0.5) * 0.6
+                        c.pix(xx, yy, paleta_tramada([c_l, c_m, c_s], tt, xx, yy))
     # Bruma tramada entre los troncos.
     for y in range(180, 318):
         t = (y - 180) / 138
