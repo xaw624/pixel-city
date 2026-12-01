@@ -120,12 +120,24 @@ public final class BillingManager implements PurchasesUpdatedListener {
     }
 
     @Nullable
+    private ProductDetails.OneTimePurchaseOfferDetails resolveOneTimeOffer(ProductDetails pd) {
+        List<ProductDetails.OneTimePurchaseOfferDetails> list = pd.getOneTimePurchaseOfferDetailsList();
+        if (list != null && !list.isEmpty()) {
+            for (ProductDetails.OneTimePurchaseOfferDetails o : list) {
+                if (o != null && o.getOfferId() == null) return o;
+            }
+            return list.get(0);
+        }
+        return pd.getOneTimePurchaseOfferDetails();
+    }
+
+    @Nullable
     public String getFormattedPrice(@Nullable String sku) {
         if (sku == null || sku.trim().isEmpty()) return null;
         ProductDetails pd = productDetailsMap.get(sku.trim());
         if (pd == null) return null;
         if (BillingClient.ProductType.INAPP.equals(pd.getProductType())) {
-            ProductDetails.OneTimePurchaseOfferDetails offer = pd.getOneTimePurchaseOfferDetails();
+            ProductDetails.OneTimePurchaseOfferDetails offer = resolveOneTimeOffer(pd);
             return offer != null ? offer.getFormattedPrice() : null;
         }
         if (BillingClient.ProductType.SUBS.equals(pd.getProductType())) {
@@ -321,7 +333,12 @@ public final class BillingManager implements PurchasesUpdatedListener {
         BillingFlowParams.ProductDetailsParams.Builder pdpBuilder =
             BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details);
 
-        if (BillingClient.ProductType.SUBS.equals(details.getProductType())) {
+        if (BillingClient.ProductType.INAPP.equals(details.getProductType())) {
+            ProductDetails.OneTimePurchaseOfferDetails otp = resolveOneTimeOffer(details);
+            if (otp != null && otp.getOfferToken() != null && !otp.getOfferToken().isEmpty()) {
+                pdpBuilder.setOfferToken(otp.getOfferToken());
+            }
+        } else if (BillingClient.ProductType.SUBS.equals(details.getProductType())) {
             List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
             if (offers == null || offers.isEmpty()) {
                 postMessage(appContext.getString(R.string.billing_product_unavailable));
