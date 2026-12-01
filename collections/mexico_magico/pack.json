@@ -3,7 +3,7 @@
   "engine": "parallax-live",
   "minEngineVersion": 1,
   "packVersion": 1,
-  "access": "paid",
+  "access": "free",
   "sku": "pack_mexico_magico",
   "rewardHours": 24,
   "title": {
