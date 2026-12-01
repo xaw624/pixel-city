@@ -84,7 +84,7 @@ android {
         buildConfigField 'String', 'SUB_PRO_MONTHLY_ID', '"yoli_pro_monthly"'
         buildConfigField 'String', 'SUB_PRO_YEARLY_ID', '"yoli_pro_yearly"'
         buildConfigField 'String', 'CDN_BASE_URL', "\"${cdnBaseUrl}\""
-        buildConfigField 'int', 'ENGINE_VERSION', '1'
+        buildConfigField 'int', 'ENGINE_VERSION', '2'   // 2: paquetes pixel-city con escenarios en código
         buildConfigField 'String', 'PRIVACY_POLICY_URL', '"https://tecnocuache.com/yoli/privacidad"'
     }
 

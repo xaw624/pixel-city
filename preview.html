@@ -12,8 +12,13 @@
 <canvas id="out"></canvas>
 <script src="package/contents/ui/scene.js"></script>
 <script>
+// pack=<id> carga collections/<id>/escenas.js (escenarios en código de una colección descargable).
+var pq = new URLSearchParams(location.search).get("pack");
+if (pq && /^[a-z0-9_-]+$/.test(pq)) document.write('<script src="collections/' + pq + '/escenas.js"><\/script>');
+</script>
+<script>
 // Arnés de pruebas: compone las mismas capas que main.qml en un solo lienzo.
-// Parámetros: ?scene=beach&hour=18.5&rain=0.8&weather=fog&sim=60&seed=7&px=4&live=1&date=10-31&odd=cat
+// Parámetros: ?pack=navidad_magica&scene=plaza_navidad o ?scene=beach&hour=18.5&rain=0.8&weather=fog&sim=60&seed=7&px=4&live=1&date=10-31&odd=cat
 // (scene: city, beach, mountain, village, farm o cyber; px: pixeles de pantalla por pixel de arte)
 var q = new URLSearchParams(location.search);
 var PX = +(q.get("px") || 4), W = Math.ceil(innerWidth / PX), H = Math.ceil(innerHeight / PX);

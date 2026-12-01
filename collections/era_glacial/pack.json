@@ -1,8 +1,8 @@
 {
   "id": "era_glacial",
-  "engine": "parallax-live",
-  "minEngineVersion": 1,
-  "packVersion": 3,
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 4,
   "access": "free",
   "sku": "pack_era_glacial",
   "rewardHours": 24,
@@ -25,98 +25,7 @@
         "es": "Manada de Mamuts",
         "en": "Mammoth Herd"
       },
-      "heroX": 0.42,
-      "freeSample": true,
-      "sky": {
-        "night": [
-          "#070c20",
-          "#1a2648"
-        ],
-        "dawn": [
-          "#3c3a6e",
-          "#f2b09a"
-        ],
-        "day": [
-          "#5a9ad8",
-          "#d6ecfa"
-        ],
-        "dusk": [
-          "#34305e",
-          "#e89a8a"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "layers": [
-        {
-          "src": "layers/manada_mamuts_far.png",
-          "depth": 0.16,
-          "nightSrc": "layers/manada_mamuts_far_night.png"
-        },
-        {
-          "src": "layers/manada_mamuts_mid.png",
-          "depth": 0.55,
-          "nightSrc": "layers/manada_mamuts_mid_night.png"
-        },
-        {
-          "src": "layers/manada_mamuts_near.png",
-          "depth": 0.95,
-          "sway": 0.7,
-          "nightSrc": "layers/manada_mamuts_near_night.png"
-        }
-      ],
-      "life": [
-        {
-          "type": "smoke",
-          "x": 509,
-          "y": 280,
-          "col": "#d4d8e0",
-          "rate": 0.7,
-          "size": 1.5,
-          "wind": 3
-        },
-        {
-          "type": "flame",
-          "x": 509,
-          "y": 292,
-          "w": 2
-        },
-        {
-          "type": "walkers",
-          "kind": "caveman",
-          "y": 300,
-          "x": [
-            430,
-            610
-          ],
-          "n": 2,
-          "speed": 5
-        },
-        {
-          "type": "flock",
-          "kind": "crow",
-          "y": [
-            40,
-            150
-          ],
-          "every": [
-            12,
-            30
-          ],
-          "n": [
-            2,
-            5
-          ]
-        },
-        {
-          "type": "meteors",
-          "y": [
-            10,
-            140
-          ]
-        }
-      ]
+      "freeSample": true
     },
     {
       "id": "fogata_cueva",
@@ -124,127 +33,7 @@
         "es": "Fogata en la Cueva",
         "en": "Cave Campfire"
       },
-      "heroX": 0.5,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#080c22",
-          "#1c2650"
-        ],
-        "dawn": [
-          "#40386a",
-          "#f4a888"
-        ],
-        "day": [
-          "#5c9cd6",
-          "#d0e8f8"
-        ],
-        "dusk": [
-          "#382c5c",
-          "#ea8c70"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "layers": [
-        {
-          "src": "layers/fogata_cueva_far.png",
-          "depth": 0.16,
-          "nightSrc": "layers/fogata_cueva_far_night.png"
-        },
-        {
-          "src": "layers/fogata_cueva_mid.png",
-          "depth": 0.55,
-          "nightSrc": "layers/fogata_cueva_mid_night.png"
-        },
-        {
-          "src": "layers/fogata_cueva_near.png",
-          "depth": 0.95,
-          "nightSrc": "layers/fogata_cueva_near_night.png"
-        }
-      ],
-      "life": [
-        {
-          "type": "flame",
-          "x": 320,
-          "y": 336,
-          "w": 5
-        },
-        {
-          "type": "smoke",
-          "x": 320,
-          "y": 312,
-          "col": "#9a9aa4",
-          "rate": 0.6,
-          "size": 2,
-          "wind": 1,
-          "rise": 6
-        },
-        {
-          "type": "drips",
-          "pts": [
-            [
-              113,
-              92,
-              338
-            ],
-            [
-              233,
-              46,
-              300
-            ],
-            [
-              290,
-              52,
-              300
-            ],
-            [
-              384,
-              52,
-              300
-            ],
-            [
-              486,
-              70,
-              300
-            ],
-            [
-              541,
-              92,
-              338
-            ]
-          ],
-          "rate": 0.12
-        },
-        {
-          "type": "walkers",
-          "kind": "caveman",
-          "y": 338,
-          "x": [
-            140,
-            290
-          ],
-          "n": 1,
-          "speed": 4
-        },
-        {
-          "type": "flock",
-          "kind": "crow",
-          "y": [
-            100,
-            200
-          ],
-          "every": [
-            15,
-            35
-          ],
-          "n": [
-            2,
-            4
-          ]
-        }
-      ]
+      "freeSample": false
     },
     {
       "id": "aurora_glaciar",
@@ -252,95 +41,8 @@
         "es": "Aurora sobre el Glaciar",
         "en": "Aurora over the Glacier"
       },
-      "heroX": 0.6,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#03081a",
-          "#0c2038"
-        ],
-        "dawn": [
-          "#2c3466",
-          "#e6a6a0"
-        ],
-        "day": [
-          "#4e8ed0",
-          "#cfe6f8"
-        ],
-        "dusk": [
-          "#2a2a5c",
-          "#d88a8c"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "layers": [
-        {
-          "src": "layers/aurora_glaciar_far.png",
-          "depth": 0.16,
-          "nightSrc": "layers/aurora_glaciar_far_night.png"
-        },
-        {
-          "src": "layers/aurora_glaciar_mid.png",
-          "depth": 0.55,
-          "nightSrc": "layers/aurora_glaciar_mid_night.png"
-        },
-        {
-          "src": "layers/aurora_glaciar_near.png",
-          "depth": 0.95,
-          "sway": 0.7,
-          "nightSrc": "layers/aurora_glaciar_near_night.png"
-        }
-      ],
-      "life": [
-        {
-          "type": "aurora",
-          "y": [
-            10,
-            150
-          ]
-        },
-        {
-          "type": "fish",
-          "x": [
-            30,
-            290
-          ],
-          "y": [
-            302,
-            344
-          ],
-          "every": [
-            5,
-            14
-          ],
-          "col": "#c8d4e0"
-        },
-        {
-          "type": "flock",
-          "kind": "gull",
-          "y": [
-            60,
-            170
-          ],
-          "every": [
-            12,
-            30
-          ],
-          "n": [
-            2,
-            4
-          ]
-        },
-        {
-          "type": "meteors",
-          "y": [
-            10,
-            140
-          ]
-        }
-      ]
+      "freeSample": false
     }
-  ]
+  ],
+  "script": "escenas.js"
 }

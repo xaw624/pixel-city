@@ -1,7 +1,7 @@
 {
   "id": "mi_coleccion",
-  "engine": "parallax-live",
-  "minEngineVersion": 1,
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
   "packVersion": 1,
   "access": "paid",
   "sku": "pack_mi_coleccion",
@@ -20,75 +20,13 @@
   },
   "scenes": [
     {
-      "id": "escena_1",
+      "id": "ejemplo",
       "title": {
         "es": "Paisaje 1",
         "en": "Landscape 1"
       },
-      "heroX": 0.5,
-      "freeSample": true,
-      "sky": {
-        "night": [
-          "#080d26",
-          "#1a2352"
-        ],
-        "dawn": [
-          "#3a2f6b",
-          "#f39d78"
-        ],
-        "day": [
-          "#3c86d6",
-          "#add8f5"
-        ],
-        "dusk": [
-          "#2f235c",
-          "#eb7b5c"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "layers": [
-        {
-          "src": "layers/far.png",
-          "depth": 0.15
-        },
-        {
-          "src": "layers/mid.png",
-          "nightSrc": "layers/mid_night.png",
-          "depth": 0.55
-        },
-        {
-          "src": "layers/near.png",
-          "depth": 0.95,
-          "sway": 1.2
-        }
-      ],
-      "life": [
-        {
-          "type": "flock",
-          "kind": "bird",
-          "y": [
-            40,
-            150
-          ],
-          "every": [
-            10,
-            25
-          ],
-          "n": [
-            3,
-            6
-          ]
-        },
-        {
-          "type": "meteors",
-          "y": [
-            10,
-            120
-          ]
-        }
-      ]
+      "freeSample": true
     }
-  ]
+  ],
+  "script": "escenas.js"
 }

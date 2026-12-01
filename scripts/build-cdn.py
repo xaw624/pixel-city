@@ -179,6 +179,14 @@ def build_collection(col_dir: Path) -> dict:
         "packVersion": pack_ver,
         "scenes": packed_scenes,
     }
+    # Colecciones en código (motor pixel-city): el script que registra sus escenarios en SCENES.
+    script = str(data.get("script", "")).strip()
+    if script:
+        src = col_dir / script
+        if not src.is_file() or "/" in script or not script.endswith(".js"):
+            raise ValueError(f"{pack_json_path}: script inválido '{script}'")
+        shutil.copy2(src, staging_dir / script)
+        runtime_pack["script"] = script
     (staging_dir / "pack.json").write_text(
         json.dumps(runtime_pack, ensure_ascii=False, indent=2), encoding="utf-8"
     )
