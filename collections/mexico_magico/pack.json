@@ -2,7 +2,7 @@
   "id": "mexico_magico",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "free",
   "sku": "pack_mexico_magico",
   "rewardHours": 24,
@@ -25,7 +25,7 @@
         "es": "Volcanes al Alba",
         "en": "Dawn Volcanoes"
       },
-      "heroX": 0.52,
+      "heroX": 0.62,
       "freeSample": true,
       "sky": {
         "night": [
@@ -57,7 +57,8 @@
       "layers": [
         {
           "src": "layers/volcanes_far.png",
-          "depth": 0.14
+          "depth": 0.14,
+          "nightSrc": "layers/volcanes_far_night.png"
         },
         {
           "src": "layers/volcanes_mid.png",
@@ -66,7 +67,8 @@
         },
         {
           "src": "layers/volcanes_near.png",
-          "depth": 0.95
+          "depth": 0.95,
+          "nightSrc": "layers/volcanes_near_night.png"
         }
       ]
     },
@@ -108,7 +110,8 @@
       "layers": [
         {
           "src": "layers/callejon_far.png",
-          "depth": 0.16
+          "depth": 0.16,
+          "nightSrc": "layers/callejon_far_night.png"
         },
         {
           "src": "layers/callejon_mid.png",
@@ -117,7 +120,8 @@
         },
         {
           "src": "layers/callejon_near.png",
-          "depth": 0.96
+          "depth": 0.96,
+          "nightSrc": "layers/callejon_near_night.png"
         }
       ]
     },
@@ -159,7 +163,8 @@
       "layers": [
         {
           "src": "layers/cenote_far.png",
-          "depth": 0.18
+          "depth": 0.18,
+          "nightSrc": "layers/cenote_far_night.png"
         },
         {
           "src": "layers/cenote_mid.png",
@@ -169,7 +174,8 @@
         {
           "src": "layers/cenote_near.png",
           "depth": 0.94,
-          "sway": 1.6
+          "sway": 1.6,
+          "nightSrc": "layers/cenote_near_night.png"
         }
       ]
     }

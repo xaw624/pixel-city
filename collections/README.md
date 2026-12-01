@@ -17,6 +17,21 @@ collections/mi_coleccion/
     └── escena1_night.png  # Opcional: luces/ventanas que se encienden de noche
 ```
 
+## Arte generado por código
+
+Las capas de **México Mágico**, **Cosmos Vivo** y **Lo-Fi Nocturno** son pixel art generado con
+`scripts/arte-colecciones.py` (escenas en `scripts/escenas_*.py`, herramientas en `scripts/arte_lib.py`).
+Se pintan a 640×360 y se escalan ×2 sin suavizado; cada capa tiene su versión `_night` con las luces
+encendidas, que `parallax.js` funde encima según la hora.
+
+```bash
+python3 scripts/arte-colecciones.py                      # regenera las 9 escenas
+python3 scripts/arte-colecciones.py cenote faro_bruma    # solo algunas
+python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png # vista previa: día, tarde, noche y recorte de celular
+```
+
+Si cambias el arte de una colección ya publicada, sube su `packVersion` en `pack.json` (ver abajo).
+
 ## Flujo para publicar una colección nueva
 
 1. Copia `collections/_template/` a `collections/<id>/` (solo minúsculas, números, `_` o `-`).

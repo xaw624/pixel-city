@@ -2,7 +2,7 @@
   "id": "lofi_nocturno",
   "engine": "parallax-live",
   "minEngineVersion": 1,
-  "packVersion": 1,
+  "packVersion": 2,
   "access": "free",
   "sku": "pack_lofi_nocturno",
   "rewardHours": 24,
@@ -25,7 +25,7 @@
         "es": "Azotea en Lluvia",
         "en": "Rooftop Study"
       },
-      "heroX": 0.5,
+      "heroX": 0.55,
       "freeSample": true,
       "sky": {
         "night": [
@@ -57,7 +57,8 @@
       "layers": [
         {
           "src": "layers/azotea_far.png",
-          "depth": 0.14
+          "depth": 0.14,
+          "nightSrc": "layers/azotea_far_night.png"
         },
         {
           "src": "layers/azotea_mid.png",
@@ -66,7 +67,8 @@
         },
         {
           "src": "layers/azotea_near.png",
-          "depth": 0.96
+          "depth": 0.96,
+          "nightSrc": "layers/azotea_near_night.png"
         }
       ]
     },
@@ -76,7 +78,7 @@
         "es": "Estación de Medianoche",
         "en": "Midnight Station"
       },
-      "heroX": 0.5,
+      "heroX": 0.3,
       "freeSample": false,
       "sky": {
         "night": [
@@ -108,7 +110,8 @@
       "layers": [
         {
           "src": "layers/estacion_far.png",
-          "depth": 0.16
+          "depth": 0.16,
+          "nightSrc": "layers/estacion_far_night.png"
         },
         {
           "src": "layers/estacion_mid.png",
@@ -117,7 +120,8 @@
         },
         {
           "src": "layers/estacion_near.png",
-          "depth": 0.95
+          "depth": 0.95,
+          "nightSrc": "layers/estacion_near_night.png"
         }
       ]
     },
@@ -127,7 +131,7 @@
         "es": "Faro en la Bruma",
         "en": "Misty Lighthouse"
       },
-      "heroX": 0.52,
+      "heroX": 0.3,
       "freeSample": false,
       "sky": {
         "night": [
@@ -159,7 +163,8 @@
       "layers": [
         {
           "src": "layers/faro_far.png",
-          "depth": 0.14
+          "depth": 0.14,
+          "nightSrc": "layers/faro_far_night.png"
         },
         {
           "src": "layers/faro_mid.png",
@@ -168,7 +173,8 @@
         },
         {
           "src": "layers/faro_near.png",
-          "depth": 0.96
+          "depth": 0.96,
+          "nightSrc": "layers/faro_near_night.png"
         }
       ]
     }
