@@ -398,6 +398,12 @@ window.setScroll = function (xOffset, hasScroll) {
   targetScrollX = x;
   if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
 };
+// Ajustes usa un marco 16:9 con el recorte del teléfono; el detalle a pantalla completa, ninguno (0).
+window.setPreviewAspect = function (a) {
+  previewAspect = a > 0 ? +a : 0;
+  if (parallaxEngine && parallaxEngine.setPreviewAspect) parallaxEngine.setPreviewAspect(previewAspect);
+  compose();
+};
 window.setCropPreview = function (mode, pos) {
   cfg.cropMode = mode === "custom" ? "custom" : "auto";
   if (typeof pos === "number" && !isNaN(pos)) cfg.cropPos = Math.max(0, Math.min(1, pos));

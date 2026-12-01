@@ -48,6 +48,7 @@ public final class ExploreTabView {
     private static final int COL_MUTED = 0xFF9AA5C9;
     private static final int COL_DIM = 0xFF6E799E;
     private static final int COL_INK = 0xFF0A1024;
+    static final int COL_HEART = 0xFFFF6F91;
 
     // Alto de cada tarjeta respecto a su ancho (vertical, como un fondo de teléfono recortado).
     private static final float CARD_RATIO = 1.3f;
@@ -57,6 +58,8 @@ public final class ExploreTabView {
         // Clave "colección:escena" del fondo activo de Inicio, o "" si rota.
         String getActiveHomeSceneKey();
         void onExploreScenePicked(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene);
+        // Botón del estado vacío de Favoritos.
+        void onRequestExplore();
     }
 
     // ---------- Filtros ----------
@@ -145,6 +148,8 @@ public final class ExploreTabView {
 
     private final Activity act;
     private final Host host;
+    // true = página Favoritos: sin buscador ni chips, solo los ♥ en orden.
+    private final boolean favoritesMode;
     public final LinearLayout root;
 
     private final EditText searchInput;
@@ -156,6 +161,7 @@ public final class ExploreTabView {
     private final LinearLayout grid;
     private final LinearLayout emptyBox;
     private final TextView emptyText;
+    private final TextView emptyBtn;
 
     private final List<Entry> entries = new ArrayList<Entry>();
     private String statusFilter = F_ALL;
@@ -163,8 +169,13 @@ public final class ExploreTabView {
     private String query = "";
 
     public ExploreTabView(Activity activity, Host host) {
+        this(activity, host, false);
+    }
+
+    public ExploreTabView(Activity activity, Host host, boolean favoritesMode) {
         this.act = activity;
         this.host = host;
+        this.favoritesMode = favoritesMode;
 
         root = new LinearLayout(act);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -246,6 +257,10 @@ public final class ExploreTabView {
         themeRow.setOrientation(LinearLayout.HORIZONTAL);
         themeScroll.addView(themeRow);
         root.addView(themeScroll, matchWrap(0, 0, 0, dp(12)));
+        if (favoritesMode) {
+            searchBox.setVisibility(View.GONE);
+            statusScroll.setVisibility(View.GONE);
+        }
 
         // 3. Conteo de resultados.
         countLabel = new TextView(act);
@@ -270,7 +285,8 @@ public final class ExploreTabView {
         emptyText.setGravity(Gravity.CENTER);
         emptyBox.addView(emptyText, matchWrap(0, 0, 0, dp(14)));
         TextView reset = new TextView(act);
-        reset.setText(R.string.explore_reset_filters);
+        emptyBtn = reset;
+        reset.setText(favoritesMode ? R.string.fav_go_explore : R.string.explore_reset_filters);
         reset.setTextColor(COL_INK);
         reset.setTextSize(13);
         reset.setTypeface(Typeface.DEFAULT_BOLD);
@@ -280,7 +296,8 @@ public final class ExploreTabView {
         reset.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                resetFilters();
+                if (ExploreTabView.this.favoritesMode) host.onRequestExplore();
+                else resetFilters();
             }
         });
         emptyBox.addView(reset);
@@ -294,7 +311,17 @@ public final class ExploreTabView {
     public void refresh() {
         entries.clear();
         CatalogModels.CatalogData catalog = host.getCatalog();
-        if (catalog != null) {
+        if (catalog != null && favoritesMode) {
+            for (String key : Favorites.list(act)) {
+                int sep = key.indexOf(':');
+                if (sep <= 0) continue;
+                CatalogModels.CollectionInfo c = catalog.findCollection(key.substring(0, sep));
+                CatalogModels.SceneInfo s = c != null ? c.findScene(key.substring(sep + 1)) : null;
+                if (c == null || s == null || c.isComingSoon()) continue;
+                Set<String> tags = tagsFor(c, s);
+                entries.add(new Entry(c, s, tags, buildHaystack(c, s, tags)));
+            }
+        } else if (catalog != null) {
             for (CatalogModels.CollectionInfo c : catalog.collections) {
                 if (c.isComingSoon()) continue;
                 for (CatalogModels.SceneInfo s : c.scenes) {
@@ -305,6 +332,10 @@ public final class ExploreTabView {
         }
         // Si el tema elegido ya no existe en el catálogo, se suelta.
         if (themeFilter != null && !themeExists(themeFilter)) themeFilter = null;
+        if (favoritesMode) {
+            themeFilter = null;
+            statusFilter = F_ALL;
+        }
         renderChips();
         renderGrid();
     }
@@ -443,7 +474,7 @@ public final class ExploreTabView {
             }), chipParams());
             shown++;
         }
-        themeScroll.setVisibility(shown > 0 ? View.VISIBLE : View.GONE);
+        themeScroll.setVisibility(shown > 0 && !favoritesMode ? View.VISIBLE : View.GONE);
     }
 
     private TextView makeChip(String label, boolean active, boolean theme, View.OnClickListener onClick) {
@@ -488,13 +519,15 @@ public final class ExploreTabView {
         }
 
         if (hits.isEmpty()) {
-            emptyText.setText(q.isEmpty()
+            countLabel.setVisibility(favoritesMode ? View.GONE : View.VISIBLE);
+            emptyText.setText(favoritesMode ? act.getString(R.string.fav_empty) : q.isEmpty()
                 ? act.getString(R.string.explore_empty_filters)
                 : act.getString(R.string.explore_empty_query, q));
             emptyBox.setVisibility(View.VISIBLE);
             return;
         }
         emptyBox.setVisibility(View.GONE);
+        countLabel.setVisibility(View.VISIBLE);
 
         String activeKey = host.getActiveHomeSceneKey();
         int rows = (hits.size() + 1) / 2;
@@ -602,6 +635,15 @@ public final class ExploreTabView {
             card.addView(makeBadge(trText, trFg, trBg), trp);
         }
 
+        // Abajo a la derecha: ♥ si está en favoritos.
+        if (Favorites.contains(act, scene.getFullKey())) {
+            PixelIcon heart = new PixelIcon(act, PixelIcon.HEART, COL_HEART);
+            FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM | Gravity.END);
+            hp.setMargins(0, 0, dp(10), dp(12));
+            card.addView(heart, hp);
+            texts.setPadding(dp(10), 0, dp(30), dp(9));
+        }
+
         // Marco: dorado si es el fondo activo.
         FrameLayout border = new FrameLayout(act);
         border.setPadding(dp(2), dp(2), dp(2), dp(2));
@@ -641,7 +683,7 @@ public final class ExploreTabView {
     // ---------- Vistas auxiliares ----------
 
     // FrameLayout cuyo alto es ancho × ratio.
-    private static final class RatioFrame extends FrameLayout {
+    static final class RatioFrame extends FrameLayout {
         private final float ratio;
 
         RatioFrame(Context ctx, float ratio) {
@@ -659,13 +701,18 @@ public final class ExploreTabView {
     }
 
     // Recorta la miniatura (16:9) a la tarjeta vertical centrando en heroX, sin suavizar el pixel art.
-    private static final class HeroImageView extends ImageView {
-        private final float heroX;
+    static final class HeroImageView extends ImageView {
+        private float heroX;
 
         HeroImageView(Context ctx, float heroX) {
             super(ctx);
             this.heroX = heroX;
             setScaleType(ScaleType.MATRIX);
+        }
+
+        void setHeroX(float x) {
+            heroX = Math.max(0f, Math.min(1f, x));
+            updateMatrix();
         }
 
         @Override

@@ -15,6 +15,7 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -26,6 +27,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+import android.app.WallpaperInfo;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -44,6 +48,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -51,13 +56,17 @@ import java.util.Random;
 
 public class SettingsActivity extends Activity
         implements BillingManager.Listener, AdsManager.PrivacyOptionsListener, StoreTabView.Host,
-        ExploreTabView.Host {
+        ExploreTabView.Host, DetailView.Host {
     private static final int REQ_LOCATION = 101;
-    private static final int TAB_EXPLORE = 0;
-    private static final int TAB_HOME = 1;
-    private static final int TAB_LOCK = 2;
-    private static final int TAB_STORE = 3;
-    private static final int TAB_EXTRA = 4;
+    // Páginas de la navegación inferior.
+    private static final int PAGE_EXPLORE = 0;
+    private static final int PAGE_COLLECTIONS = 1;
+    private static final int PAGE_FAVORITES = 2;
+    private static final int PAGE_SETTINGS = 3;
+    // Secciones dentro de Ajustes.
+    private static final int TAB_HOME = 0;
+    private static final int TAB_LOCK = 1;
+    private static final int TAB_EXTRA = 2;
 
     // Paleta oscura inspirada en el cielo nocturno y ventanas cálidas.
     private static final int COL_BG = 0xFF0D1124;
@@ -132,7 +141,20 @@ public class SettingsActivity extends Activity
     private AdsManager adsManager;
     private StoreTabView storeTabView;
     private ExploreTabView exploreTabView;
-    private ScrollView mainScroll;
+    private ExploreTabView favoritesView;
+    private DetailView detailView;
+    private FrameLayout previewFrame;
+    private LinearLayout settingsCol;
+    private final ScrollView[] pages = new ScrollView[4];
+    private final PixelIcon[] navIcons = new PixelIcon[4];
+    private final TextView[] navLabels = new TextView[4];
+    private TextView appBarTitle;
+    private TextView appBarSub;
+    private int currentPage = PAGE_EXPLORE;
+    private int currentSettingsTab = TAB_HOME;
+    private boolean previewInDetail = false;
+    private boolean resumed = false;
+    @Nullable private Object backCallback;   // OnBackInvokedCallback (API 33+)
     private FrameLayout adBannerContainer;
     private TextView headerProPill;
     private TextView privacyOptionsBtn;
@@ -158,68 +180,79 @@ public class SettingsActivity extends Activity
         getWindow().setStatusBarColor(COL_BG);
         getWindow().setNavigationBarColor(COL_BG);
 
-        // Contenedor principal: ScrollView arriba + banner adaptable fijo abajo (fuera del scroll).
+        // Estructura: barra superior fija, páginas (cada una con su scroll), banner, navegación inferior,
+        // y encima de todo la pantalla de detalle.
+        final FrameLayout shell = new FrameLayout(this);
+        shell.setBackgroundColor(COL_BG);
+
         final LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackgroundColor(COL_BG);
+        shell.addView(outer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        final ScrollView scroll = new ScrollView(this);
-        mainScroll = scroll;
-        scroll.setBackgroundColor(COL_BG);
-        scroll.setFillViewport(true);
-        scroll.setVerticalScrollBarEnabled(false);
-
-        final LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
         final int padH = dp(16);
-        root.setPadding(padH, dp(14), padH, dp(24));
-        scroll.addView(root, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final View appBar = buildHeader();
+        outer.addView(appBar, matchWrap(0, 0, 0, 0));
 
-        outer.addView(scroll, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout pagesHost = new FrameLayout(this);
+        outer.addView(pagesHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // Contenedor del banner de AdMob (solo en SettingsActivity; desaparece al quitar anuncios).
+        // Contenedor del banner de AdMob (desaparece al quitar anuncios; nunca sobre el detalle).
         adBannerContainer = new FrameLayout(this);
         adBannerContainer.setBackgroundColor(0xFF0A0E1F);
         adBannerContainer.setVisibility(View.GONE);
         outer.addView(adBannerContainer, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        final View bottomNav = buildBottomNav();
+        outer.addView(bottomNav, matchWrap(0, 0, 0, 0));
+
+        detailView = new DetailView(this, this);
+        shell.addView(detailView.root, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         // Respeta barra de estado, cámara y barra de gestos en Android 10-16.
-        outer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+        shell.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 int top = insets.getSystemWindowInsetTop();
                 int bot = insets.getSystemWindowInsetBottom();
-                root.setPadding(padH, top + dp(12), padH, dp(22));
-                outer.setPadding(0, 0, 0, bot);
+                appBar.setPadding(padH, top + dp(10), padH, dp(10));
+                bottomNav.setPadding(0, dp(6), 0, bot + dp(6));
+                detailView.setInsets(top, bot);
                 return insets;
             }
         });
 
-        root.addView(buildHeader(), matchWrap(0, 0, 0, dp(14)));
-        root.addView(buildLivePreviewCard(), matchWrap(0, 0, 0, dp(14)));
-        root.addView(buildApplyButton(), matchWrap(0, 0, 0, dp(16)));
-        root.addView(buildTabBar(), matchWrap(0, 0, 0, dp(14)));
-
+        // Página 1: Explorar.
         exploreTabView = new ExploreTabView(this, this);
+        pages[PAGE_EXPLORE] = makePage(exploreTabView.root);
+
+        // Página 2: Colecciones (la tienda).
+        storeTabView = new StoreTabView(this, this);
+        pages[PAGE_COLLECTIONS] = makePage(storeTabView.root);
+
+        // Página 3: Favoritos.
+        favoritesView = new ExploreTabView(this, this, true);
+        pages[PAGE_FAVORITES] = makePage(favoritesView.root);
+
+        // Página 4: Ajustes (vista previa, Inicio, Bloqueo y General).
+        settingsCol = new LinearLayout(this);
+        settingsCol.setOrientation(LinearLayout.VERTICAL);
+        settingsCol.addView(buildLivePreviewCard(), matchWrap(0, 0, 0, dp(14)));
+        settingsCol.addView(buildApplyButton(), matchWrap(0, 0, 0, dp(16)));
+        settingsCol.addView(buildTabBar(), matchWrap(0, 0, 0, dp(14)));
+
         View homeTab = buildHomeTab();
         View lockTab = buildLockTab();
-        storeTabView = new StoreTabView(this, this);
         View extraTab = buildExtraTab();
-
-        tabPanels.add(exploreTabView.root);
         tabPanels.add(homeTab);
         tabPanels.add(lockTab);
-        tabPanels.add(storeTabView.root);
         tabPanels.add(extraTab);
-
-        root.addView(exploreTabView.root, matchWrap(0, 0, 0, 0));
-        root.addView(homeTab, matchWrap(0, 0, 0, 0));
-        root.addView(lockTab, matchWrap(0, 0, 0, 0));
-        root.addView(storeTabView.root, matchWrap(0, 0, 0, 0));
-        root.addView(extraTab, matchWrap(0, 0, 0, 0));
+        settingsCol.addView(homeTab, matchWrap(0, 0, 0, 0));
+        settingsCol.addView(lockTab, matchWrap(0, 0, 0, 0));
+        settingsCol.addView(extraTab, matchWrap(0, 0, 0, 0));
 
         TextView footer = new TextView(this);
         footer.setText(R.string.footer_text);
@@ -227,10 +260,17 @@ public class SettingsActivity extends Activity
         footer.setTextSize(12);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(18), 0, dp(4));
-        root.addView(footer, matchWrap(0, 0, 0, 0));
+        settingsCol.addView(footer, matchWrap(0, 0, 0, 0));
+        pages[PAGE_SETTINGS] = makePage(settingsCol);
 
-        selectTab(TAB_EXPLORE);
-        setContentView(outer);
+        for (ScrollView page : pages) {
+            pagesHost.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+
+        selectTab(TAB_HOME);
+        selectPage(PAGE_EXPLORE);
+        setContentView(shell);
 
         // Inicializa Play Billing multi-SKU, AdMob + UMP + Rewarded y sincroniza catálogo CDN.
         billingManager = new BillingManager(this, this);
@@ -246,13 +286,14 @@ public class SettingsActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (previewWeb != null) {
             previewWeb.onResume();
             previewWeb.resumeTimers();
-            evalPreviewJs("window.setPaused && setPaused(false)");
             pushPreviewConfig();
+            updatePreviewPaused();
         }
-        if (adsManager != null) adsManager.onResume();
+        if (adsManager != null && (detailView == null || !detailView.isShowing())) adsManager.onResume();
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
         refreshAllCatalogUi();
     }
@@ -260,6 +301,7 @@ public class SettingsActivity extends Activity
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         if (adsManager != null) adsManager.onPause();
         if (previewWeb != null) {
             evalPreviewJs("window.setPaused && setPaused(true)");
@@ -321,7 +363,7 @@ public class SettingsActivity extends Activity
             headerProPill.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    selectTab(TAB_STORE);
+                    selectPage(PAGE_COLLECTIONS);
                 }
             });
         }
@@ -353,11 +395,12 @@ public class SettingsActivity extends Activity
 
     @Override
     public void onExploreScenePicked(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
-        // Igual que tocar una escena en Inicio: descarga, aplica o abre el desbloqueo.
-        // Si ya está descargada, sube al principio para ver el resultado en la vista previa en vivo.
-        handleSceneClick(col, scene, false);
-        boolean ready = col.bundled || PackManager.isInstalled(this, col);
-        if (ready && mainScroll != null) mainScroll.smoothScrollTo(0, 0);
+        openDetail(col, scene);
+    }
+
+    @Override
+    public void onRequestExplore() {
+        selectPage(PAGE_EXPLORE);
     }
 
     @Override
@@ -367,23 +410,10 @@ public class SettingsActivity extends Activity
 
     @Override
     public void onRequestUseCollection(CatalogModels.CollectionInfo col) {
-        if (col == null) return;
-        browsingHomeColId = col.id;
-        clearPreviewOverride();
-        // Si tiene algún escenario desbloqueado y descargado, lo seleccionamos de inmediato.
+        if (col == null || col.scenes.isEmpty()) return;
+        // Abre el detalle de la primera escena lista (o la primera): ahí se elige dónde aplicarla.
         List<CatalogModels.SceneInfo> unlocked = EntitlementManager.getUnlockedReadyScenes(this, col, catalog);
-        if (!unlocked.isEmpty()) {
-            String chosen = unlocked.get(0).id;
-            prefs.edit()
-                .putString(Prefs.KEY_COLLECTION, col.id)
-                .putString(Prefs.KEY_SCENE, chosen)
-                .putString(Prefs.KEY_ROTATE, "off")
-                .apply();
-            if (homeRotateChips != null) homeRotateChips.setSelected(0);
-            if (homeCropPicker != null) homeCropPicker.setScene(col, unlocked.get(0));
-        }
-        refreshAllCatalogUi();
-        selectTab(TAB_HOME);
+        openDetail(col, unlocked.isEmpty() ? col.scenes.get(0) : unlocked.get(0));
     }
 
     @Override
@@ -393,11 +423,13 @@ public class SettingsActivity extends Activity
             @Override
             public void onProgress(String collectionId, int percent) {
                 if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, percent);
+                if (detailView != null) detailView.setDownloadProgress(collectionId, percent);
             }
 
             @Override
             public void onCompleted(String collectionId) {
                 if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, null);
+                if (detailView != null) detailView.setDownloadProgress(collectionId, null);
                 Toast.makeText(SettingsActivity.this, R.string.store_pack_installed, Toast.LENGTH_SHORT).show();
                 refreshAllCatalogUi();
             }
@@ -405,6 +437,7 @@ public class SettingsActivity extends Activity
             @Override
             public void onFailed(String collectionId, String errorMessage) {
                 if (storeTabView != null) storeTabView.setDownloadProgress(collectionId, null);
+                if (detailView != null) detailView.setDownloadProgress(collectionId, null);
                 Toast.makeText(SettingsActivity.this, errorMessage, Toast.LENGTH_LONG).show();
             }
         });
@@ -487,6 +520,12 @@ public class SettingsActivity extends Activity
         if (exploreTabView != null) {
             exploreTabView.refresh();
         }
+        if (favoritesView != null) {
+            favoritesView.refresh();
+        }
+        if (detailView != null) {
+            detailView.refresh();
+        }
         updateHomeGalleryHint();
         updateLockGalleryHint();
     }
@@ -503,6 +542,8 @@ public class SettingsActivity extends Activity
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(COL_BG);
+        row.setPadding(dp(16), dp(10), dp(16), dp(10));
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
@@ -515,6 +556,7 @@ public class SettingsActivity extends Activity
         titles.setPadding(dp(12), 0, dp(8), 0);
 
         TextView t = new TextView(this);
+        appBarTitle = t;
         t.setText(R.string.app_name);
         t.setTextColor(COL_TEXT);
         t.setTextSize(20);
@@ -522,6 +564,7 @@ public class SettingsActivity extends Activity
         titles.addView(t);
 
         TextView sub = new TextView(this);
+        appBarSub = sub;
         sub.setText(R.string.app_subtitle);
         sub.setTextColor(COL_MUTED);
         sub.setTextSize(12);
@@ -546,6 +589,7 @@ public class SettingsActivity extends Activity
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface", "ClickableViewAccessibility"})
     private View buildLivePreviewCard() {
         FrameLayout frame = new FrameLayout(this);
+        previewFrame = frame;
         frame.setBackground(roundedRect(COL_CARD, dp(20), dp(1), COL_BORDER));
         clipRounded(frame, dp(20));
 
@@ -572,6 +616,8 @@ public class SettingsActivity extends Activity
             public void onPageFinished(WebView view, String url) {
                 previewReady = true;
                 pushPreviewConfig();
+                if (previewInDetail) evalPreviewJs("window.setPreviewAspect && setPreviewAspect(0)");
+                updatePreviewPaused();
                 if (lastTestedWeather != null && Prefs.isRealWeather(SettingsActivity.this)) {
                     pushPreviewWeather(lastTestedWeather);
                 }
@@ -652,7 +698,322 @@ public class SettingsActivity extends Activity
         return btn;
     }
 
-    // ---------- Barra de pestañas (5 pestañas: Explorar · Inicio · Bloqueo · Tienda · Más) ----------
+    // ---------- Páginas y navegación inferior ----------
+
+    private ScrollView makePage(View content) {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(COL_BG);
+        sv.setFillViewport(true);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(16), dp(4), dp(16), dp(24));
+        inner.addView(content, matchWrap(0, 0, 0, 0));
+        sv.addView(inner, new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return sv;
+    }
+
+    private View buildBottomNav() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF0A0E1F);
+        bar.setBackground(bg);
+
+        String[][] icons = { PixelIcon.SEARCH, PixelIcon.COLLECTIONS, PixelIcon.HEART, PixelIcon.GEAR };
+        int[] labels = { R.string.nav_explore, R.string.nav_collections, R.string.nav_favorites, R.string.nav_settings };
+        for (int i = 0; i < 4; i++) {
+            final int page = i;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setPadding(0, dp(6), 0, dp(4));
+            item.setClickable(true);
+            item.setFocusable(true);
+            item.setContentDescription(getString(labels[i]));
+
+            PixelIcon icon = new PixelIcon(this, icons[i], COL_DIM);
+            navIcons[i] = icon;
+            item.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+
+            TextView label = new TextView(this);
+            label.setText(labels[i]);
+            label.setTextSize(11);
+            label.setSingleLine(true);
+            label.setGravity(Gravity.CENTER);
+            navLabels[i] = label;
+            item.addView(label, matchWrap(0, dp(3), 0, 0));
+
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    // Tocar la página en la que ya estás la regresa arriba.
+                    if (currentPage == page) pages[page].smoothScrollTo(0, 0);
+                    else selectPage(page);
+                }
+            });
+            bar.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return bar;
+    }
+
+    private void selectPage(int page) {
+        currentPage = page;
+        for (int i = 0; i < pages.length; i++) {
+            if (pages[i] != null) pages[i].setVisibility(i == page ? View.VISIBLE : View.GONE);
+            if (navIcons[i] != null) navIcons[i].setColor(i == page ? COL_GOLD : COL_DIM);
+            if (navLabels[i] != null) {
+                navLabels[i].setTextColor(i == page ? COL_TEXT : COL_DIM);
+                navLabels[i].setTypeface(i == page ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            }
+        }
+        if (appBarTitle != null) {
+            int[] titles = { R.string.app_name, R.string.nav_collections, R.string.nav_favorites, R.string.nav_settings };
+            appBarTitle.setText(titles[page]);
+            appBarSub.setVisibility(page == PAGE_EXPLORE ? View.VISIBLE : View.GONE);
+        }
+        if (page != PAGE_EXPLORE && exploreTabView != null) exploreTabView.hideKeyboard();
+        if (page == PAGE_COLLECTIONS && storeTabView != null) storeTabView.refresh();
+        if (page == PAGE_FAVORITES && favoritesView != null) favoritesView.refresh();
+        updatePreviewPaused();
+        updateBackHandling();
+    }
+
+    // La vista previa en vivo solo corre cuando se ve (Ajustes o detalle): ahorra batería.
+    private void updatePreviewPaused() {
+        boolean visible = resumed && (previewInDetail || currentPage == PAGE_SETTINGS);
+        evalPreviewJs("window.setPaused && setPaused(" + (!visible) + ")");
+    }
+
+    // ---------- Atrás: cierra el detalle y luego vuelve a Explorar ----------
+
+    private boolean handleBack() {
+        if (detailView != null && detailView.isShowing()) {
+            detailView.close();
+            return true;
+        }
+        if (currentPage != PAGE_EXPLORE) {
+            selectPage(PAGE_EXPLORE);
+            return true;
+        }
+        return false;
+    }
+
+    private void updateBackHandling() {
+        if (Build.VERSION.SDK_INT >= 33) updateBackCallback33();   // antes basta onBackPressed
+    }
+
+    @RequiresApi(33)
+    private void updateBackCallback33() {
+        boolean intercept = (detailView != null && detailView.isShowing()) || currentPage != PAGE_EXPLORE;
+        OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (intercept && backCallback == null) {
+            OnBackInvokedCallback cb = new OnBackInvokedCallback() {
+                @Override
+                public void onBackInvoked() {
+                    if (!handleBack()) finish();
+                }
+            };
+            backCallback = cb;
+            d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+        } else if (!intercept && backCallback != null) {
+            d.unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (!handleBack()) super.onBackPressed();
+    }
+
+    // ---------- Detalle ----------
+
+    private void openDetail(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
+        if (col == null || scene == null || detailView == null) return;
+        if (exploreTabView != null) exploreTabView.hideKeyboard();
+        boolean wasShowing = detailView.isShowing();
+        detailView.show(col, scene);
+        if (!wasShowing && adsManager != null) adsManager.onPause();   // el banner no corre tapado
+        updateBackHandling();
+    }
+
+    @Override
+    public boolean canWatchReward() {
+        return adsManager != null;
+    }
+
+    @Override
+    public void attachPreview(FrameLayout stage) {
+        if (previewWeb == null) return;
+        ViewGroup parent = (ViewGroup) previewWeb.getParent();
+        if (parent != null) parent.removeView(previewWeb);
+        stage.addView(previewWeb, 0, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        previewInDetail = true;
+        evalPreviewJs("window.setPreviewAspect && setPreviewAspect(0)");
+        updatePreviewPaused();
+    }
+
+    @Override
+    public void detachPreview() {
+        previewInDetail = false;
+        if (previewWeb != null && previewFrame != null) {
+            ViewGroup parent = (ViewGroup) previewWeb.getParent();
+            if (parent != null) parent.removeView(previewWeb);
+            previewFrame.addView(previewWeb, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(200)));
+        }
+        evalPreviewJs(String.format(Locale.US, "window.setPreviewAspect && setPreviewAspect(%.3f)", phoneAspect));
+        selectTab(currentSettingsTab);   // restaura modo Inicio/Bloqueo, quita la vista temporal y empuja config
+        updatePreviewPaused();
+    }
+
+    @Override
+    public void previewScene(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
+        previewOverrideColId = col.id;
+        previewOverrideSceneId = scene.id;
+        previewLockMode = false;
+        pushPreviewConfig();
+        // En el detalle se encuadra siempre en el punto de interés de la escena.
+        evalPreviewJs("window.setCropPreview && setCropPreview('auto',0.5)");
+    }
+
+    @Override
+    public String getActiveLockSceneKey() {
+        if (!prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false)) return getActiveHomeSceneKey();
+        if (!"off".equals(prefs.getString(Prefs.KEY_LOCK_ROTATE, "off"))) return "";
+        return Prefs.getLockCollection(this) + ":" + prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain");
+    }
+
+    @Override
+    public void onDetailApply(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene, int target) {
+        if (!EntitlementManager.isSceneUnlocked(this, col, scene, catalog)) return;
+        boolean lockCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
+        boolean homeChanged = target == DetailView.TARGET_HOME || target == DetailView.TARGET_BOTH;
+        boolean lockChanged = false;
+        SharedPreferences.Editor e = prefs.edit();
+        if (target == DetailView.TARGET_HOME && !lockCustom) {
+            // El bloqueo mostraba lo mismo que Inicio: se separa conservando cómo se veía.
+            e.putBoolean(Prefs.KEY_LOCK_CUSTOM, true)
+                .putString(Prefs.KEY_LOCK_COLLECTION, Prefs.getCollection(this))
+                .putString(Prefs.KEY_LOCK_SCENE, prefs.getString(Prefs.KEY_SCENE, "city"))
+                .putString(Prefs.KEY_LOCK_ROTATE, prefs.getString(Prefs.KEY_ROTATE, "off"))
+                .putBoolean(Prefs.KEY_LOCK_STATIC, prefs.getBoolean(Prefs.KEY_STATIC_MODE, false))
+                .putString(Prefs.KEY_LOCK_CROP_MODE, prefs.getString(Prefs.KEY_CROP_MODE, "auto"))
+                .putFloat(Prefs.KEY_LOCK_CROP_POS, prefs.getFloat(Prefs.KEY_CROP_POS, 0.5f));
+            lockChanged = true;
+        }
+        if (homeChanged) {
+            e.putString(Prefs.KEY_COLLECTION, col.id)
+                .putString(Prefs.KEY_SCENE, scene.id)
+                .putString(Prefs.KEY_ROTATE, "off");
+        }
+        if (target == DetailView.TARGET_LOCK) {
+            e.putBoolean(Prefs.KEY_LOCK_CUSTOM, true)
+                .putString(Prefs.KEY_LOCK_COLLECTION, col.id)
+                .putString(Prefs.KEY_LOCK_SCENE, scene.id)
+                .putString(Prefs.KEY_LOCK_ROTATE, "off");
+            lockChanged = true;
+        }
+        if (target == DetailView.TARGET_BOTH && lockCustom) {
+            e.putBoolean(Prefs.KEY_LOCK_CUSTOM, false);
+            lockChanged = true;
+        }
+        e.apply();
+
+        if (homeChanged) {
+            browsingHomeColId = col.id;
+            if (homeRotateChips != null) homeRotateChips.setSelected(0);
+            if (homeCropPicker != null) homeCropPicker.setScene(col, scene);
+        }
+        if (lockChanged) {
+            if (target == DetailView.TARGET_LOCK) browsingLockColId = col.id;
+            rebuildLockPanel();
+        }
+        refreshAllCatalogUi();
+
+        int msg = target == DetailView.TARGET_HOME ? R.string.toast_applied_home
+            : target == DetailView.TARGET_LOCK ? R.string.toast_applied_lock : R.string.toast_applied_both;
+        Toast.makeText(this, getString(msg, scene.getTitle(this)), Toast.LENGTH_SHORT).show();
+
+        // Si Yoli todavía no es el fondo del teléfono, abre el selector del sistema.
+        if (!isYoliActiveWallpaper()) openLiveWallpaperPicker();
+    }
+
+    @Override
+    public void onDetailDownload(CatalogModels.CollectionInfo col) {
+        onRequestDownloadCollection(col);
+    }
+
+    @Override
+    public void onDetailReward(final CatalogModels.CollectionInfo col, final CatalogModels.SceneInfo scene) {
+        if (adsManager == null) return;
+        adsManager.showRewardedAd(new AdsManager.RewardCallback() {
+            @Override
+            public void onRewardEarned() {
+                EntitlementManager.grantRewardUnlock(SettingsActivity.this, col.id, scene.id, col.rewardHours);
+                Toast.makeText(SettingsActivity.this,
+                    getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours),
+                    Toast.LENGTH_LONG).show();
+                refreshAllCatalogUi();
+            }
+
+            @Override
+            public void onRewardUnavailable(String message) {
+                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    public void onDetailBuy(CatalogModels.CollectionInfo col) {
+        if (col.sku != null) onRequestBuySku(col.sku);
+    }
+
+    @Override
+    public void onDetailOpenPro() {
+        if (detailView != null) detailView.close();
+        selectPage(PAGE_COLLECTIONS);
+    }
+
+    @Override
+    public void onFavoritesChanged() {
+        if (exploreTabView != null) exploreTabView.refresh();
+        if (favoritesView != null) favoritesView.refresh();
+    }
+
+    @Override
+    public void onDetailClosed() {
+        if (adsManager != null && resumed) adsManager.onResume();
+        updateBackHandling();
+    }
+
+    private boolean isYoliActiveWallpaper() {
+        try {
+            WallpaperInfo info = WallpaperManager.getInstance(this).getWallpaperInfo();
+            return info != null && getPackageName().equals(info.getPackageName());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // Vuelve a armar la sección Bloqueo cuando el detalle cambió sus ajustes por debajo.
+    private void rebuildLockPanel() {
+        if (settingsCol == null || tabPanels.size() <= TAB_LOCK) return;
+        View old = tabPanels.get(TAB_LOCK);
+        int idx = settingsCol.indexOfChild(old);
+        if (idx < 0) return;
+        View fresh = buildLockTab();
+        fresh.setVisibility(old.getVisibility());
+        settingsCol.removeViewAt(idx);
+        settingsCol.addView(fresh, idx, matchWrap(0, 0, 0, 0));
+        tabPanels.set(TAB_LOCK, fresh);
+    }
+
+    // ---------- Secciones de Ajustes (Inicio · Bloqueo · General) ----------
 
     private View buildTabBar() {
         LinearLayout bar = new LinearLayout(this);
@@ -660,12 +1021,12 @@ public class SettingsActivity extends Activity
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(roundedRect(0xFF141A33, dp(16), dp(1), COL_BORDER));
 
-        int[] nameRes = { R.string.tab_explore, R.string.tab_home, R.string.tab_lock, R.string.tab_store, R.string.tab_extra };
+        int[] nameRes = { R.string.tab_home, R.string.tab_lock, R.string.settings_tab_general };
         for (int i = 0; i < nameRes.length; i++) {
             final int idx = i;
             TextView tb = new TextView(this);
             tb.setText(nameRes[i]);
-            tb.setTextSize(12.5f);
+            tb.setTextSize(13f);
             tb.setSingleLine(true);
             tb.setGravity(Gravity.CENTER);
             tb.setPadding(dp(2), dp(10), dp(2), dp(10));
@@ -693,16 +1054,10 @@ public class SettingsActivity extends Activity
         for (int i = 0; i < tabPanels.size(); i++) {
             tabPanels.get(i).setVisibility(i == idx ? View.VISIBLE : View.GONE);
         }
-        if (idx == TAB_EXPLORE || idx == TAB_HOME || idx == TAB_LOCK) {
-            clearPreviewOverride();
-        }
-        if (idx != TAB_EXPLORE && exploreTabView != null) {
-            exploreTabView.hideKeyboard();
-        }
+        currentSettingsTab = idx;
+        if (previewInDetail) return;   // el detalle tiene la vista previa; se restaura al cerrarlo
+        clearPreviewOverride();
         previewLockMode = (idx == TAB_LOCK);
-        if (idx == TAB_STORE && storeTabView != null) {
-            storeTabView.refresh();
-        }
         updatePreviewLabels();
         pushPreviewConfig();
     }
@@ -1105,7 +1460,7 @@ public class SettingsActivity extends Activity
         actions.add(new Runnable() {
             @Override
             public void run() {
-                selectTab(TAB_STORE);
+                selectPage(PAGE_COLLECTIONS);
             }
         });
 
@@ -1450,7 +1805,7 @@ public class SettingsActivity extends Activity
             more.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
             more.setClickable(true);
             more.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { selectTab(TAB_STORE); }
+                @Override public void onClick(View v) { selectPage(PAGE_COLLECTIONS); }
             });
             row.addView(more);
         }
