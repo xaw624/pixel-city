@@ -1,0 +1,110 @@
+{
+  "id": "paisajes_romanticos",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_paisajes_romanticos",
+  "rewardHours": 24,
+  "title": {
+    "es": "Paisajes Románticos",
+    "en": "Romantic Landscapes"
+  },
+  "subtitle": {
+    "es": "Puentes iluminados, cerezos al atardecer y paseos bajo la luna",
+    "en": "Lantern-lit bridges, cherry blossoms at dusk & moonlit strolls"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "canal",
+      "title": {
+        "es": "Canal al Atardecer",
+        "en": "Moonlit Canal"
+      },
+      "heroX": 0.52,
+      "freeSample": true,
+      "sky": {
+        "night": ["#0c1030", "#2a2550"],
+        "dawn": ["#4a3a72", "#f7a98a"],
+        "day": ["#5b9ad8", "#f4cfc4"],
+        "dusk": ["#3a2a66", "#f08a78"],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 24,
+        "color": "#ffd98a",
+        "nightOnly": true
+      },
+      "layers": [
+        { "src": "layers/canal_far.png", "nightSrc": "layers/canal_far_night.png", "depth": 0.15 },
+        { "src": "layers/canal_mid.png", "nightSrc": "layers/canal_mid_night.png", "depth": 0.52 },
+        { "src": "layers/canal_near.png", "nightSrc": "layers/canal_near_night.png", "depth": 0.96, "sway": 0.8 }
+      ]
+    },
+    {
+      "id": "cerezos",
+      "title": {
+        "es": "Paseo de Cerezos",
+        "en": "Blossom Pier"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": ["#0d1230", "#2b3060"],
+        "dawn": ["#5a4a8a", "#ffc0b0"],
+        "day": ["#6aa8e0", "#ffe0ea"],
+        "dusk": ["#4a3070", "#ff9a9a"],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "petals",
+        "count": 30,
+        "color": "#ffb8d0",
+        "nightOnly": false
+      },
+      "layers": [
+        { "src": "layers/cerezos_far.png", "nightSrc": "layers/cerezos_far_night.png", "depth": 0.14 },
+        { "src": "layers/cerezos_mid.png", "nightSrc": "layers/cerezos_mid_night.png", "depth": 0.52 },
+        { "src": "layers/cerezos_near.png", "nightSrc": "layers/cerezos_near_night.png", "depth": 0.95, "sway": 1.0 }
+      ]
+    },
+    {
+      "id": "mirador",
+      "title": {
+        "es": "Mirador bajo las Estrellas",
+        "en": "Starlight Overlook"
+      },
+      "heroX": 0.66,
+      "freeSample": false,
+      "sky": {
+        "night": ["#070a22", "#221a48"],
+        "dawn": ["#3c2f6a", "#f2a07a"],
+        "day": ["#4a8fd8", "#bfe0f6"],
+        "dusk": ["#2d1f5a", "#f09060"],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 34,
+        "color": "#ffe28a",
+        "nightOnly": true
+      },
+      "layers": [
+        { "src": "layers/mirador_far.png", "nightSrc": "layers/mirador_far_night.png", "depth": 0.14 },
+        { "src": "layers/mirador_mid.png", "nightSrc": "layers/mirador_mid_night.png", "depth": 0.54 },
+        { "src": "layers/mirador_near.png", "nightSrc": "layers/mirador_near_night.png", "depth": 0.96, "sway": 1.2 }
+      ]
+    }
+  ]
+}
