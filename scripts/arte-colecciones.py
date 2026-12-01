@@ -27,13 +27,23 @@ import escenas_mexico  # noqa: E402
 import escenas_cosmos  # noqa: E402
 import escenas_lofi  # noqa: E402
 import escenas_romanticos  # noqa: E402
+import escenas_jurasico  # noqa: E402
+import escenas_glacial  # noqa: E402
+import escenas_dragones  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COL = ROOT / "collections"
 
 ESCENAS = {}
-for mod, pack in ((escenas_mexico, "mexico_magico"), (escenas_cosmos, "cosmos_vivo"), (escenas_lofi, "lofi_nocturno"),
-                  (escenas_romanticos, "paisajes_romanticos")):
+for mod, pack in (
+    (escenas_mexico, "mexico_magico"),
+    (escenas_cosmos, "cosmos_vivo"),
+    (escenas_lofi, "lofi_nocturno"),
+    (escenas_romanticos, "paisajes_romanticos"),
+    (escenas_jurasico, "isla_prehistorica"),
+    (escenas_glacial, "era_glacial"),
+    (escenas_dragones, "reino_dragones"),
+):
     for sid, (archivo, capas) in mod.ESCENAS.items():
         ESCENAS[sid] = (pack, archivo, capas)
 

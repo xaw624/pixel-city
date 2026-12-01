@@ -1,0 +1,185 @@
+{
+  "id": "isla_prehistorica",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_isla_prehistorica",
+  "rewardHours": 24,
+  "title": {
+    "es": "Isla Prehistórica",
+    "en": "Prehistoric Island"
+  },
+  "subtitle": {
+    "es": "Dinosaurios, volcanes y un portón que mejor no abrir, con luz y clima reales",
+    "en": "Dinosaurs, volcanoes and a gate best left closed, with live light & weather"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "valle_saurios",
+      "title": {
+        "es": "Valle de los Saurios",
+        "en": "Valley of the Saurians"
+      },
+      "heroX": 0.45,
+      "freeSample": true,
+      "sky": {
+        "night": [
+          "#07131c",
+          "#16323a"
+        ],
+        "dawn": [
+          "#3b3a66",
+          "#f2a072"
+        ],
+        "day": [
+          "#4a9ad0",
+          "#c6e8e4"
+        ],
+        "dusk": [
+          "#3a2a58",
+          "#ee8a5a"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 30,
+        "color": "#d8ff8a",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/valle_saurios_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/valle_saurios_far_night.png"
+        },
+        {
+          "src": "layers/valle_saurios_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/valle_saurios_mid_night.png"
+        },
+        {
+          "src": "layers/valle_saurios_near.png",
+          "depth": 0.95,
+          "sway": 1.3,
+          "nightSrc": "layers/valle_saurios_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "gran_porton",
+      "title": {
+        "es": "El Gran Portón",
+        "en": "The Great Gate"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#06110f",
+          "#14302a"
+        ],
+        "dawn": [
+          "#34385e",
+          "#e8a07a"
+        ],
+        "day": [
+          "#5aa2c8",
+          "#d2ecdc"
+        ],
+        "dusk": [
+          "#33264e",
+          "#e47e58"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 34,
+        "color": "#ffe27a",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/gran_porton_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/gran_porton_far_night.png"
+        },
+        {
+          "src": "layers/gran_porton_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/gran_porton_mid_night.png"
+        },
+        {
+          "src": "layers/gran_porton_near.png",
+          "depth": 0.95,
+          "sway": 1.3,
+          "nightSrc": "layers/gran_porton_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "laguna_pterosaurios",
+      "title": {
+        "es": "Laguna de Pterosaurios",
+        "en": "Pterosaur Lagoon"
+      },
+      "heroX": 0.42,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#061420",
+          "#123444"
+        ],
+        "dawn": [
+          "#38406a",
+          "#f0a87e"
+        ],
+        "day": [
+          "#3e94cc",
+          "#bfe6ee"
+        ],
+        "dusk": [
+          "#2e2a5a",
+          "#ec8c66"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 22,
+        "color": "#e6f6ff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/laguna_pterosaurios_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/laguna_pterosaurios_far_night.png"
+        },
+        {
+          "src": "layers/laguna_pterosaurios_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/laguna_pterosaurios_mid_night.png"
+        },
+        {
+          "src": "layers/laguna_pterosaurios_near.png",
+          "depth": 0.95,
+          "sway": 1.3,
+          "nightSrc": "layers/laguna_pterosaurios_near_night.png"
+        }
+      ]
+    }
+  ]
+}

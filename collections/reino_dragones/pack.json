@@ -1,0 +1,184 @@
+{
+  "id": "reino_dragones",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_reino_dragones",
+  "rewardHours": 24,
+  "title": {
+    "es": "Reino de Dragones",
+    "en": "Dragon Realm"
+  },
+  "subtitle": {
+    "es": "Castillos, volcanes y bosques encantados donde vuelan dragones",
+    "en": "Castles, volcanoes and enchanted woods where dragons fly"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "castillo_dragon",
+      "title": {
+        "es": "Castillo del Dragón",
+        "en": "Dragon Castle"
+      },
+      "heroX": 0.55,
+      "freeSample": true,
+      "sky": {
+        "night": [
+          "#0a0820",
+          "#241c48"
+        ],
+        "dawn": [
+          "#463466",
+          "#f09a86"
+        ],
+        "day": [
+          "#6a8ed0",
+          "#d8d8f0"
+        ],
+        "dusk": [
+          "#3c2458",
+          "#e6787a"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 24,
+        "color": "#ffd27a",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/castillo_dragon_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/castillo_dragon_far_night.png"
+        },
+        {
+          "src": "layers/castillo_dragon_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/castillo_dragon_mid_night.png"
+        },
+        {
+          "src": "layers/castillo_dragon_near.png",
+          "depth": 0.95,
+          "sway": 0.7,
+          "nightSrc": "layers/castillo_dragon_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "nido_volcan",
+      "title": {
+        "es": "Nido en el Volcán",
+        "en": "Volcano Nest"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#120610",
+          "#34121c"
+        ],
+        "dawn": [
+          "#4a2238",
+          "#f08a5a"
+        ],
+        "day": [
+          "#8a6a78",
+          "#e0b494"
+        ],
+        "dusk": [
+          "#42182c",
+          "#f0703c"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": false
+      },
+      "particles": {
+        "type": "dust",
+        "count": 46,
+        "color": "#ffa04a",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/nido_volcan_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/nido_volcan_far_night.png"
+        },
+        {
+          "src": "layers/nido_volcan_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/nido_volcan_mid_night.png"
+        },
+        {
+          "src": "layers/nido_volcan_near.png",
+          "depth": 0.95,
+          "nightSrc": "layers/nido_volcan_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "bosque_encantado",
+      "title": {
+        "es": "Bosque Encantado",
+        "en": "Enchanted Forest"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#080a22",
+          "#1e1e4a"
+        ],
+        "dawn": [
+          "#3e3468",
+          "#e8a0b4"
+        ],
+        "day": [
+          "#6a98c8",
+          "#d4e4ee"
+        ],
+        "dusk": [
+          "#36265a",
+          "#d880a0"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 44,
+        "color": "#a8ffe0",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/bosque_encantado_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/bosque_encantado_far_night.png"
+        },
+        {
+          "src": "layers/bosque_encantado_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/bosque_encantado_mid_night.png"
+        },
+        {
+          "src": "layers/bosque_encantado_near.png",
+          "depth": 0.95,
+          "nightSrc": "layers/bosque_encantado_near_night.png",
+          "sway": 1.3
+        }
+      ]
+    }
+  ]
+}

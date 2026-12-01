@@ -1,0 +1,184 @@
+{
+  "id": "era_glacial",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_era_glacial",
+  "rewardHours": 24,
+  "title": {
+    "es": "Era Glacial",
+    "en": "Glacial Era"
+  },
+  "subtitle": {
+    "es": "Mamuts, cuevas con fogata y auroras sobre el hielo",
+    "en": "Mammoths, firelit caves and auroras over the ice"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "manada_mamuts",
+      "title": {
+        "es": "Manada de Mamuts",
+        "en": "Mammoth Herd"
+      },
+      "heroX": 0.42,
+      "freeSample": true,
+      "sky": {
+        "night": [
+          "#070c20",
+          "#1a2648"
+        ],
+        "dawn": [
+          "#3c3a6e",
+          "#f2b09a"
+        ],
+        "day": [
+          "#5a9ad8",
+          "#d6ecfa"
+        ],
+        "dusk": [
+          "#34305e",
+          "#e89a8a"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 40,
+        "color": "#ffffff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/manada_mamuts_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/manada_mamuts_far_night.png"
+        },
+        {
+          "src": "layers/manada_mamuts_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/manada_mamuts_mid_night.png"
+        },
+        {
+          "src": "layers/manada_mamuts_near.png",
+          "depth": 0.95,
+          "sway": 0.7,
+          "nightSrc": "layers/manada_mamuts_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "fogata_cueva",
+      "title": {
+        "es": "Fogata en la Cueva",
+        "en": "Cave Campfire"
+      },
+      "heroX": 0.5,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#080c22",
+          "#1c2650"
+        ],
+        "dawn": [
+          "#40386a",
+          "#f4a888"
+        ],
+        "day": [
+          "#5c9cd6",
+          "#d0e8f8"
+        ],
+        "dusk": [
+          "#382c5c",
+          "#ea8c70"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 26,
+        "color": "#ffb46a",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/fogata_cueva_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/fogata_cueva_far_night.png"
+        },
+        {
+          "src": "layers/fogata_cueva_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/fogata_cueva_mid_night.png"
+        },
+        {
+          "src": "layers/fogata_cueva_near.png",
+          "depth": 0.95,
+          "nightSrc": "layers/fogata_cueva_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "aurora_glaciar",
+      "title": {
+        "es": "Aurora sobre el Glaciar",
+        "en": "Aurora over the Glacier"
+      },
+      "heroX": 0.6,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#03081a",
+          "#0c2038"
+        ],
+        "dawn": [
+          "#2c3466",
+          "#e6a6a0"
+        ],
+        "day": [
+          "#4e8ed0",
+          "#cfe6f8"
+        ],
+        "dusk": [
+          "#2a2a5c",
+          "#d88a8c"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "dust",
+        "count": 36,
+        "color": "#f2f8ff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/aurora_glaciar_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/aurora_glaciar_far_night.png"
+        },
+        {
+          "src": "layers/aurora_glaciar_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/aurora_glaciar_mid_night.png"
+        },
+        {
+          "src": "layers/aurora_glaciar_near.png",
+          "depth": 0.95,
+          "sway": 0.7,
+          "nightSrc": "layers/aurora_glaciar_near_night.png"
+        }
+      ]
+    }
+  ]
+}
