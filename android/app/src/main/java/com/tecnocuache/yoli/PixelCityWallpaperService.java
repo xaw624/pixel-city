@@ -74,6 +74,33 @@ public class PixelCityWallpaperService extends WallpaperService {
             }
         };
 
+        // Rotación entre favoritos: la decide Prefs.favoritePickKey; aquí solo se revisa cada minuto
+        // (mientras el fondo se ve) si ya toca otro y se empuja la configuración.
+        private String lastFavKey = null;
+        private final Runnable favRotateTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!visible) return;
+                checkFavoriteRotation();
+                mainHandler.postDelayed(this, 60_000L);
+            }
+        };
+
+        private void checkFavoriteRotation() {
+            boolean useLock = currentIsLock && Prefs.isLockCustom(PixelCityWallpaperService.this);
+            String key = Prefs.favoritePickKey(PixelCityWallpaperService.this, useLock);
+            if (key == null) {
+                lastFavKey = null;
+                return;
+            }
+            if (key.equals(lastFavKey)) return;
+            boolean first = lastFavKey == null;
+            lastFavKey = key;
+            if (!first) {
+                evalJs("window.applyConfig && applyConfig(" + Prefs.toJson(PixelCityWallpaperService.this, currentIsLock) + ")");
+            }
+        }
+
         private final BroadcastReceiver lockReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -271,6 +298,12 @@ public class PixelCityWallpaperService extends WallpaperService {
                 currentIsLock = lockedNow;
             }
             scheduleKeyguardWatch();
+            mainHandler.removeCallbacks(favRotateTick);
+            if (vis) {
+                // Al volver a verse, empuja de inmediato si el favorito cambió mientras no se veía.
+                if (lastFavKey != null) checkFavoriteRotation();
+                mainHandler.post(favRotateTick);
+            }
             if (vis && softwareFallback) {
                 mainHandler.removeCallbacks(softwareDrawRunnable);
                 mainHandler.post(softwareDrawRunnable);

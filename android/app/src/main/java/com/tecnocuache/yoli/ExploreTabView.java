@@ -26,6 +26,8 @@ import android.widget.TextView;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -60,6 +62,8 @@ public final class ExploreTabView {
         void onExploreScenePicked(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene);
         // Botón del estado vacío de Favoritos.
         void onRequestExplore();
+        // "Ver todo" de la fila de favoritos.
+        void onRequestFavorites();
     }
 
     // ---------- Filtros ----------
@@ -158,6 +162,7 @@ public final class ExploreTabView {
     private final LinearLayout themeRow;
     private final HorizontalScrollView themeScroll;
     private final TextView countLabel;
+    private final LinearLayout sections;
     private final LinearLayout grid;
     private final LinearLayout emptyBox;
     private final TextView emptyText;
@@ -263,6 +268,11 @@ public final class ExploreTabView {
         }
 
         // 3. Conteo de resultados.
+        // 3. Secciones (solo sin búsqueda ni filtros): destacado y filas horizontales.
+        sections = new LinearLayout(act);
+        sections.setOrientation(LinearLayout.VERTICAL);
+        root.addView(sections, matchWrap(0, 0, 0, 0));
+
         countLabel = new TextView(act);
         countLabel.setTextColor(COL_MUTED);
         countLabel.setTextSize(12.5f);
@@ -512,8 +522,11 @@ public final class ExploreTabView {
         for (Entry e : entries) if (matches(e, words)) hits.add(e);
 
         String q = query.trim();
+        boolean sectionsShown = renderSections();
         if (!q.isEmpty()) {
             countLabel.setText(act.getResources().getQuantityString(R.plurals.explore_results_for, hits.size(), hits.size(), q));
+        } else if (sectionsShown) {
+            countLabel.setText(act.getString(R.string.explore_all_title, hits.size()));
         } else {
             countLabel.setText(act.getResources().getQuantityString(R.plurals.explore_count, hits.size(), hits.size()));
         }
@@ -547,6 +560,185 @@ public final class ExploreTabView {
             }
             grid.addView(row, matchWrap(0, 0, 0, 0));
         }
+    }
+
+    // ---------- Secciones ----------
+
+    private boolean renderSections() {
+        sections.removeAllViews();
+        boolean show = !favoritesMode && query.trim().isEmpty() && F_ALL.equals(statusFilter)
+            && themeFilter == null && !entries.isEmpty();
+        sections.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return false;
+
+        Calendar cal = Calendar.getInstance();
+        int dayOfYear = cal.get(Calendar.DAY_OF_YEAR);
+        String activeKey = host.getActiveHomeSceneKey();
+
+        // Destacado: colección con insignia "Destacado" (si hay varias, una por día).
+        Entry hero = featuredEntry(dayOfYear);
+        if (hero != null) sections.addView(buildHero(hero), matchWrap(0, 0, 0, dp(20)));
+
+        // Para esta hora: de noche, escenas nocturnas; de día, las demás. Cambia el orden cada día.
+        int h = cal.get(Calendar.HOUR_OF_DAY);
+        final boolean night = h >= 19 || h < 6;
+        List<Entry> timely = new ArrayList<Entry>();
+        for (Entry e : entries) if (e.tags.contains("night") == night) timely.add(e);
+        if (!timely.isEmpty()) Collections.rotate(timely, -(dayOfYear % timely.size()));
+        addRow(act.getString(night ? R.string.explore_row_night : R.string.explore_row_day), timely, activeKey,
+            night ? new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    themeFilter = "night";
+                    renderChips();
+                    renderGrid();
+                }
+            } : null);
+
+        // Tus favoritos.
+        Map<String, Entry> byKey = new HashMap<String, Entry>();
+        for (Entry e : entries) byKey.put(e.scene.getFullKey(), e);
+        List<Entry> favs = new ArrayList<Entry>();
+        for (String k : Favorites.list(act)) {
+            Entry e = byKey.get(k);
+            if (e != null) favs.add(e);
+        }
+        addRow(act.getString(R.string.explore_row_favorites), favs, activeKey, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.onRequestFavorites();
+            }
+        });
+
+        // Nuevos y gratis.
+        List<Entry> fresh = new ArrayList<Entry>();
+        List<Entry> free = new ArrayList<Entry>();
+        for (Entry e : entries) {
+            if (isNew(e.col)) fresh.add(e);
+            if (e.col.isFree() || e.scene.freeSample) free.add(e);
+        }
+        addRow(act.getString(R.string.explore_row_new), fresh, activeKey, statusLink(F_NEW));
+        addRow(act.getString(R.string.explore_row_free), free, activeKey, statusLink(F_FREE));
+        return true;
+    }
+
+    private View.OnClickListener statusLink(final String status) {
+        return new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                statusFilter = status;
+                renderChips();
+                renderGrid();
+            }
+        };
+    }
+
+    private Entry featuredEntry(int dayOfYear) {
+        List<CatalogModels.CollectionInfo> featured = new ArrayList<CatalogModels.CollectionInfo>();
+        for (Entry e : entries) {
+            String b = normalize(e.col.badgeEs + " " + e.col.badgeEn);
+            if ((b.contains("destac") || b.contains("featur")) && !featured.contains(e.col)) featured.add(e.col);
+        }
+        if (featured.isEmpty()) {
+            for (Entry e : entries) if (isNew(e.col) && !featured.contains(e.col)) featured.add(e.col);
+        }
+        if (featured.isEmpty()) return null;
+        CatalogModels.CollectionInfo c = featured.get(dayOfYear % featured.size());
+        for (Entry e : entries) if (e.col == c) return e;
+        return null;
+    }
+
+    private View buildHero(final Entry e) {
+        RatioFrame card = new RatioFrame(act, 0.5625f);
+        card.setBackgroundColor(0xFF0B1030);
+        clipRounded(card, dp(18));
+        card.setClickable(true);
+        card.setForeground(act.getDrawable(android.R.drawable.list_selector_background));
+
+        HeroImageView img = new HeroImageView(act, e.scene.heroX);
+        img.setBackgroundColor(0xFF0B1030);
+        CatalogRepository.loadSceneThumbInto(act, img, e.col, e.scene);
+        card.addView(img, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        View scrim = new View(act);
+        scrim.setBackground(new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0x000B1030, 0xE60B1030 }));
+        card.addView(scrim, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(110), Gravity.BOTTOM));
+
+        LinearLayout texts = new LinearLayout(act);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(14), 0, dp(14), dp(12));
+        TextView pill = makeBadge(act.getString(R.string.explore_featured), COL_INK, COL_GOLD);
+        texts.addView(pill, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView title = new TextView(act);
+        title.setText(e.col.getTitle(act));
+        title.setTextColor(COL_TEXT);
+        title.setTextSize(21);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        texts.addView(title, matchWrap(0, dp(6), 0, 0));
+        String subText = e.col.getSubtitle(act);
+        if (subText != null && !subText.isEmpty()) {
+            TextView sub = new TextView(act);
+            sub.setText(subText);
+            sub.setTextColor(COL_MUTED);
+            sub.setTextSize(12.5f);
+            sub.setMaxLines(2);
+            texts.addView(sub, matchWrap(0, dp(2), 0, 0));
+        }
+        card.addView(texts, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        card.setContentDescription(act.getString(R.string.explore_featured) + ": " + e.col.getTitle(act));
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideKeyboard();
+                host.onExploreScenePicked(e.col, e.scene);
+            }
+        });
+        return card;
+    }
+
+    private void addRow(String title, List<Entry> list, String activeKey, @androidx.annotation.Nullable View.OnClickListener seeAll) {
+        if (list.isEmpty()) return;
+        LinearLayout header = new LinearLayout(act);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = new TextView(act);
+        t.setText(title);
+        t.setTextColor(COL_TEXT);
+        t.setTextSize(16);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (seeAll != null) {
+            TextView more = new TextView(act);
+            more.setText(R.string.explore_see_all);
+            more.setTextColor(COL_GOLD);
+            more.setTextSize(13);
+            more.setTypeface(Typeface.DEFAULT_BOLD);
+            more.setPadding(dp(8), dp(6), 0, dp(6));
+            more.setClickable(true);
+            more.setOnClickListener(seeAll);
+            header.addView(more);
+        }
+        sections.addView(header, matchWrap(dp(2), 0, 0, dp(8)));
+
+        HorizontalScrollView hs = new HorizontalScrollView(act);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(act);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int n = Math.min(10, list.size());
+        for (int i = 0; i < n; i++) {
+            Entry e = list.get(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(118), ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, i < n - 1 ? dp(10) : 0, 0);
+            row.addView(buildCard(e, e.scene.getFullKey().equals(activeKey)), lp);
+        }
+        hs.addView(row);
+        sections.addView(hs, matchWrap(0, 0, 0, dp(20)));
     }
 
     private View buildCard(final Entry e, boolean active) {

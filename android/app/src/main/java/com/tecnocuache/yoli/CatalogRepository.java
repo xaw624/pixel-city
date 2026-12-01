@@ -148,7 +148,10 @@ public final class CatalogRepository {
             return;
         }
 
+        // Mientras carga: el recurso de respaldo, o nada (se ve el color de fondo de la vista).
+        // Las miniaturas de escenas usan nada para no mostrar otra escena por un instante.
         if (fallbackRes != 0) target.setImageResource(fallbackRes);
+        else target.setImageDrawable(null);
 
         final Context appCtx = ctx.getApplicationContext();
         IO_EXEC.execute(new Runnable() {
@@ -219,6 +222,7 @@ public final class CatalogRepository {
                     target.setImageBitmap(mem);
                     return;
                 }
+                target.setImageDrawable(null);
                 final File f = localThumb;
                 IO_EXEC.execute(new Runnable() {
                     @Override
@@ -238,7 +242,12 @@ public final class CatalogRepository {
                 return;
             }
         }
-        loadImageInto(ctx, target, scene.thumbUrl, R.drawable.scene_city);
+        if (scene.thumbUrl.trim().isEmpty()) {
+            target.setTag(null);
+            target.setImageResource(R.drawable.scene_city);
+            return;
+        }
+        loadImageInto(ctx, target, scene.thumbUrl, 0);
     }
 
     private static void deliver(@Nullable final SyncCallback cb, final CatalogModels.CatalogData data,

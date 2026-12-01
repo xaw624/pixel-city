@@ -262,4 +262,23 @@
     <string name="toast_applied_home">“%1$s” set on your home screen</string>
     <string name="toast_applied_lock">“%1$s” set on your lock screen</string>
     <string name="toast_applied_both">“%1$s” set on home and lock screens</string>
+    <!-- Secciones de Explorar, fondo actual y rotación entre favoritos -->
+    <string name="explore_featured">FEATURED</string>
+    <string name="explore_row_night">For tonight</string>
+    <string name="explore_row_day">For today</string>
+    <string name="explore_row_favorites">Your favorites</string>
+    <string name="explore_row_new">New</string>
+    <string name="explore_row_free">Free</string>
+    <string name="explore_see_all">See all ›</string>
+    <string name="explore_all_title">All wallpapers · %1$d</string>
+    <string name="current_wallpaper_label">YOUR WALLPAPER</string>
+    <string name="btn_change_wallpaper">Change wallpaper</string>
+    <string name="current_rotating">Changes: %1$s · %2$s</string>
+    <string name="label_rotate_source">Rotate between</string>
+    <string name="rot_source_collection">This collection</string>
+    <string name="rot_source_favorites">My favorites</string>
+    <string name="fav_rotate_title">Rotate your favorites</string>
+    <string name="fav_rotate_sub">Your home screen changes on its own between your ♥</string>
+    <string name="toast_fav_rotate_on">Your wallpaper will rotate between your favorites (%1$s)</string>
+    <string name="toast_fav_rotate_need">Mark at least 2 downloaded wallpapers with ♥ to rotate them</string>
 </resources>
