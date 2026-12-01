@@ -2009,4 +2009,47 @@
         life: drawAuroraGlaciarLife,
         poke: pokeAuroraGlaciar
     };
+
+    // ---------- animales de distintos tamaños ----------
+    // Envuelve el dibujo de una criatura para pintarla a escala c.sc (vecino más cercano, sin
+    // suavizado): misma figura, otro tamaño. Si la criatura no trae c.sc se le asigna uno al azar
+    // entre lo y hi la primera vez que se dibuja; kid es la probabilidad de que sea una cría (~0.6).
+    // No toca la semilla. Sin lienzo auxiliar (p. ej. fuera del navegador) se dibuja a tamaño normal.
+    var SZ_W = 200, SZ_H = 160, SZ_X = 100, SZ_Y = 136, szCanvas;
+    function sizedCritter(fn, lo, hi, kid) {
+        if (!fn || fn.sized) return fn;
+        var g = function (ctx, c, P, t) {
+            if (c.sc === undefined) c.sc = kid && Math.random() < kid ? 0.6 + Math.random() * 0.1 : lo + Math.random() * (hi - lo);
+            var s = c.sc;
+            if (Math.abs(s - 1) < 0.04) { fn(ctx, c, P, t); return; }
+            if (szCanvas === undefined) {
+                szCanvas = null;
+                try {
+                    if (typeof document !== "undefined" && document.createElement) {
+                        var cv = document.createElement("canvas");
+                        cv.width = SZ_W; cv.height = SZ_H;
+                        if (cv.getContext && cv.getContext("2d")) szCanvas = cv;
+                    }
+                } catch (e) { }
+            }
+            if (!szCanvas) { fn(ctx, c, P, t); return; }
+            var sx = szCanvas.getContext("2d"), cx = Math.round(c.x), cy = Math.round(c.y);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            sx.clearRect(0, 0, SZ_W, SZ_H);
+            sx.translate(SZ_X - cx, SZ_Y - cy);
+            fn(sx, c, P, t);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            var smooth = ctx.imageSmoothingEnabled;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(szCanvas, 0, 0, SZ_W, SZ_H, cx - Math.round(SZ_X * s), cy - Math.round(SZ_Y * s),
+                Math.round(SZ_W * s), Math.round(SZ_H * s));
+            ctx.imageSmoothingEnabled = smooth;
+        };
+        g.sized = true;
+        return g;
+    }
+
+    // Tamaños variados (ver sizedCritter).
+    CRITTERS.eg_wolf = sizedCritter(CRITTERS.eg_wolf, 0.85, 1.15, 0);
+    CRITTERS.eg_hare = sizedCritter(CRITTERS.eg_hare, 0.8, 1.2, 0);
 })();

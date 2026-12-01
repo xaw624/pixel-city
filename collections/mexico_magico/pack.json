@@ -2,7 +2,7 @@
   "id": "mexico_magico",
   "engine": "pixel-city",
   "minEngineVersion": 2,
-  "packVersion": 4,
+  "packVersion": 5,
   "access": "free",
   "sku": "pack_mexico_magico",
   "rewardHours": 24,

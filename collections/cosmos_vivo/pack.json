@@ -2,7 +2,7 @@
   "id": "cosmos_vivo",
   "engine": "pixel-city",
   "minEngineVersion": 2,
-  "packVersion": 4,
+  "packVersion": 5,
   "access": "free",
   "sku": "pack_cosmos_vivo",
   "rewardHours": 24,

@@ -352,6 +352,10 @@
         if (mx < 6) mx = Math.round(W * 0.85);
         w.moons = [{ x: mx, y: w.sat.y - Math.round(r * 0.75), r: Math.max(2, Math.round(r * 0.11)), col: [220, 160, 90], haze: true },
             { x: clamp(w.hero - Math.round(r * 2.6), 4, W - 4), y: w.sat.y + Math.round(r * 0.55), r: 1.5, col: [200, 200, 212] }];
+        // Las lunas orbitan a Saturno (capa ambiental): semiejes, periodo en segundos y fase inicial.
+        w.moons[0].orb = { a: r * 2.9, b: r * 0.85, per: 420, ph: mx > w.hero ? -0.25 : Math.PI + 0.25 };
+        w.moons[1].orb = { a: r * 2.3, b: r * 0.65, per: 250, ph: Math.PI - 0.5 };
+        w.sat.x0 = w.sat.x; w.sat.y0 = w.sat.y; w.sat.tilt0 = w.sat.tilt;
 
         w.ridgeFar = makeRidge(R, W, w.yH, H * 0.2, H * 0.08, Math.round(W / 140) + 2, 0.9, 3);
         w.ridge = makeRidge(R, W, w.yH, H * 0.12, H * 0.035, Math.round(W / 70) + 2, 0.7, 2.5);
@@ -606,14 +610,13 @@
         drawStars(ctx, w, P, 0.6 + 0.4 * nk);
         var sun = satSun(w, hour);
         if (sun) drawSmallSun(ctx, sun);
+        // Saturno deriva despacio por el cielo y su anillo se inclina un poco (ciclo de ~1.5 h).
+        var S = w.sat;
+        S.x = S.x0 + Math.round(Math.sin(t / 850) * S.r * 0.35);
+        S.y = S.y0 + Math.round(Math.sin(t / 1300 + 1) * S.r * 0.12);
+        S.tilt = S.tilt0 + Math.sin(t / 1100) * 0.06;
         drawRinged(ctx, w, P);
-        var L = sunDir(hour);
-        for (i = 0; i < w.moons.length; i++) {
-            var m = w.moons[i];
-            if (m.haze) { ctx.globalAlpha = 0.3; disc(ctx, m.x, m.y, m.r + 1, css(mix(m.col, [255, 220, 170], 0.3))); ctx.globalAlpha = 1; }
-            disc(ctx, m.x, m.y, m.r, css(mul(m.col, 0.35)));
-            disc(ctx, m.x + Math.round(L[0] * m.r * 0.5), m.y, Math.max(1, m.r - 0.5), css(m.col));
-        }
+        // (Las lunas van en drawSatMoons, capa ambiental.)
         drawIceRidge(ctx, w, P, w.ridgeFar, 0, sun);
         drawIceRidge(ctx, w, P, w.ridge, 1, sun);
 
@@ -816,9 +819,28 @@
     }
 
     // Capa ambiental (4 fps): luces de la base, antenas que giran, escarcha que destella, estrellas.
+    // Lunas de Saturno en órbita inclinada como el anillo; detrás del planeta no se ven y bajo la
+    // silueta de los riscos tampoco.
+    function drawSatMoons(ctx, w, P, t) {
+        var S = w.sat, L = sunDir(P.hour), ct = Math.cos(S.tilt), st = Math.sin(S.tilt);
+        for (var i = 0; i < w.moons.length; i++) {
+            var m = w.moons[i], o = m.orb, th = o.ph + t * Math.PI * 2 / o.per;
+            var ox = o.a * Math.cos(th), oy = o.b * Math.sin(th);
+            var x = Math.round(S.x + ox * ct - oy * st), y = Math.round(S.y + ox * st + oy * ct);
+            var dx = x - S.x, dy = y - S.y;
+            if (Math.sin(th) < 0 && dx * dx + dy * dy < (S.r + m.r) * (S.r + m.r)) continue;
+            if (x < -4 || x > w.W + 4 || y >= w.sky[clamp(x, 0, w.W - 1)] - m.r) continue;
+            m.x = x; m.y = y;
+            if (m.haze) { ctx.globalAlpha = 0.3; disc(ctx, x, y, m.r + 1, css(mix(m.col, [255, 220, 170], 0.3))); ctx.globalAlpha = 1; }
+            disc(ctx, x, y, m.r, css(mul(m.col, 0.35)));
+            disc(ctx, x + Math.round(L[0] * m.r * 0.5), y, Math.max(1, m.r - 0.5), css(m.col));
+        }
+    }
+
     function drawSaturnoAmbient(ctx, w, P, t) {
         var i, nk = nightK(P), tick = Math.floor(t * 4), blink = w.cvBlink > 0, L = w.lander;
         twinkle(ctx, w, t, 0.5 + 0.5 * nk);
+        drawSatMoons(ctx, w, P, t);
         if (nk < 0.5) {
             // Destellos de escarcha al sol.
             for (i = 0; i < 18; i++) {
@@ -1584,8 +1606,15 @@
         ell(ctx, g.x, g.y, 2, 1, "#fff6dc");
 
         // Dos lunas sombreadas por el Sol.
+        // Las lunas derivan despacio por el cielo (ciclos de ~50 min); van detrás de las montañas.
         var L = sunDir(hour);
-        for (i = 0; i < w.moons.length; i++) drawShadedMoon(ctx, w.moons[i], L);
+        for (i = 0; i < w.moons.length; i++) {
+            var mn = w.moons[i];
+            if (mn.x0 === undefined) { mn.x0 = mn.x; mn.y0 = mn.y; }
+            mn.x = mn.x0 + Math.round(Math.sin(t / (480 + i * 170) + i * 2) * W * 0.06);
+            mn.y = mn.y0 + Math.round(Math.cos(t / (520 + i * 130) + i) * H * 0.025);
+            drawShadedMoon(ctx, mn, L);
+        }
 
         // Montañas de cristal y cristales gigantes.
         drawCrystalRidge(ctx, w, P, w.ridgeFar, 0);

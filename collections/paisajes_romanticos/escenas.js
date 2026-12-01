@@ -249,24 +249,40 @@
         for (var i = 0; i <= n; i++) ctx.fillRect(Math.round(x0 + dx * i / n), Math.round(y0 + dy * i / n), s, s);
     }
 
+    // Gesto de una pareja sentada (se dibuja en la capa ambiental): 0 mirando al frente,
+    // 1 ella recarga la cabeza en su hombro, 2 él voltea a verla, 3 ella señala el cielo, 4 beso.
+    // Cambia cada pocos segundos; tocar a la pareja (o soltar un corazón) fuerza el beso.
+    function coupleGesture(seed, t, kiss) {
+        if (kiss > 0) return 4;
+        var g = hash2(seed, Math.floor(t / 4 + seed * 0.37));
+        return g < 0.42 ? 0 : g < 0.64 ? 1 : g < 0.8 ? 2 : g < 0.9 ? 3 : 4;
+    }
+    function tickKiss(o, dt) { if (o && o.kiss > 0) o.kiss = Math.max(0, o.kiss - dt); }
+
     // Pareja sentada de espaldas mirando el paisaje, muy junta (con el brazo sobre el hombro).
-    function drawBackCouple(ctx, x, y, a, b, P) {
+    function drawBackCouple(ctx, x, y, a, b, P, g) {
         var topA = C(a.top, P), hairA = C(a.hair, P), skinA = C(a.skin, P);
         var topB = C(b.top, P), hairB = C(b.hair, P), skinB = C(b.skin, P);
         var topAD = css(mul(lit(a.top, P), 0.78)), topBL = css(mix(lit(b.top, P), [255, 255, 255], 0.16));
+        var ax = g === 4 ? 1 : 0, bx = g === 1 || g === 4 ? -1 : 0, by = g === 1 ? 1 : 0;
         // Él a la izquierda.
         rect(ctx, x - 5, y - 6, 4, 6, topA);
         rect(ctx, x - 2, y - 5, 1, 5, topAD);
-        rect(ctx, x - 4, y - 9, 3, 3, hairA);
-        rect(ctx, x - 3, y - 7, 1, 1, skinA);
+        rect(ctx, x - 4 + ax, y - 9, 3, 3, hairA);
+        rect(ctx, x - 3 + ax + (g === 2 || g === 4 ? 1 : 0), y - 7 - (g === 2 ? 1 : 0), 1, 1, skinA);
         // Ella a la derecha, cabeza ligeramente inclinada hacia él.
         rect(ctx, x, y - 5, 4, 5, topB);
         rect(ctx, x, y - 5, 1, 5, topBL);
-        rect(ctx, x, y - 8, 3, 3, hairB);
-        rect(ctx, x + 2, y - 7, 1, 4, hairB);      // cabello largo
-        rect(ctx, x + 1, y - 6, 1, 1, skinB);
+        rect(ctx, x + bx, y - 8 + by, 3, 3, hairB);
+        rect(ctx, x + 2 + bx, y - 7 + by, 1, 4 - by, hairB);      // cabello largo
+        rect(ctx, x + 1 + bx, y - 6 + by, 1, 1, skinB);
         // Brazo de él sobre el hombro de ella.
         rect(ctx, x - 1, y - 5, 3, 1, topA);
+        if (g === 3) {
+            // Ella señala algo en el cielo.
+            rect(ctx, x + 4, y - 8, 1, 3, topB);
+            rect(ctx, x + 5, y - 10, 1, 2, skinB);
+        }
     }
 
     // Luciérnagas románticas de noche templada (si no nieva ni llueve).
@@ -819,13 +835,39 @@
         }
     }
 
-    function drawSeated(ctx, x, y, dir, c, P) {
+    function drawSeated(ctx, x, y, dir, c, P, g) {
         // Persona sentada de 5×9 vista de lado; (x, y) es el piso bajo la silla.
+        // g: 0 quieta, 1 da un trago, 2 se inclina hacia la mesa, 3 ríe echando la cabeza atrás.
         var skin = C(c.skin, P), hair = C(c.hair, P), top = C(c.top, P), leg = C([50, 52, 70], P);
         function px(cx, r, ww, hh, col) { rect(ctx, dir > 0 ? x + cx : x - cx - ww + 1, y - r, ww, hh, col); }
-        px(0, 10, 3, 1, hair); px(0, 9, 1, 2, hair); px(1, 9, 2, 2, skin);
-        px(0, 7, 3, 4, top); px(2, 5, 2, 1, top); px(3, 5, 1, 1, skin);
+        var hx = g === 2 ? 1 : g === 3 ? -1 : 0, hy = g === 2 ? -1 : 0;
+        px(0 + hx, 10 + hy, 3, 1, hair); px(0 + hx, 9 + hy, 1, 2, hair); px(1 + hx, 9 + hy, 2, 2, skin);
+        px(0, 7, 3, 4, top);
+        if (g === 1) { px(3, 7, 1, 2, top); px(3, 8, 1, 1, skin); px(4, 9, 1, 1, C([200, 60, 80], P)); }
+        else { px(2, 5, 2, 1, top); px(3, 5, 1, 1, skin); }
         px(0, 3, 3, 1, leg); px(2, 2, 1, 2, leg); px(2, 0, 2, 1, C([40, 36, 44], P));
+    }
+
+    // Parejas del café (capa ambiental): platican, brindan, se ríen.
+    function drawCafeCouples(ctx, w, P, t) {
+        var pr = w.pr, open = P.hour >= 8 && P.hour < 23.5 && P.rain < 0.3;
+        if (!open) return;
+        for (var i = 0; i < pr.cafes.length; i++) {
+            var c = pr.cafes[i], x = c.x, y = w.ground + 5;
+            if (!c.pair) continue;
+            var ga, gb;
+            if (c.kiss > 0) { ga = 2; gb = 2; }
+            else {
+                var h = hash2(i, Math.floor(t / 3 + i * 0.5));
+                ga = h < 0.5 ? 0 : h < 0.7 ? 1 : h < 0.85 ? 2 : 3;
+                h = hash2(i + 40, Math.floor(t / 3.5 + i * 0.3));
+                gb = h < 0.5 ? 0 : h < 0.7 ? 1 : h < 0.85 ? 2 : 3;
+            }
+            drawSeated(ctx, x - 6, y - 1, 1, c.a, P, ga);
+            drawSeated(ctx, x + 6, y - 1, -1, c.b, P, gb);
+            if (ga !== 1 && gb !== 1) rect(ctx, x - 1, y - 8, 1, 2, C([200, 60, 80], P));      // copa de vino
+            rect(ctx, x + 1, y - 7, 1, 1, C([240, 240, 240], P));
+        }
     }
 
     function drawCafe(ctx, w, c, P, open) {
@@ -836,12 +878,7 @@
         rect(ctx, x - 2, y, 5, 1, metal);
         rect(ctx, x - 8, y - 5, 1, 5, metal); rect(ctx, x - 8, y - 4, 3, 1, metal); rect(ctx, x - 6, y - 3, 1, 3, metal);
         rect(ctx, x + 8, y - 5, 1, 5, metal); rect(ctx, x + 6, y - 4, 3, 1, metal); rect(ctx, x + 6, y - 3, 1, 3, metal);
-        if (c.pair && open) {
-            drawSeated(ctx, x - 6, y - 1, 1, c.a, P);
-            drawSeated(ctx, x + 6, y - 1, -1, c.b, P);
-            rect(ctx, x - 1, y - 8, 1, 2, C([200, 60, 80], P));      // copa de vino
-            rect(ctx, x + 1, y - 7, 1, 1, C([240, 240, 240], P));
-        }
+        // La pareja sentada se dibuja en la capa ambiental (drawCafeCouples) para que se mueva.
         if (open && P.hour < 19.5) {
             var pc = lit(c.par, P), pcC = css(pc), pcD = css(mul(pc, 0.8));
             rect(ctx, x, y - 22, 1, 16, metal);
@@ -937,6 +974,7 @@
                 rect(ctx, c.x + 2, w.ground - 2, 1, 1, "#f0e8d8");
                 rect(ctx, c.x + 2, w.ground - 3 - (f < 0.3 ? 1 : 0), 1, 1, f < 0.6 ? "#ffd060" : "#ffa030");
             }
+        drawCafeCouples(ctx, w, P, t);
     }
 
     function drawPole(ctx, pl, P, t) {
@@ -948,6 +986,7 @@
 
     function stepCanal(w, dt, hour, P) {
         var R = Math.random, T = w.timers, W = w.W, pr = w.pr, i, p;
+        for (i = 0; i < pr.cafes.length; i++) tickKiss(pr.cafes[i], dt);
         var B = pr.bridge;
         // Góndolas y algún taxi acuático.
         var nG = 0;
@@ -1135,6 +1174,15 @@
                 g.dir = -g.dir; g.turn = 0.8;
                 if (g.couple) addFloater(w, g.x, g.y - 12);
                 return "gondola";
+            }
+        }
+        // Pareja del café: se acercan y sueltan un corazón.
+        for (i = 0; i < pr.cafes.length; i++) {
+            var cf = pr.cafes[i];
+            if (cf.pair && Math.abs(x - cf.x) < 11 && y > w.ground - 8 && y < w.ground + 7) {
+                cf.kiss = 2.5;
+                addFloater(w, cf.x, w.ground - 8);
+                return "couple";
             }
         }
         // Un palacio: se encienden (o apagan) sus ventanas.
@@ -1580,7 +1628,7 @@
         rect(ctx, bx - 9, B.y - 4, 19, 1, wdL);
         rect(ctx, bx - 7, B.y - 2, 2, 2, pilD);
         rect(ctx, bx + 6, B.y - 2, 2, 2, pilD);
-        drawBackCouple(ctx, bx, B.y - 3, B.pairA, B.pairB, P);
+        // (La pareja se dibuja en drawCerezosAmbient para que se mueva.)
         // Cable de la guirnalda de farolillos de papel.
         var G = pr.garland, wire = C([62, 50, 56], P);
         for (k = 0; k <= 40; k++) {
@@ -1732,6 +1780,9 @@
         var pr = w.pr, i, k;
         drawReflection(ctx, w, P, t, 0.82);
         if (pr.rcOk && pr.midCache) ctx.drawImage(pr.midCache, 0, 0);
+        // Pareja sentada en la banca del muelle.
+        var PB = pr.pier;
+        drawBackCouple(ctx, PB.benchX, PB.y - 3, PB.pairA, PB.pairB, P, coupleGesture(3, t, PB.kiss));
 
         // Guirnalda de farolillos de papel (chōchin) con suave balanceo y brillo nocturno.
         var G = pr.garland, on = P.night > 0.28 || pr.garlandBoost > 0;
@@ -1779,31 +1830,6 @@
             rect(ctx, wx - 2, wy, 5, 1, C([120, 82, 54], P));
             rect(ctx, wx - 1, wy - 3, 3, 3, wl.col);
             rect(ctx, wx, wy - 2, 1, 1, "#fff6d8");
-        }
-
-        // Carpas koi que saltan en el lago con ondas concéntricas.
-        if (P.rain < 0.35 && !P.snow) {
-            var cyc = Math.floor(t / 8), ph = t % 8;
-            if (ph < 2.2 && hash2(cyc, 81) < 0.72) {
-                var fx = Math.round(pr.pier.x1 + 10 + hash2(cyc, 82) * Math.max(20, w.W - pr.pier.x1 - 24));
-                var fy = Math.round(w.yW + 8 + hash2(cyc, 83) * Math.max(8, w.yP - w.yW - 14));
-                var ring = css(mix(pr.waterC, [255, 255, 255], 0.55));
-                if (ph < 0.65) {
-                    var a1 = ph / 0.65, hx = fx + Math.round((a1 - 0.5) * 7), hy = fy - Math.round(Math.sin(a1 * Math.PI) * 5);
-                    rect(ctx, hx - 1, hy, 3, 1, C([242, 128, 66], P));
-                    rect(ctx, hx, hy, 1, 1, C([252, 240, 224], P));
-                }
-                for (k = 0; k < 2; k++) {
-                    var rr = (ph - k * 0.4) * 5;
-                    if (rr <= 0) continue;
-                    ctx.globalAlpha = clamp(0.6 - rr / 14, 0, 1);
-                    rect(ctx, fx - Math.round(rr), fy, 2, 1, ring);
-                    rect(ctx, fx + Math.round(rr) - 1, fy, 2, 1, ring);
-                    rect(ctx, fx - Math.round(rr * 0.5), fy - 1, Math.round(rr) + 1, 1, ring);
-                    rect(ctx, fx - Math.round(rr * 0.5), fy + 1, Math.round(rr) + 1, 1, ring);
-                }
-                ctx.globalAlpha = 1;
-            }
         }
 
         // Ondas doradas al tocar el torii o la pagoda.
@@ -1878,6 +1904,7 @@
         // Brisa suave que oscila.
         pr.wind = 3.5 + Math.sin((w.tPr = (w.tPr || 0) + dt) * 0.25) * 2.5;
         if (pr.garlandBoost > 0) pr.garlandBoost -= dt;
+        tickKiss(pr.pier, dt);
         for (i = 0; i < pr.toros.length; i++) if (pr.toros[i].boost > 0) pr.toros[i].boost -= dt;
         for (i = pr.chimes.length - 1; i >= 0; i--) {
             pr.chimes[i].age += dt;
@@ -1995,7 +2022,7 @@
             }
         }
         // Corazón ocasional de la pareja sentada en la banca del muelle.
-        if (P.rain < 0.3 && R() < dt * 0.04) addFloater(w, pr.pier.benchX, pr.pier.y - 15);
+        if (P.rain < 0.3 && R() < dt * 0.04) { addFloater(w, pr.pier.benchX, pr.pier.y - 15); pr.pier.kiss = 2; }
 
         coupleHearts(w, dt);
         landPigeons(w, dt, P, 4);
@@ -2005,7 +2032,37 @@
         stepFloaters(w, dt);
     }
 
+    // Carpas koi que saltan en el lago con ondas concéntricas (capa de vida, 12 fps: a 4 fps el
+    // salto duraba dos cuadros).
+    function drawKoi(ctx, w, P, t) {
+        var pr = w.pr, k;
+        if (P.rain < 0.35 && !P.snow) {
+            var cyc = Math.floor(t / 8), ph = t % 8;
+            if (ph < 2.2 && hash2(cyc, 81) < 0.72) {
+                var fx = Math.round(pr.pier.x1 + 10 + hash2(cyc, 82) * Math.max(20, w.W - pr.pier.x1 - 24));
+                var fy = Math.round(w.yW + 8 + hash2(cyc, 83) * Math.max(8, w.yP - w.yW - 14));
+                var ring = css(mix(pr.waterC, [255, 255, 255], 0.55));
+                if (ph < 0.65) {
+                    var a1 = ph / 0.65, hx = fx + Math.round((a1 - 0.5) * 7), hy = fy - Math.round(Math.sin(a1 * Math.PI) * 5);
+                    rect(ctx, hx - 1, hy, 3, 1, C([242, 128, 66], P));
+                    rect(ctx, hx, hy, 1, 1, C([252, 240, 224], P));
+                }
+                for (k = 0; k < 2; k++) {
+                    var rr = (ph - k * 0.4) * 5;
+                    if (rr <= 0) continue;
+                    ctx.globalAlpha = clamp(0.6 - rr / 14, 0, 1);
+                    rect(ctx, fx - Math.round(rr), fy, 2, 1, ring);
+                    rect(ctx, fx + Math.round(rr) - 1, fy, 2, 1, ring);
+                    rect(ctx, fx - Math.round(rr * 0.5), fy - 1, Math.round(rr) + 1, 1, ring);
+                    rect(ctx, fx - Math.round(rr * 0.5), fy + 1, Math.round(rr) + 1, 1, ring);
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+    }
+
     function drawCerezosLife(ctx, w, P, t) {
+        drawKoi(ctx, w, P, t);
         drawPetals(ctx, w, P);
         drawFloaters(ctx, w, P);
     }
@@ -2034,17 +2091,18 @@
                 return "lantern";
             }
         }
+        // Banca de la pareja en el muelle (antes que la guirnalda, que cuelga encima).
+        if (Math.abs(x - pr.pier.benchX) < 11 && y >= pr.pier.y - 13 && y <= pr.pier.y + 1) {
+            addFloater(w, pr.pier.benchX, pr.pier.y - 15);
+            pr.pier.kiss = 2.5;
+            return "couple";
+        }
         // Guirnalda de farolillos de papel.
         var G = pr.garland;
         if (x >= G.x0 - 6 && x <= G.x1 + 6 && y >= Math.min(G.y0, G.y1) - 6 && y <= Math.max(G.y0, G.y1) + 16) {
             pr.garlandBoost = 8;
             addFloater(w, x, y - 4);
             return "garland";
-        }
-        // Banca de la pareja en el muelle.
-        if (Math.abs(x - pr.pier.benchX) < 12 && Math.abs(y - (pr.pier.y - 6)) < 10) {
-            addFloater(w, pr.pier.benchX, pr.pier.y - 15);
-            return "couple";
         }
         // Copas de cerezos o ramas superiores: ráfaga de pétalos.
         for (i = 0; i < pr.sakura.length; i++) {
@@ -2496,7 +2554,6 @@
             rect(ctx, bx - 9, by - 2, 19, 1, railWood);
             rect(ctx, bx - 7, by - 1, 2, 3, railD);
             rect(ctx, bx + 6, by - 1, 2, 3, railD);
-            if (bn.pair && P.rain < 0.35) drawBackCouple(ctx, bx, by - 2, bn.a, bn.b, P);
         }
 
         // Manta de pícnic a cuadros, pareja mirando las estrellas, canasta, linterna y telescopio.
@@ -2510,7 +2567,7 @@
             }
         }
         rect(ctx, mx - 13, my + 2, 28, 1, redD);
-        if (P.rain < 0.45) drawBackCouple(ctx, mx - 1, my - 2, pc.a, pc.b, P);
+        // (Las parejas de las bancas y del pícnic se dibujan en drawMiradorAmbient.)
         // Canasta de pícnic.
         rect(ctx, mx + 9, my - 5, 6, 4, C([192, 144, 86], P));
         rect(ctx, mx + 10, my - 5, 1, 4, C([152, 110, 64], P));
@@ -2595,6 +2652,13 @@
 
     function drawMiradorAmbient(ctx, w, P, t) {
         var pr = w.pr, i;
+        // Parejas de las bancas y del pícnic (se mueven, nunca quedan fijas).
+        for (i = 0; i < pr.benches.length; i++) {
+            var bn = pr.benches[i];
+            if (bn.pair && P.rain < 0.35) drawBackCouple(ctx, bn.x, bn.y - 2, bn.a, bn.b, P, coupleGesture(10 + i, t, bn.kiss));
+        }
+        var pcp = pr.picnic;
+        if (P.rain < 0.45) drawBackCouple(ctx, pcp.x - 1, pcp.y - 2, pcp.a, pcp.b, P, coupleGesture(20, t, pcp.kiss));
         var rate = OPT.noFlash ? 0.45 : 2.4;
 
         // Estrellas brillantes que titilan suavemente sobre la silueta.
@@ -2672,6 +2736,8 @@
         var R = Math.random, T = w.timers, W = w.W, H = w.H, pr = w.pr, i, p;
         if (pr.tree.wave > 0) pr.tree.wave = Math.max(0, pr.tree.wave - dt);
         if (pr.picnic.lanternBoost > 0) pr.picnic.lanternBoost -= dt;
+        tickKiss(pr.picnic, dt);
+        for (i = 0; i < pr.benches.length; i++) tickKiss(pr.benches[i], dt);
         if (pr.fgPost.boost > 0) pr.fgPost.boost -= dt;
         if (pr.teleSpark > 0) pr.teleSpark -= dt;
         if (pr.valleySpark > 0) pr.valleySpark -= dt;
@@ -2783,7 +2849,7 @@
             }
         }
         // Corazón ocasional de la pareja del pícnic.
-        if (P.rain < 0.35 && R() < dt * 0.045) addFloater(w, pr.picnic.x, pr.picnic.y - 12);
+        if (P.rain < 0.35 && R() < dt * 0.045) { addFloater(w, pr.picnic.x, pr.picnic.y - 12); pr.picnic.kiss = 2; }
 
         coupleHearts(w, dt);
         stepPetals(w, dt, 0);
@@ -2911,12 +2977,14 @@
         if (Math.abs(x - pc.x) < 14 && Math.abs(y - (pc.y - 5)) < 10) {
             addFloater(w, pc.x - 2, pc.y - 12);
             addFloater(w, pc.x + 4, pc.y - 14);
+            pc.kiss = 2.5;
             return "couple";
         }
         for (i = 0; i < pr.benches.length; i++) {
             var bn = pr.benches[i];
             if (Math.abs(x - bn.x) < 12 && Math.abs(y - (bn.y - 4)) < 10) {
                 addFloater(w, bn.x, bn.y - 12);
+                bn.kiss = 2.5;
                 return "bench";
             }
         }
@@ -2957,4 +3025,46 @@
 
     SCENES.mirador = { create: createMirador, draw: drawMirador, front: drawMiradorFront, ambient: drawMiradorAmbient,
         step: stepMirador, life: drawMiradorLife, poke: pokeMirador };
+
+    // ---------- animales de distintos tamaños ----------
+    // Envuelve el dibujo de una criatura para pintarla a escala c.sc (vecino más cercano, sin
+    // suavizado): misma figura, otro tamaño. Si la criatura no trae c.sc se le asigna uno al azar
+    // entre lo y hi la primera vez que se dibuja; kid es la probabilidad de que sea una cría (~0.6).
+    // No toca la semilla. Sin lienzo auxiliar (p. ej. fuera del navegador) se dibuja a tamaño normal.
+    var SZ_W = 200, SZ_H = 160, SZ_X = 100, SZ_Y = 136, szCanvas;
+    function sizedCritter(fn, lo, hi, kid) {
+        if (!fn || fn.sized) return fn;
+        var g = function (ctx, c, P, t) {
+            if (c.sc === undefined) c.sc = kid && Math.random() < kid ? 0.6 + Math.random() * 0.1 : lo + Math.random() * (hi - lo);
+            var s = c.sc;
+            if (Math.abs(s - 1) < 0.04) { fn(ctx, c, P, t); return; }
+            if (szCanvas === undefined) {
+                szCanvas = null;
+                try {
+                    if (typeof document !== "undefined" && document.createElement) {
+                        var cv = document.createElement("canvas");
+                        cv.width = SZ_W; cv.height = SZ_H;
+                        if (cv.getContext && cv.getContext("2d")) szCanvas = cv;
+                    }
+                } catch (e) { }
+            }
+            if (!szCanvas) { fn(ctx, c, P, t); return; }
+            var sx = szCanvas.getContext("2d"), cx = Math.round(c.x), cy = Math.round(c.y);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            sx.clearRect(0, 0, SZ_W, SZ_H);
+            sx.translate(SZ_X - cx, SZ_Y - cy);
+            fn(sx, c, P, t);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            var smooth = ctx.imageSmoothingEnabled;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(szCanvas, 0, 0, SZ_W, SZ_H, cx - Math.round(SZ_X * s), cy - Math.round(SZ_Y * s),
+                Math.round(SZ_W * s), Math.round(SZ_H * s));
+            ctx.imageSmoothingEnabled = smooth;
+        };
+        g.sized = true;
+        return g;
+    }
+
+    // Tamaños variados (ver sizedCritter).
+    CRITTERS.pr_swan = sizedCritter(CRITTERS.pr_swan, 0.9, 1.1, 0);
 })();

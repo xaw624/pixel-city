@@ -69,6 +69,32 @@ dejes global). La plantilla mínima está en `collections/_template/`.
   con linterna o celular, que reacciona a la lluvia; vehículos o animales propios del tema;
   ventanas que se encienden según `occupancy`; luces que parpadean (respeta `OPT.noFlash`);
   algo que pase por el cielo propio del tema.
+
+## Qué se mueve y qué no
+
+Reglas del dueño del proyecto (vienen de `docs/correcciones.md`):
+
+- **Nunca hay seres vivos ni personajes estáticos.** Animales, gente, parejas en una banca,
+  dragones posados, figuras mitológicas: nada de eso va en `draw` ni en `front` (se repintan cada
+  ~30 s y quedan congelados). Van en `life` (12 fps) o, si solo hacen gestos lentos, en `ambient`.
+  Aunque estén "descansando" respiran, mueven la cabeza o la cola, parpadean, se acomodan, a veces
+  se levantan y se van. Las pinturas, estatuas o tallados sí son fijos.
+- **Los animales varían de tamaño**: adultos y crías, ejemplares grandes y chicos (como los
+  mamuts y los dragones). Si el dibujo no es paramétrico, haz al menos dos tamaños del sprite.
+- **Plantas**: pueden ser fijas, con un movimiento leve por el viento (ramas, pasto, bambú en
+  `ambient`).
+- **Montañas**: fijas; a lo más cambian de color (nieve, tierra, temporada).
+- **Planetas y lunas**: se mueven despacio (órbitas, deriva de un par de pixeles por minuto).
+- **Gente que pasea**: sí, en toda escena donde quepa.
+- **Que pasen cosas**: estrellas fugaces, fantasmas, monstruos e **interacciones entre
+  personajes** (se saludan, se siguen, se asustan, uno avienta algo y otro lo atrapa) donde
+  quepa en el tema.
+- **Luces dinámicas**: luciérnagas, faroles que titilan, fogatas, ventanas. Las luciérnagas son
+  bichos concretos que vuelan y se apagan, en zonas con sentido (pasto, agua, bosque), no polvo
+  brillante por toda la pantalla.
+- **Interactividad**: tocar a los personajes y lo propio del tema hace algo visible (ver `poke`).
+- Lo que se mueve rápido (saltos, aleteo, chapoteo) va en `life`: a 4 fps (`ambient`) un salto
+  de medio segundo dura 2 cuadros y se ve a saltos.
 - Hora, clima y fecha reales: de noche luces, de día sombras; lluvia y nieve del motor; usa
   `today(w)` en vez de `new Date()` si algo depende de la fecha.
 - Toque: agrega `poke(w, x, y)` a tu escenario en `SCENES` (pixeles de arte); devuelve un texto

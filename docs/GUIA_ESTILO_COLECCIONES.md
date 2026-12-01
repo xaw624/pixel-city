@@ -120,6 +120,9 @@ las capas pájaros, humo o gente que "deberían" moverse si el motor puede anima
 - Cada escena lleva de 3 a 7 actores: algo en el cielo (`flock` o `flyer`), algo en el suelo o el
   agua (`walkers`, `boats`, `fish`), algo del lugar (humo de chimenea, fogata, tren, faro) y algo
   de noche (`meteors`, `fireworks`, `aurora`, faroles con `lantern`). Que nunca quede quieta.
+- **Ningún ser vivo fijo** y los animales de varios tamaños; plantas fijas con brisa, montañas
+  fijas, planetas lentos. Las reglas completas están en «Qué se mueve y qué no» de
+  `docs/COLECCIONES_EN_CODIGO.md` y valen para los dos formatos.
 - **Escala:** la gente debe cuadrar con lo pintado. Personas de 8 pixeles (por omisión) para
   escenas abiertas y lejanas; `size: 2` (13 pixeles, como en Pixel City) junto a puertas de
   15–25 pixeles. Si las puertas son enormes, pon la gente al fondo, donde la escala cuadre.
@@ -154,8 +157,11 @@ las capas pájaros, humo o gente que "deberían" moverse si el motor puede anima
 - Desenfoques, nubes de humo difuminadas o halos suaves en vez de `glow` en escalones.
 - Fondos lavados: capas enteras mezcladas con bruma o pastel, sin contraste, que en el teléfono
   se ven empañadas junto a una escena de Pixel City.
-- Partículas de brillo flotando por toda la escena (luciérnagas, polvo, destellos): la vida va
-  en actores concretos de `life`.
+- Partículas de brillo flotando por toda la escena (polvo, destellos sin dueño): la vida va
+  en actores concretos de `life`. Las luciérnagas sí se quieren, como bichos concretos que
+  vuelan y se apagan en el pasto, el agua o el bosque.
+- Animales, gente o figuras mitológicas pintados en las capas fijas: todo ser vivo se mueve
+  (ver «Qué se mueve y qué no» en `docs/COLECCIONES_EN_CODIGO.md`).
 - Solo la capa `mid` con versión nocturna, o una versión nocturna redibujada que no coincide.
 - Cielo pintado de adorno (degradados, nubes, auroras) cuando no es el motivo de la escena.
 - Texto real en letreros, marcas o personajes de otras obras.

@@ -486,6 +486,33 @@
         }
     }
 
+    // Camello echado junto al campamento: rumia, cabecea, mueve la cola y a veces se levanta.
+    // rc = { x, y, dir, col, st: "rest"|"up", head: 0 arriba / 1 mirando al suelo, look, tm, tail, ph }
+    function drawRestCamel(ctx, rc, P, t) {
+        if (rc.st === "up") {
+            drawCamelSprite(ctx, rc.x, rc.y, rc.dir, rc.col, P, 1, null, false, rc.head > 0, false);
+            return;
+        }
+        var c = lit(rc.col, P), cc = css(c), cd = css(mul(c, 0.72)), cl = css(mix(c, [255, 236, 198], 0.18));
+        var x = Math.round(rc.x), base = Math.round(rc.y), dir = rc.dir;
+        function p(dx, dy, ww, hh, k) {
+            rect(ctx, dir > 0 ? x + dx : x - dx - ww + 1, base + dy, ww, hh, k || cc);
+        }
+        // Respira: la joroba sube un pixel cada pocos segundos.
+        var breath = Math.sin(t * 1.3 + rc.ph) > 0.6 ? -1 : 0;
+        p(-6, -5, 12, 4, cc); p(-3, -7 + breath, 5, 2 - breath, cl); p(-6, -1, 12, 1, cd);
+        // Cola que se sacude de vez en cuando.
+        p(-7, -5 + (rc.tail > 0 && Math.floor(t * 6) % 2 ? -1 : 0), 1, 2, cd);
+        // Cuello y cabeza: arriba rumiando o abajo olfateando la arena.
+        var hy = rc.head > 0 ? 3 : 0, hx = rc.look ? -1 : 0;
+        p(5, -8 + hy, 2, 4 - hy, cc);
+        p(6 + hx, -10 + hy * 2, 3, 2, cc);
+        var chew = Math.floor(t * 3 + rc.ph) % 2;
+        p(9 + hx, -9 + hy * 2 + (rc.head > 0 ? 0 : chew), 1, 1, cd);
+        // Parpadeo.
+        if (Math.sin(t * 0.9 + rc.ph * 3) < 0.96) p(7 + hx, -10 + hy * 2, 1, 1, cd);
+    }
+
     function drawHzCamel(ctx, c, P, t) {
         drawCamelSprite(ctx, c.x, c.y, c.dir, c.col, P, Math.floor(c.dist / 3), c.rider, false, c.bob > 0, false);
     }
@@ -2222,6 +2249,10 @@
             { x: clamp(w.tents[w.tents.length - 1].x + 28, 16, W - 16), y: oasisY + 4, col: [176, 126, 78], dir: -1 },
             { x: clamp(w.tents[w.tents.length - 1].x + 48, 16, W - 14), y: oasisY + 6, col: [194, 144, 92], dir: 1 }
         ] : [];
+        for (i = 0; i < w.restCamels.length; i++) {
+            var rc0 = w.restCamels[i];
+            rc0.st = "rest"; rc0.head = 0; rc0.look = false; rc0.tail = 0; rc0.ph = hash2(i, 71) * 6; rc0.tm = 4 + hash2(i, 72) * 8;
+        }
 
         // Duna baja de primer plano y matorrales secos.
         w.fgDune = [];
@@ -2521,12 +2552,6 @@
             rect(ctx, tn.x + Math.floor(tn.w / 2) - 3, tn.y - Math.max(5, Math.round(tn.h * 0.55)), 7, Math.max(5, Math.round(tn.h * 0.55)), doorCol);
         }
 
-        // Camellos descansando junto al campamento.
-        for (i = 0; i < w.restCamels.length; i++) {
-            var rc = w.restCamels[i];
-            drawCamelSprite(ctx, rc.x, rc.y, rc.dir, rc.col, P, 0, null, true, false, false);
-        }
-
         // Anillo de piedras y leños de la fogata.
         var F = w.fire, stC = C([118, 106, 98], P), lgC = C([92, 62, 44], P);
         for (var fk = -4; fk <= 4; fk += 2) rect(ctx, F.x + fk, F.y, 2, 1, stC);
@@ -2637,6 +2662,20 @@
             else if (c.x > W + 18) c.x = -16;
         }
 
+        // Camellos echados: cambian de postura, sacuden la cola y a veces se levantan un rato.
+        for (i = 0; i < w.restCamels.length; i++) {
+            var rc = w.restCamels[i];
+            rc.tm -= dt;
+            if (rc.tail > 0) rc.tail = Math.max(0, rc.tail - dt);
+            else if (R() < dt * 0.15) rc.tail = 0.8;
+            if (rc.tm > 0) continue;
+            if (rc.st === "up") { rc.st = "rest"; rc.head = 0; rc.tm = 15 + R() * 25; continue; }
+            var roll = R();
+            if (roll < 0.15) { rc.st = "up"; rc.head = 0; rc.tm = 6 + R() * 8; }
+            else if (roll < 0.55) { rc.head = rc.head ? 0 : 1; rc.tm = 3 + R() * 6; }
+            else { rc.look = !rc.look; rc.tm = 3 + R() * 7; }
+        }
+
         // Brisa ocasional de arena sobre las crestas.
         hz.tWind -= dt;
         if (hz.tWind <= 0) {
@@ -2722,6 +2761,10 @@
             }
         }
 
+        // Camellos echados junto al campamento.
+        if (!w.hz.restDraw) w.hz.restDraw = sizedCritter(drawRestCamel, 0.85, 1.15, 0.3);
+        for (i = 0; i < w.restCamels.length; i++) w.hz.restDraw(ctx, w.restCamels[i], P, t);
+
         // Viento de arena dorado cruzando las dunas.
         var gustCol = css(P.night > 0.55 ? [178, 174, 206] : lit([252, 224, 168], P));
         for (i = 0; i < hz.windGusts.length; i++) {
@@ -2760,6 +2803,17 @@
             hz.hawks.push({ cx: x, cy: hcy, x: x, y: hcy, r: 16, ph: 0, drift: hd * 7, life: 22 });
             spawnSandGust(w, x, Math.min(w.H - 20, w.sky[sx] + 10), 14);
             return "desert_sky";
+        }
+
+        // 1b. Tocar un camello echado (antes que la fogata, que está al lado): se levanta o se echa.
+        for (i = 0; i < w.restCamels.length; i++) {
+            var rc = w.restCamels[i];
+            if (Math.abs(x - rc.x) <= 11 && y >= rc.y - (rc.st === "up" ? 19 : 11) && y <= rc.y + 2) {
+                if (rc.st === "up") { rc.st = "rest"; rc.tm = 10 + R() * 10; }
+                else { rc.st = "up"; rc.head = 1; rc.tm = 8; }
+                spawnSandGust(w, rc.x, rc.y - 2, 6);
+                return "camel";
+            }
         }
 
         // 2. Tocar la fogata o las jaimas: aviva el fuego y lanza chispas al cielo.
@@ -2831,4 +2885,47 @@
         tint: tintDunas,
         poke: pokeDunas
     };
+
+    // ---------- animales de distintos tamaños ----------
+    // Envuelve el dibujo de una criatura para pintarla a escala c.sc (vecino más cercano, sin
+    // suavizado): misma figura, otro tamaño. Si la criatura no trae c.sc se le asigna uno al azar
+    // entre lo y hi la primera vez que se dibuja; kid es la probabilidad de que sea una cría (~0.6).
+    // No toca la semilla. Sin lienzo auxiliar (p. ej. fuera del navegador) se dibuja a tamaño normal.
+    var SZ_W = 200, SZ_H = 160, SZ_X = 100, SZ_Y = 136, szCanvas;
+    function sizedCritter(fn, lo, hi, kid) {
+        if (!fn || fn.sized) return fn;
+        var g = function (ctx, c, P, t) {
+            if (c.sc === undefined) c.sc = kid && Math.random() < kid ? 0.6 + Math.random() * 0.1 : lo + Math.random() * (hi - lo);
+            var s = c.sc;
+            if (Math.abs(s - 1) < 0.04) { fn(ctx, c, P, t); return; }
+            if (szCanvas === undefined) {
+                szCanvas = null;
+                try {
+                    if (typeof document !== "undefined" && document.createElement) {
+                        var cv = document.createElement("canvas");
+                        cv.width = SZ_W; cv.height = SZ_H;
+                        if (cv.getContext && cv.getContext("2d")) szCanvas = cv;
+                    }
+                } catch (e) { }
+            }
+            if (!szCanvas) { fn(ctx, c, P, t); return; }
+            var sx = szCanvas.getContext("2d"), cx = Math.round(c.x), cy = Math.round(c.y);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            sx.clearRect(0, 0, SZ_W, SZ_H);
+            sx.translate(SZ_X - cx, SZ_Y - cy);
+            fn(sx, c, P, t);
+            sx.setTransform(1, 0, 0, 1, 0, 0);
+            var smooth = ctx.imageSmoothingEnabled;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(szCanvas, 0, 0, SZ_W, SZ_H, cx - Math.round(SZ_X * s), cy - Math.round(SZ_Y * s),
+                Math.round(SZ_W * s), Math.round(SZ_H * s));
+            ctx.imageSmoothingEnabled = smooth;
+        };
+        g.sized = true;
+        return g;
+    }
+
+    // Tamaños variados (ver sizedCritter).
+    CRITTERS.hzHeron = sizedCritter(CRITTERS.hzHeron, 0.85, 1.15, 0);
+    CRITTERS.hzCamel = sizedCritter(CRITTERS.hzCamel, 0.85, 1.15, 0);
 })();
