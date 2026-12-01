@@ -3,96 +3,119 @@
 Copia todo lo que está debajo de la línea y pégalo como instrucciones al agente (Gemini, Claude, etc.)
 que vaya a dibujar una colección nueva para `collections/`.
 
+Estilos disponibles:
+
+- **Pixel art** (este documento): el estilo actual y el que se usa por omisión.
+- Más estilos se agregarán después. Cada uno tendrá su propia sección con sus reglas, referencias
+  y comprobaciones. Una colección usa un solo estilo en todas sus escenas.
+
 ---
 
 Vas a crear las capas de una colección para el motor `parallax-live` de Yoli
-(`android/app/src/main/assets/engines/parallax.js`). La colección debe verse **igual que las ya
-publicadas**: `horizontes_zen`, `mexico_magico`, `lofi_nocturno` y `cosmos_vivo`. Antes de dibujar,
-abre sus PNG en `collections/<id>/layers/` y su `pack.json`; son la referencia y mandan sobre esta guía
-si algo no queda claro.
+(`android/app/src/main/assets/engines/parallax.js`). El estilo es **pixel art detallado generado
+por código**, igual que las colecciones de referencia: `mexico_magico` (volcanes, callejón, cenote),
+`cosmos_vivo` (saturno, nebulosa, eclipse) y `lofi_nocturno` (azotea, estación, faro). Antes de
+empezar:
 
-## La idea del estilo
+1. Lee `scripts/arte_lib.py` (herramientas) y una escena completa, por ejemplo
+   `scripts/escenas_lofi.py` o `scripts/escenas_mexico.py`.
+2. Mira la hoja de las referencias: `python3 scripts/arte-colecciones.py --hoja /tmp/ref.png`
+   (día, tarde, noche y recorte de celular de cada escena).
 
-Paisaje **minimalista de siluetas planas**, tipo póster atmosférico. El protagonista es el **cielo
-del motor** (degradado que cambia con la hora real, sol, luna, estrellas, nubes, lluvia, nieve y
-neblina). Las capas son recortes oscuros que se ponen delante de ese cielo y se funden con él.
-Una escena se tiene que entender en un segundo: **un motivo principal** (un torii, un faro, un
-volcán, un mamut) y casi nada más.
+Si algo de esta guía no queda claro, mandan esas escenas.
 
-## Reglas obligatorias
+## Cómo se trabaja
 
-1. **Capas oscuras y apagadas.** El motor de noche solo oscurece un 34 %, así que una capa clara
-   se queda clara a medianoche (se ve "pegada"). Luminosidad (L de HSL) de los pixeles opacos:
-   - `far`: 0.15–0.30 · `mid`: 0.12–0.22 · `near`: 0.06–0.12 (casi negro).
-   - Saturación 0.2–0.5. Nada de blanco puro ni colores chillones en las capas de día.
-   - Nieve, hielo, piel de animales, madera, hongos: **también** en tonos oscuros teñidos del color
-     del cielo (azul-violeta, verde azulado, ciruela). La nieve es un gris azulado medio, no blanco.
-2. **Perspectiva atmosférica.** Cuanto más lejos, más claro y más parecido al color del cielo;
-   cuanto más cerca, más oscuro y más neutro. Las tres capas comparten una sola familia de color
-   (ver paletas de referencia abajo).
-3. **Siluetas planas.** Rellenos de un solo color por forma. Se permite como mucho **una** cara en
-   sombra (un tono más oscuro) en montañas o edificios grandes. Prohibido: contornos, texturas,
-   degradados dentro de las formas, desenfoque (`GaussianBlur`), sombras paralelas, brillos,
-   detalles interiores (tablas de madera, ladrillos, ojos, escamas, pelaje).
-4. **Pocos elementos.** Un motivo principal + 2–4 elementos secundarios repetidos (pinos, cactus,
-   postes). Si dudas, quita. Los animales y personas son siluetas simples sin rasgos.
-5. **El cielo se ve.** Al menos el 40 % superior del cuadro debe quedar transparente en todas las
-   capas. Cobertura aproximada de cada capa: `far` 30–45 %, `mid` 15–40 %, `near` 5–15 %
-   (solo enmarca esquinas y borde inferior; **nunca** tapa el centro ni cubre el cuadro entero,
-   como una cueva que solo deja ver un hueco).
-6. **No pintes el cielo ni el clima.** Nada de degradados de cielo, sol, luna, estrellas, nubes,
-   auroras, humo grande, niebla, lluvia o nieve cayendo dentro de las capas: los pone el motor.
-   (Un hilito de humo pequeño en un volcán o chimenea sí, como en `mexico_magico/volcanes`.)
-7. **Color de acento muy medido.** Un solo acento de color por escena y pequeño (el rojo del torii,
-   el papel picado). Fuera de eso, todo es la paleta oscura.
-8. **Capa de noche (`nightSrc`) = solo luces.** Únicamente en la capa `mid`. Contiene ventanas,
-   faroles, fogatas, lava, ojos que brillan: puntos y rectángulos cálidos (`#ffd98a`, `#ffc870`,
-   o el tono del tema) con un halo suave pequeño. Debe cubrir **menos del 2 %** del cuadro y estar
-   alineada pixel a pixel con su capa. Nada de redibujar la escena "de noche".
-9. **Formas suaves y limpias.** Colinas con curvas suaves (Catmull-Rom), arquitectura con rectas.
-   Dibuja a 2x (2560×1440) y reduce con Lanczos a **1280×720**, PNG RGBA con fondo transparente.
-10. **Encuadre para teléfono.** En vertical el motor recorta un ~45 % del ancho alrededor de
-    `heroX`. Pon el motivo principal en esa franja central (`heroX` entre 0.4 y 0.6) y que la
-    escena siga teniendo sentido solo con esa franja.
+- Cada colección nueva va en un módulo `scripts/escenas_<tema>.py` con una función por capa
+  (`<escena>_far`, `<escena>_mid`, `<escena>_near`) que recibe una `Capa` de `arte_lib`, y un
+  diccionario `ESCENAS = {"id": ("archivo", {"far": fn, "mid": fn, "near": fn})}`. Regístralo en
+  el ciclo de `scripts/arte-colecciones.py` junto a `mexico_magico`, `cosmos_vivo` y `lofi_nocturno`.
+- Se pinta a **640×360 pixeles de arte** y `Capa.final()` escala **×2 con vecino más cercano**
+  a 1280×720. Nunca dibujes a otra resolución ni reduzcas con Lanczos o bilineal.
+- Usa las primitivas de `Capa` (`rect`, `poly`, `ell`, `line`, `pix`, `dither`, `vgrad`, `glow`,
+  `foco`, `velo`) y las ayudas (`perfil`, `suave`, `sombrear_perfil`, `pino`, `arbol_redondo`,
+  `ventanas`, `ruido`, `paleta_tramada`). Si te falta algo reutilizable, agrégalo a `arte_lib.py`.
+- Todo es determinista: usa solo `capa.r` (semilla fija por escena y capa) y `ruido(...)`.
 
-## Paletas de referencia (pixeles reales de las colecciones publicadas)
+## Reglas del estilo
 
-- Lago azul (torii): far `#202a4c` · mid `#1a2644` · near `#0e1222`
-- Faro: far `#24304c` · mid `#14223e` · near `#0c1020`
-- Valle verde-azulado: far `#182c44` · mid `#122432` · near `#0a141e`
-- Desierto ciruela (dunas): far `#583e56` · mid `#422c42` · near `#221626`
-- Callejón cálido: far `#362648` · mid `#44263c` · near `#1a1222`
+1. **Pixel art de verdad.** Bordes duros y sin suavizado, nada de desenfoque (`GaussianBlur`), ni
+   degradados suaves de Pillow, ni alfa parcial en los bordes. Cada pixel de arte debe quedar como
+   un bloque exacto de 2×2 en el PNG final.
+2. **Degradados y texturas con tramado.** Cielos, sombras, agua, roca y bruma se resuelven con
+   tramado Bayer (`dither`, `vgrad`, `paleta_tramada`) o con ruido sobre una paleta corta, nunca
+   con transiciones continuas. Los halos de luz usan `glow` (alfa en escalones, no difuminado).
+3. **Paleta corta por capa.** Lo normal en las referencias es de 10 a 90 colores por capa. Elige
+   una paleta por escena (5–8 tonos base con luz y sombra) y no uses colores sueltos al azar. Más
+   colores solo salen del tramado (como el cielo de Saturno o la bruma de los volcanes).
+4. **Color local y vivo.** Las cosas tienen su color (fachadas coloniales, papel picado, faro rojo
+   y blanco, ladrillo, pasto, agua turquesa). De día la luminosidad mediana de las capas va de
+   0.35 a 0.80: no las oscurezcas "para la noche", de eso se encarga la versión nocturna.
+5. **Luz y volumen.** Una sola dirección de luz por escena (las referencias la ponen de lado). Las
+   formas grandes llevan cara iluminada, cara en sombra y, si ayuda, un borde de luz de 1 pixel
+   (`sombrear_perfil` con `borde`). Nada de siluetas planas de un solo color.
+6. **Mucho detalle, pero legible.** Ventanas con marco, balcones, macetas, cables, faroles,
+   letreros sin texto real, gente de 3–6 pixeles, vehículos, rocas, flores, olas. Aun así, cada
+   escena tiene **un motivo principal claro** (la iglesia, el faro, el volcán, Saturno) que se
+   reconoce en un segundo y queda dentro de la franja de `heroX`.
+7. **Perspectiva atmosférica.** `far` más claro, menos saturado y mezclado hacia el color del
+   cielo o de una bruma (`mix(col, bruma, t)`); `mid` con el color pleno; `near` más oscuro y
+   contrastado, enmarcando.
+8. **Cielo transparente.** El motor pinta el degradado del cielo, sol, luna, estrellas, nubes,
+   lluvia, nieve y neblina según la hora y el clima reales. Deja libre el cielo salvo cuando el
+   motivo **es** algo del cielo (Saturno, el eclipse, la nebulosa) o algo físico de la escena
+   (fumarola, bruma del mar, guirnaldas). No pintes nubes, lluvia, nieve cayendo ni auroras de
+   adorno.
+9. **Encuadre.** Los marcos (`near`, o una cueva como el cenote) pueden tapar mucho, pero el
+   centro debe respirar y dejar ver el motivo. En vertical el teléfono recorta un ~45 % del ancho
+   alrededor de `heroX` (0.4–0.6): la escena tiene que funcionar también solo con esa franja.
 
-Para un tema nuevo (hielo, selva, fuego…) elige el tono del tema y llévalo a estos rangos de
-luminosidad. Ejemplo era glacial: far `#34425e`, mid `#232f45`, near `#111824`, mamuts `#1e2232`.
+## La noche
 
-## Estructura de cada escena
+- **Todas las capas tienen versión `_night`**, generada por la misma función con `capa.noche = True`.
+  `Capa.k()` oscurece sola los colores normales hacia azul (`nocturno`): no dibujes otra escena.
+- Las luces se declaran con `L(color_dia, color_noche)`: ventanas encendidas, faroles, focos de
+  guirnalda, lámparas de tren, lava, el haz del faro. `None` significa "no se pinta" en ese modo
+  (p. ej. `L(None, (255, 200, 120))` solo existe de noche). Para luces puntuales usa
+  `foco(...)` y para halos `glow(...)`, que solo pinta de noche.
+- Ventanas: no todas encendidas (`ventanas(..., prob=0.4–0.6)`), con 2–3 tonos cálidos y alguno frío.
+- **Nunca pidas números al azar dentro de un `if capa.noche`**: la pasada de día y la de noche
+  deben consumir `capa.r` igual para coincidir pixel por pixel.
+- En `pack.json`, cada capa lleva `nightSrc` con su `_night.png`.
 
-- `far` (depth ≈ 0.14–0.18): horizonte. Cordillera, skyline lejano, cerros. Ocupa la franja media.
-- `mid` (depth ≈ 0.5–0.55): el motivo principal y el suelo. Aquí va `nightSrc`.
-- `near` (depth ≈ 0.94–0.96, `sway` opcional 0.6–1.3 si es vegetación): marco oscuro en las
-  esquinas inferiores (pinos, agaves, ramas, rocas, barandal).
-- `particles`: uno de `fireflies`, `petals`, `leaves`, `dust`, con `count` 20–38 y un color que
-  combine. Cielo (`sky`) con `night`, `dawn`, `day`, `dusk` (dos colores cada uno, arriba y abajo),
-  copiando el formato de `horizontes_zen/pack.json`.
+## pack.json
+
+Copia el formato de `collections/lofi_nocturno/pack.json`:
+
+- `far` con depth 0.10–0.18, `mid` 0.50–0.55, `near` 0.94–0.96 (`sway` 0.6–1.3 solo si `near`
+  es vegetación).
+- `sky` con `night`, `dawn`, `day`, `dusk` (dos colores cada uno, arriba y abajo) que combinen con
+  la paleta; `stars`, `sun`, `moon` en `false` si estorban al motivo.
+- `particles`: `fireflies`, `petals`, `leaves` o `dust`, `count` 20–38, color de la paleta.
+- `heroX` sobre el motivo principal. Si cambias el arte de una colección ya publicada, sube su
+  `packVersion`.
 
 ## Cómo comprobar antes de entregar
 
-1. Genera una hoja de contacto de cada escena a las 12:00, 18:30 y 23:00 con `render_frame` /
-   `contact_sheet` de `scripts/gen-collections.py`, y ponla junto a la de `horizontes_zen` o
-   `mexico_magico`. Deben parecer de la misma colección.
-2. A las 23:00 las capas deben verse oscuras y solo deben destacar las luces de `nightSrc`. Si
-   algo se ve claro o blanco de noche, oscurécelo.
-3. Mide la luminosidad mediana y la cobertura de cada capa (pixeles con alfa > 200) y verifica que
-   caen en los rangos de las reglas 1 y 5.
-4. Prueba en el navegador: `python3 -m http.server 8088` y abre
+1. Genera y arma la hoja: `python3 scripts/arte-colecciones.py <escenas>` y luego
+   `python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png <escenas>`. Ponla junto a la hoja de
+   las referencias: deben parecer de la misma familia (densidad de detalle, tramado, paleta).
+2. De noche deben verse las mismas formas oscurecidas con sus luces, sin saltos ni pixeles
+   movidos respecto al día.
+3. Revisa el recorte de celular (última columna de la hoja): el motivo tiene que estar ahí.
+4. Comprueba que cada PNG sea exactamente la versión ×2 de su arte:
+   `im.resize((640, 360), Image.NEAREST).resize((1280, 720), Image.NEAREST)` debe ser idéntica
+   a `im`. Y cuenta colores por capa (pixeles con alfa > 200): si pasa de ~100 sin tramado, hay
+   suavizado escondido.
+5. Prueba en el navegador: `python3 -m http.server 8088` y abre
    `http://localhost:8088/preview-pack.html?pack=collections/<id>`.
 
-## Errores que **no** quiero ver (pasaron en `era_glacial`, `isla_prehistorica`, `reino_dragones`)
+## Errores que no quiero ver
 
-- Nieve y montañas casi blancas que siguen brillando de noche.
-- Portón de madera con tablones, hongos rojos con puntos, mamuts marrones: detalle y color local
-  de ilustración infantil en vez de silueta.
-- Una cueva que tapa más de la mitad del cuadro.
-- Nubes, humo grande o aurora pintados dentro de las capas (el motor ya pone cielo y clima).
-- Desenfoques y halos grandes en las capas de día.
+- Dibujos vectoriales a alta resolución reducidos con Lanczos: bordes suaves y cientos de tonos
+  intermedios. Eso no es pixel art.
+- Siluetas planas y oscuras de un color, con poco detalle, dentro de una colección de pixel art.
+- Desenfoques, nubes de humo difuminadas o halos suaves en vez de `glow` en escalones.
+- Solo la capa `mid` con versión nocturna, o una versión nocturna redibujada que no coincide.
+- Cielo pintado de adorno (degradados, nubes, auroras) cuando no es el motivo de la escena.
+- Texto real en letreros, marcas o personajes de otras obras.

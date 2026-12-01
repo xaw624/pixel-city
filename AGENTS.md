@@ -172,9 +172,14 @@ con `forceOddity`: `cat`, `opossum`, `nessie`, `whale`, `sat`, `starlink`, `ball
   motor `parallax-live` (`android/app/src/main/assets/engines/parallax.js`). Cómo empaquetarlas y
   publicarlas: `collections/README.md`.
 - **Antes de dibujar o cambiar capas, lee [`docs/GUIA_ESTILO_COLECCIONES.md`](docs/GUIA_ESTILO_COLECCIONES.md)**
-  y síguela: siluetas planas y oscuras, el cielo del motor como protagonista, solo luces en
-  `nightSrc`, rangos de luminosidad y cobertura por capa y cómo comprobarlo con hojas de contacto.
-  Las referencias de estilo son `horizontes_zen`, `mexico_magico`, `lofi_nocturno` y `cosmos_vivo`.
+  y síguela. Hoy el estilo es pixel art detallado generado por código (más adelante se agregarán
+  otros; cada uno tendrá su sección en esa guía): se pinta a 640×360 con
+  `scripts/arte_lib.py`, cada colección es un `scripts/escenas_<tema>.py` registrado en
+  `scripts/arte-colecciones.py`, se escala ×2 sin suavizado y todas las capas tienen versión `_night`.
+  Las referencias son `mexico_magico`, `cosmos_vivo` y `lofi_nocturno`. No mezcles estilos dentro
+  de una colección.
+- Vista previa (día, tarde, noche y recorte de celular):
+  `python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png <escenas>`.
 
 ## Estilo
 
