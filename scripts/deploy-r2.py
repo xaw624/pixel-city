@@ -189,6 +189,9 @@ def main() -> int:
         print("No hay archivos para subir en dist/cdn/v1/.")
         return 0
 
+    # catalog.json va al final: así nunca anuncia un sha256 antes de que su pack esté en R2.
+    files.sort(key=lambda p: p.relative_to(CDN_DIR).as_posix() == "catalog.json")
+
     uploaded = 0
     skipped = 0
     for fpath in files:
