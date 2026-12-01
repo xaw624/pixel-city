@@ -140,7 +140,7 @@ function mergeConfig(d, trigger) {
   if (cfg.fps !== oldFps) setFps(cfg.fps);
 
   if (!isPixelEngine()) {
-    out.className = "";
+    out.className = "pixelated";  // las colecciones también son pixel art
     var eng = ensureParallax();
     if (!cfg.realweather && oldReal) realWeatherData = null;
     if (eng) {
@@ -210,7 +210,7 @@ function rebuild() {
   if (W < 32 || H < 32) return;
 
   if (!isPixelEngine()) {
-    out.className = "";
+    out.className = "pixelated";  // las colecciones también son pixel art
     var eng = ensureParallax();
     if (eng) {
       var activeCfg = Object.assign({}, cfg, { scene: pickRotatingScene() });

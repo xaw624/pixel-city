@@ -4,6 +4,8 @@
 // - Clima real (lluvia, nieve, tormenta, neblina, nubosidad)
 // - Paralaje 2.5D por profundidad de capa + recorte vertical 16:9
 // - Partículas ambientales (luciérnagas, pétalos, hojas, polvo) e interacción al toque.
+// - Nitidez de pixel art: la escena se pinta en un lienzo interno cuya altura sale del ajuste
+//   "Definición" (cfg.lines) y se pasa a la pantalla sin suavizado.
 (function (global) {
   "use strict";
 
@@ -93,8 +95,26 @@
     return { rain: rain, snow: snow, fog: fog, cloud: cl, storm: storm };
   }
 
+  // Las capas de las colecciones son pixel art de 360 líneas (640×360 escalado ×2 a 1280×720).
+  // Cada nivel de "Definición" usa un múltiplo entero de esas líneas, así cada pixel de arte
+  // cae en un bloque exacto: Baja = 1×, Normal = 2×, Alta = 3×, Muy alta = 4×.
+  var ART_LINES = 360;
+  var LINES_TO_FACTOR = { 216: 1, 270: 2, 360: 3, 540: 4 };
+
+  function artHeightFor(lines, outH) {
+    var f = LINES_TO_FACTOR[lines] || LINES_TO_FACTOR[270];
+    // En pantallas bajas usa el mayor múltiplo entero que quepa (nunca más líneas que pixeles).
+    var maxF = Math.floor(outH / ART_LINES);
+    if (maxF < 1) return Math.max(64, outH);
+    return ART_LINES * Math.min(f, maxF);
+  }
+
   function createParallaxEngine(canvas, opts) {
-    var ctx = canvas.getContext("2d");
+    // Salida en pixeles reales de la pantalla; la escena se pinta en `art` (lienzo interno).
+    var outCtx = canvas.getContext("2d");
+    var art = document.createElement("canvas");
+    var ctx = art.getContext("2d");
+    var activeLines = 0;
     var packCache = {};
     var activePackBase = "";
     var activeSceneDef = null;
@@ -237,11 +257,17 @@
     function resize() {
       var W = Math.max(64, innerWidth);
       var H = Math.max(64, innerHeight);
-      // Escala equilibrada para nitidez sin sobrecargar GPU en pantallas 1440p.
-      var scale = Math.min(window.devicePixelRatio || 1, 1.5);
+      // La salida va a la resolución real de la pantalla (sin escalado CSS que suavice);
+      // el costo lo pone el lienzo interno, cuya altura fija la Definición.
+      var scale = window.devicePixelRatio || 1;
       canvas.width = Math.round(W * scale);
       canvas.height = Math.round(H * scale);
-      ctx.imageSmoothingEnabled = true;
+      activeLines = cfg.lines || 270;
+      var aH = artHeightFor(activeLines, canvas.height);
+      art.height = aH;
+      art.width = Math.max(16, Math.round(aH * canvas.width / canvas.height));
+      ctx.imageSmoothingEnabled = false;
+      outCtx.imageSmoothingEnabled = false;
       render(0);
     }
 
@@ -312,8 +338,9 @@
 
     function render(dt) {
       if (dt > 0) step(dt);
-      var W = canvas.width, H = canvas.height;
-      if (W < 4 || H < 4) return;
+      var W = art.width, H = art.height;
+      if (W < 4 || H < 4 || canvas.width < 4) return;
+      ctx.imageSmoothingEnabled = false;
 
       var skyInfo = sampleSky(activeSceneDef && activeSceneDef.sky, hourProvider());
       var skyGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -329,10 +356,9 @@
         for (var i = 0; i < stars.length; i++) {
           var st = stars[i];
           var tw = cfg.noflash ? 0.85 : (0.55 + 0.45 * Math.sin(timeAcc * st.speed + st.phase));
+          var ss = Math.max(1, Math.round(st.r * (H / 720)));
           ctx.fillStyle = "rgba(255,250,235," + (starBase * tw).toFixed(3) + ")";
-          ctx.beginPath();
-          ctx.arc(st.x * W, st.y * H, st.r * (H / 720), 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(Math.round(st.x * W), Math.round(st.y * H), ss, ss);
         }
       }
 
@@ -430,7 +456,7 @@
         for (var i = 0; i < ambientParts.length; i++) {
           var p = ambientParts[i];
           var px = p.x * W, py = p.y * H;
-          var pr = p.size * (H / 720);
+          var pr = Math.max(0.8, p.size * (H / 720));
           if (pDef.type === "fireflies") {
             var glow = cfg.noflash ? 0.75 : (0.35 + 0.65 * Math.abs(Math.sin(p.phase)));
             ctx.fillStyle = rgbCss(pCol, glow * pFade * 0.85);
@@ -504,6 +530,10 @@
         ctx.fillRect(sx, 0, bw, H);
         ctx.fillRect(sx + sliceW - bw, 0, bw, H);
       }
+
+      // Pasa el lienzo interno a la pantalla sin suavizado (pixeles nítidos).
+      outCtx.imageSmoothingEnabled = false;
+      outCtx.drawImage(art, 0, 0, canvas.width, canvas.height);
     }
 
     return {
@@ -517,6 +547,7 @@
           resize();
           loadPackAndScene(cfg.packBaseUrl, cfg.scene);
         } else {
+          if ((cfg.lines || 270) !== activeLines) resize();
           if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
           else if (cfg.isLock) scrollX = targetScrollX = heroNorm();
           buildWeatherParticles();

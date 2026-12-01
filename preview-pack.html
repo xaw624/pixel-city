@@ -26,6 +26,14 @@
 <div id="hud">
   <strong id="packTitle">Yoli Pack Preview</strong>
   <label>Escena <select id="sceneSel"></select></label>
+  <label>Definición
+    <select id="linesSel">
+      <option value="216">Baja · 1×</option>
+      <option value="270" selected>Normal · 2×</option>
+      <option value="360">Alta · 3×</option>
+      <option value="540">Muy alta · 4×</option>
+    </select>
+  </label>
   <label>Hora <input id="hourRange" type="range" min="0" max="24" step="0.25" value="20.5"><span id="hourVal">20:30</span></label>
   <label>Clima
     <select id="weatherSel">
@@ -51,10 +59,13 @@
   var weatherSel = document.getElementById("weatherSel");
   var scrollRange = document.getElementById("scrollRange");
   var phoneCrop = document.getElementById("phoneCrop");
+  var linesSel = document.getElementById("linesSel");
+  if (["216", "270", "360", "540"].indexOf(q.get("lines")) >= 0) linesSel.value = q.get("lines");
   var engine = null;
   var cfg = {
     packBaseUrl: packBase, scene: "", touch: true, noflash: false,
-    realweather: false, cropMode: "custom", cropPos: 0.5, isLock: false
+    realweather: false, cropMode: "custom", cropPos: 0.5, isLock: false,
+    lines: +linesSel.value
   };
 
   function getHour() { return parseFloat(hourRange.value); }
@@ -90,6 +101,7 @@
   });
 
   sceneSel.onchange = function () { cfg.scene = sceneSel.value; engine.configure(cfg, currentWeather()); };
+  linesSel.onchange = function () { cfg.lines = +linesSel.value; engine.configure(cfg, currentWeather()); };
   hourRange.oninput = function () { hourVal.textContent = fmtHour(getHour()); engine.renderStatic(); };
   weatherSel.onchange = function () {
     cfg.realweather = !!weatherSel.value;
