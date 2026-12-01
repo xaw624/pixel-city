@@ -173,6 +173,8 @@ class Capa:
         ry = ry or r
         x0, y0 = int(cx - r), int(cy - ry)
         w, h = int(2 * r) + 2, int(2 * ry) + 2
+        if x0 + w <= 0 or y0 + h <= 0 or x0 >= AW or y0 >= AH:
+            return
         g = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         gp = g.load()
         c = tuple(col[:3])

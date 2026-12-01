@@ -1,0 +1,183 @@
+{
+  "id": "navidad_magica",
+  "engine": "parallax-live",
+  "minEngineVersion": 1,
+  "packVersion": 1,
+  "access": "paid",
+  "sku": "pack_navidad_magica",
+  "rewardHours": 24,
+  "title": {
+    "es": "Navidad Mágica",
+    "en": "Magical Christmas"
+  },
+  "subtitle": {
+    "es": "Posadas en la plaza, una cabaña nevada y el tren de los foquitos",
+    "en": "Festive plaza posadas, a snowy cabin & the twinkle-light train"
+  },
+  "badge": {
+    "es": "Temporada",
+    "en": "Seasonal"
+  },
+  "scenes": [
+    {
+      "id": "plaza_navidad",
+      "title": {
+        "es": "Posada en la Plaza",
+        "en": "Christmas Plaza"
+      },
+      "heroX": 0.5,
+      "freeSample": true,
+      "sky": {
+        "night": [
+          "#0a1030",
+          "#24305e"
+        ],
+        "dawn": [
+          "#463a72",
+          "#f4b092"
+        ],
+        "day": [
+          "#5a9ee0",
+          "#cfe8fa"
+        ],
+        "dusk": [
+          "#3a2c62",
+          "#f08a72"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "fireflies",
+        "count": 30,
+        "color": "#ffd27a",
+        "nightOnly": true
+      },
+      "layers": [
+        {
+          "src": "layers/plaza_navidad_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/plaza_navidad_far_night.png"
+        },
+        {
+          "src": "layers/plaza_navidad_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/plaza_navidad_mid_night.png"
+        },
+        {
+          "src": "layers/plaza_navidad_near.png",
+          "depth": 0.95,
+          "nightSrc": "layers/plaza_navidad_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "cabana_nevada",
+      "title": {
+        "es": "Cabaña en el Bosque",
+        "en": "Snowy Forest Cabin"
+      },
+      "heroX": 0.44,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#060b20",
+          "#1a2850"
+        ],
+        "dawn": [
+          "#3c3a70",
+          "#f2b4a0"
+        ],
+        "day": [
+          "#6aa4dc",
+          "#dceefa"
+        ],
+        "dusk": [
+          "#34305e",
+          "#e8968c"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "petals",
+        "count": 34,
+        "color": "#f4f8ff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/cabana_nevada_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/cabana_nevada_far_night.png"
+        },
+        {
+          "src": "layers/cabana_nevada_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/cabana_nevada_mid_night.png"
+        },
+        {
+          "src": "layers/cabana_nevada_near.png",
+          "depth": 0.95,
+          "sway": 0.6,
+          "nightSrc": "layers/cabana_nevada_near_night.png"
+        }
+      ]
+    },
+    {
+      "id": "tren_navideno",
+      "title": {
+        "es": "Tren Navideño",
+        "en": "Christmas Train"
+      },
+      "heroX": 0.42,
+      "freeSample": false,
+      "sky": {
+        "night": [
+          "#070c24",
+          "#1c2a56"
+        ],
+        "dawn": [
+          "#40386e",
+          "#f4ae96"
+        ],
+        "day": [
+          "#5c9cd8",
+          "#d4eafa"
+        ],
+        "dusk": [
+          "#362e60",
+          "#ec9080"
+        ],
+        "stars": true,
+        "sun": true,
+        "moon": true
+      },
+      "particles": {
+        "type": "petals",
+        "count": 28,
+        "color": "#f4f8ff",
+        "nightOnly": false
+      },
+      "layers": [
+        {
+          "src": "layers/tren_navideno_far.png",
+          "depth": 0.16,
+          "nightSrc": "layers/tren_navideno_far_night.png"
+        },
+        {
+          "src": "layers/tren_navideno_mid.png",
+          "depth": 0.55,
+          "nightSrc": "layers/tren_navideno_mid_night.png"
+        },
+        {
+          "src": "layers/tren_navideno_near.png",
+          "depth": 0.95,
+          "nightSrc": "layers/tren_navideno_near_night.png"
+        }
+      ]
+    }
+  ]
+}
