@@ -166,6 +166,16 @@ con `forceOddity`: `cat`, `opossum`, `nessie`, `whale`, `sat`, `starlink`, `ball
 - Montaña: las canoas van en la parte lejana del lago (`w.yW + 1..5`) para no pasar delante de los
   pinos de la orilla ni de la cabaña.
 
+## Colecciones descargables (app Android Yoli)
+
+- Las colecciones viven en `collections/<id>/` (`pack.json` + capas en `layers/`) y las dibuja el
+  motor `parallax-live` (`android/app/src/main/assets/engines/parallax.js`). Cómo empaquetarlas y
+  publicarlas: `collections/README.md`.
+- **Antes de dibujar o cambiar capas, lee [`docs/GUIA_ESTILO_COLECCIONES.md`](docs/GUIA_ESTILO_COLECCIONES.md)**
+  y síguela: siluetas planas y oscuras, el cielo del motor como protagonista, solo luces en
+  `nightSrc`, rangos de luminosidad y cobertura por capa y cómo comprobarlo con hojas de contacto.
+  Las referencias de estilo son `horizontes_zen`, `mexico_magico`, `lofi_nocturno` y `cosmos_vivo`.
+
 ## Estilo
 
 Comentarios y textos en español, como el resto del código. Funciones de dibujo con `fillRect` en
