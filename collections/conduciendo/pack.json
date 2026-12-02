@@ -1,0 +1,48 @@
+{
+  "id": "conduciendo",
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 1,
+  "access": "free",
+  "sku": "pack_conduciendo",
+  "rewardHours": 24,
+  "title": {
+    "es": "De Viaje",
+    "en": "Road Trip"
+  },
+  "subtitle": {
+    "es": "Carreteras que de verdad pasan: desierto, costa y ciudad, con luz y clima reales",
+    "en": "Roads that really roll by: desert, coast & city, with live light & weather"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "desierto",
+      "title": {
+        "es": "Carretera del Desierto",
+        "en": "Desert Highway"
+      },
+      "freeSample": false
+    },
+    {
+      "id": "costera",
+      "title": {
+        "es": "Carretera Costera",
+        "en": "Coastal Road"
+      },
+      "freeSample": true
+    },
+    {
+      "id": "autopista",
+      "title": {
+        "es": "Autopista de la Ciudad",
+        "en": "City Freeway"
+      },
+      "freeSample": false
+    }
+  ],
+  "script": "escenas.js"
+}
