@@ -38,6 +38,7 @@ public final class StoreTabView {
         void onRequestDeleteCollection(CatalogModels.CollectionInfo col);
         void onRequestBuySku(String sku);
         void onRequestRestorePurchases();
+        void onRequestEarnCoins();
     }
 
     private final Activity act;
@@ -51,6 +52,7 @@ public final class StoreTabView {
     private final TextView removeAdsBtn;
     private final TextView adsRemovedBadge;
     private final TextView storageLabel;
+    private final TextView coinsBalance;
 
     private final Map<String, Integer> downloadProgress = new HashMap<String, Integer>();
 
@@ -64,6 +66,27 @@ public final class StoreTabView {
         // 1. Tarjeta destacada: Yoli Pro (Todo incluido + sin anuncios).
         proSection = makeCard(0xFF1D2446, COL_GOLD);
         root.addView(proSection, matchWrap(0, 0, 0, dp(14)));
+
+        // 1b. Tarjeta: Monedas (se ganan con anuncios y el bono diario; se canjean por escenas).
+        LinearLayout coinCard = makeCard(COL_CARD, COL_BORDER);
+        addCardTitle(coinCard, act.getString(R.string.coins_card_title),
+            act.getString(R.string.coins_card_sub, CoinManager.SCENE_COST, CoinManager.DAILY_BONUS));
+        LinearLayout coinRow = new LinearLayout(act);
+        coinRow.setOrientation(LinearLayout.HORIZONTAL);
+        coinRow.setGravity(Gravity.CENTER_VERTICAL);
+        coinsBalance = new TextView(act);
+        coinsBalance.setTextColor(COL_GOLD);
+        coinsBalance.setTextSize(18);
+        coinsBalance.setTypeface(Typeface.DEFAULT_BOLD);
+        coinRow.addView(coinsBalance, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView earnBtn = makeActionButton(act.getString(R.string.coins_btn_earn, CoinManager.COINS_PER_AD), true);
+        earnBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.onRequestEarnCoins(); }
+        });
+        coinRow.addView(earnBtn, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        coinCard.addView(coinRow);
+        root.addView(coinCard, matchWrap(0, 0, 0, dp(14)));
 
         // 2. Tarjeta: Colecciones (Pixel City + catálogo CDN).
         LinearLayout colCard = makeCard(COL_CARD, COL_BORDER);
@@ -166,6 +189,7 @@ public final class StoreTabView {
         renderProSection(catalog, bm, isPro);
         renderCollections(catalog, bm, isPro);
         renderAdsSection(bm, isPro, adsRemoved);
+        coinsBalance.setText(act.getString(R.string.coins_balance, CoinManager.getBalance(act)));
 
         long totalBytes = PackManager.getTotalPacksBytes(act);
         storageLabel.setText(act.getString(R.string.store_storage_summary, PackManager.formatBytes(totalBytes)));

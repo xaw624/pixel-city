@@ -38,6 +38,7 @@ public class PixelCityWallpaperService extends WallpaperService {
 
     @Override
     public Engine onCreateEngine() {
+        CoinManager.grantWelcomeUnlocks(this);
         return new PixelEngine();
     }
 

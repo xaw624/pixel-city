@@ -16,6 +16,7 @@ import org.json.JSONObject;
 // - Pase Yoli Pro (vitalicio o suscripción mensual/anual)
 // - Paquetes individuales por colección (pack_<id>)
 // - Desbloqueos temporales por anuncio recompensado (rewardHours)
+// - Escenas canjeadas con monedas, para siempre (CoinManager)
 public final class EntitlementManager {
     private static final String KEY_OWNED_SKUS = "owned_skus";
     private static final String KEY_REWARD_UNLOCKS = "reward_unlocks";
@@ -97,6 +98,7 @@ public final class EntitlementManager {
         if (col.isComingSoon()) return false;
         if (ownsCollection(ctx, col, catalog)) return true;
         if (scene.freeSample) return true;
+        if (CoinManager.isUnlocked(ctx, col.id, scene.id)) return true;
         return getRewardRemainingMs(ctx, col.id, scene.id) > 0L;
     }
 
