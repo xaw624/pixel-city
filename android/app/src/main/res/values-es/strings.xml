@@ -283,4 +283,22 @@
     <string name="fav_rotate_sub">Tu pantalla de inicio cambia sola entre tus ♥</string>
     <string name="toast_fav_rotate_on">Tu fondo rotará entre tus favoritos (%1$s)</string>
     <string name="toast_fav_rotate_need">Marca con ♥ al menos 2 fondos descargados para rotarlos</string>
+    <!-- Pantalla de bloqueo: avisos cuando Yoli no se ve ahí -->
+    <string name="lock_help_title">Poner Yoli en la pantalla de bloqueo</string>
+    <string name="lock_help_msg_on_home">Yoli ya está en tu pantalla de inicio, pero la de bloqueo tiene otro fondo, así que ahí no cambiará nada todavía.\n\nToca «Abrir selector», pon Yoli y elige «Pantalla de inicio y de bloqueo».</string>
+    <string name="lock_help_msg_inactive">Para que Yoli se vea en la pantalla de bloqueo, en el selector del sistema pon Yoli y elige «Pantalla de inicio y de bloqueo».</string>
+    <string name="lock_help_msg_oem">Si tu teléfono no muestra esa opción, no permite fondos animados en la pantalla de bloqueo (pasa en algunos Xiaomi, Samsung, Oppo y otros). Tu elección queda guardada y Yoli seguirá en la pantalla de inicio.</string>
+    <string name="lock_help_open_picker">Abrir selector</string>
+    <string name="lock_help_retry">Intentar de nuevo</string>
+    <string name="lock_help_later">Ahora no</string>
+    <string name="lock_picker_hint">Elige «Pantalla de inicio y de bloqueo»</string>
+    <string name="lock_check_ok">Listo: Yoli ya está en la pantalla de bloqueo</string>
+    <string name="lock_check_fail_title">Yoli no quedó en la pantalla de bloqueo</string>
+    <string name="lock_check_fail_msg">La pantalla de bloqueo sigue con otro fondo. Puede que se haya elegido solo «Pantalla de inicio».</string>
+    <string name="lock_status_other">Yoli no se ve en tu pantalla de bloqueo: ahí hay otro fondo. Lo que elijas aquí se aplicará cuando Yoli esté también en el bloqueo.</string>
+    <string name="lock_status_inactive">Yoli todavía no es tu fondo de pantalla. Ponlo en inicio y bloqueo para ver aquí tus cambios.</string>
+    <string name="lock_status_fix">Ponerlo en bloqueo</string>
+    <string name="store_delete_confirm_title">¿Borrar la descarga de %1$s?</string>
+    <string name="store_delete_confirm_msg">Se liberan %1$s. Puedes volver a descargarla cuando quieras.</string>
+    <string name="store_delete_confirm_ok">Borrar</string>
 </resources>

@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -419,22 +420,26 @@ public final class StoreTabView {
             }
         }
 
-        box.addView(actions);
-
+        // Borrar la descarga: botón cuadrado a la derecha, en la misma fila que «Usar», para que
+        // la tarjeta mida lo mismo antes y después de descargar (antes era una línea más abajo).
         if (installed && !col.bundled && !downloading) {
             long sz = PackManager.getInstalledBytes(act, col.id);
-            TextView delLink = new TextView(act);
-            delLink.setText(act.getString(R.string.store_btn_delete_pack, PackManager.formatBytes(sz)));
-            delLink.setTextColor(COL_DIM);
-            delLink.setTextSize(11.5f);
-            delLink.setPadding(0, dp(8), 0, 0);
-            delLink.setClickable(true);
-            delLink.setOnClickListener(new View.OnClickListener() {
+            FrameLayout delBtn = new FrameLayout(act);
+            delBtn.setBackground(roundedRect(0xFF283564, dp(12), dp(1), COL_BORDER));
+            delBtn.setClickable(true);
+            delBtn.setFocusable(true);
+            delBtn.setContentDescription(act.getString(R.string.store_btn_delete_pack, PackManager.formatBytes(sz)));
+            delBtn.addView(new PixelIcon(act, PixelIcon.TRASH, COL_MUTED),
+                new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+            delBtn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { host.onRequestDeleteCollection(col); }
             });
-            box.addView(delLink);
+            LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT);
+            delLp.setMargins(dp(6), 0, 0, 0);
+            actions.addView(delBtn, delLp);
         }
 
+        box.addView(actions);
         return box;
     }
 

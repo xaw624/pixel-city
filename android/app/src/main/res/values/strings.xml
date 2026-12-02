@@ -281,4 +281,22 @@
     <string name="fav_rotate_sub">Your home screen changes on its own between your ♥</string>
     <string name="toast_fav_rotate_on">Your wallpaper will rotate between your favorites (%1$s)</string>
     <string name="toast_fav_rotate_need">Mark at least 2 downloaded wallpapers with ♥ to rotate them</string>
+    <!-- Lock screen: notices when Yoli is not shown there -->
+    <string name="lock_help_title">Put Yoli on the lock screen</string>
+    <string name="lock_help_msg_on_home">Yoli is already on your home screen, but the lock screen has another wallpaper, so nothing will change there yet.\n\nTap “Open picker”, set Yoli and choose “Home and lock screens”.</string>
+    <string name="lock_help_msg_inactive">To see Yoli on the lock screen, set Yoli in the system picker and choose “Home and lock screens”.</string>
+    <string name="lock_help_msg_oem">If your phone doesn’t offer that option, it doesn’t allow live wallpapers on the lock screen (some Xiaomi, Samsung, Oppo and other phones). Your choice is saved and Yoli stays on the home screen.</string>
+    <string name="lock_help_open_picker">Open picker</string>
+    <string name="lock_help_retry">Try again</string>
+    <string name="lock_help_later">Not now</string>
+    <string name="lock_picker_hint">Choose “Home and lock screens”</string>
+    <string name="lock_check_ok">Done: Yoli is now on the lock screen</string>
+    <string name="lock_check_fail_title">Yoli isn’t on the lock screen</string>
+    <string name="lock_check_fail_msg">The lock screen still has another wallpaper. Maybe only “Home screen” was chosen.</string>
+    <string name="lock_status_other">Yoli isn’t shown on your lock screen: there’s another wallpaper there. What you choose here will apply once Yoli is on the lock screen too.</string>
+    <string name="lock_status_inactive">Yoli isn’t your wallpaper yet. Set it on home and lock screens to see your changes here.</string>
+    <string name="lock_status_fix">Put it on lock screen</string>
+    <string name="store_delete_confirm_title">Remove the download of %1$s?</string>
+    <string name="store_delete_confirm_msg">This frees %1$s. You can download it again anytime.</string>
+    <string name="store_delete_confirm_ok">Remove</string>
 </resources>

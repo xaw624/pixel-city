@@ -170,11 +170,22 @@ public class SettingsActivity extends Activity
     private FrameLayout adBannerContainer;
     private TextView headerProPill;
     private TextView privacyOptionsBtn;
+    // Se abrió el selector de fondos para el bloqueo: al volver se revisa si quedó puesto.
+    private static final String STATE_PENDING_LOCK_CHECK = "pending_lock_check";
+    private boolean pendingLockCheck = false;
+    private LinearLayout lockStatusCard;
+    private TextView lockStatusText;
+    // Dónde se ve Yoli según el sistema (se lee en onResume y después de aplicar).
+    private boolean yoliOnHome = false;
+    private boolean yoliOnLock = false;
 
     @SuppressWarnings("deprecation")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            pendingLockCheck = savedInstanceState.getBoolean(STATE_PENDING_LOCK_CHECK, false);
+        }
         prefs = Prefs.get(this);
         catalog = CatalogRepository.getCached(this);
         assetHost = new LocalPackAssetHost(this);
@@ -311,7 +322,16 @@ public class SettingsActivity extends Activity
         }
         if (adsManager != null && (detailView == null || !detailView.isShowing())) adsManager.onResume();
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
+        refreshWallpaperStatus();
         refreshAllCatalogUi();
+        checkLockAfterPicker();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        // Si Android cierra la app mientras el selector de fondos está abierto, la revisión sigue pendiente.
+        out.putBoolean(STATE_PENDING_LOCK_CHECK, pendingLockCheck);
     }
 
     @Override
@@ -405,6 +425,11 @@ public class SettingsActivity extends Activity
 
     @Override
     public String getActiveHomeSceneKey() {
+        return homeSceneKey();
+    }
+
+    // Escena fija de Inicio según los ajustes ("" si rota).
+    private String homeSceneKey() {
         if (!"off".equals(prefs.getString(Prefs.KEY_ROTATE, "off"))) return "";
         return Prefs.getCollection(this) + ":" + prefs.getString(Prefs.KEY_SCENE, "city");
     }
@@ -460,8 +485,25 @@ public class SettingsActivity extends Activity
     }
 
     @Override
-    public void onRequestDeleteCollection(CatalogModels.CollectionInfo col) {
-        if (col == null || col.bundled) return;
+    public void onRequestDeleteCollection(final CatalogModels.CollectionInfo col) {
+        if (col == null || col.bundled || PackManager.isDownloading(col.id)) return;
+        // El botón de borrar es un ícono junto a «Usar»: se confirma para no borrar por un toque sin querer.
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.store_delete_confirm_title, col.getTitle(this)))
+            .setMessage(getString(R.string.store_delete_confirm_msg,
+                PackManager.formatBytes(PackManager.getInstalledBytes(this, col.id))))
+            .setPositiveButton(R.string.store_delete_confirm_ok, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    deleteCollectionNow(col);
+                }
+            })
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show();
+    }
+
+    private void deleteCollectionNow(CatalogModels.CollectionInfo col) {
+        if (PackManager.isDownloading(col.id)) return;
         PackManager.deletePack(this, col.id);
         // Si estaba seleccionada como activa, volvemos limpiamente a Pixel City.
         if (col.id.equals(Prefs.getCollection(this))) {
@@ -640,6 +682,22 @@ public class SettingsActivity extends Activity
                     pushPreviewWeather(lastTestedWeather);
                 }
             }
+
+            // Si el proceso de dibujo del WebView muere (falta de memoria, actualización de WebView),
+            // sin esto Android cierra toda la app. Se suelta el WebView muerto y se rearma la pantalla.
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                android.util.Log.w("YoliSettings", "El WebView de la vista previa se cayó; se rearma la pantalla");
+                if (view == previewWeb) {
+                    ViewGroup parent = (ViewGroup) view.getParent();
+                    if (parent != null) parent.removeView(view);
+                    previewWeb = null;
+                    previewReady = false;
+                    try { view.destroy(); } catch (Throwable ignored) {}
+                    if (!isFinishing()) recreate();
+                }
+                return true;
+            }
         });
         previewWeb.setOnTouchListener(new View.OnTouchListener() {
             @Override
@@ -710,7 +768,12 @@ public class SettingsActivity extends Activity
                         return;
                     }
                 }
-                openLiveWallpaperPicker();
+                // En la sección Bloqueo, si Yoli no se ve ahí, primero se explica qué elegir.
+                if (previewLockMode && !WallpaperStatus.isOnLock(SettingsActivity.this)) {
+                    showLockHelpDialog();
+                    return;
+                }
+                openLiveWallpaperPicker(previewLockMode);
             }
         });
         return btn;
@@ -901,7 +964,8 @@ public class SettingsActivity extends Activity
 
     @Override
     public String getActiveLockSceneKey() {
-        if (!prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false)) return getActiveHomeSceneKey();
+        if (!yoliOnLock) return "";
+        if (!prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false)) return homeSceneKey();
         if (!"off".equals(prefs.getString(Prefs.KEY_LOCK_ROTATE, "off"))) return "";
         return Prefs.getLockCollection(this) + ":" + prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain");
     }
@@ -953,12 +1017,76 @@ public class SettingsActivity extends Activity
         }
         refreshAllCatalogUi();
 
+        // Antes solo se guardaba el ajuste y se decía «puesto en bloqueo», aunque el bloqueo tuviera
+        // otro fondo (Yoli puesto solo en inicio, o un teléfono que no admite fondos animados ahí):
+        // no cambiaba nada y no se avisaba. Ahora se revisa y, si no se ve ahí, se explica qué hacer.
+        boolean wantsLock = target != DetailView.TARGET_HOME;
+        boolean wantsHome = target != DetailView.TARGET_LOCK;
+        refreshWallpaperStatus();
+        if (wantsLock && !yoliOnLock) {
+            showLockHelpDialog();
+            return;
+        }
+
         int msg = target == DetailView.TARGET_HOME ? R.string.toast_applied_home
             : target == DetailView.TARGET_LOCK ? R.string.toast_applied_lock : R.string.toast_applied_both;
         Toast.makeText(this, getString(msg, scene.getTitle(this)), Toast.LENGTH_SHORT).show();
 
-        // Si Yoli todavía no es el fondo del teléfono, abre el selector del sistema.
-        if (!isYoliActiveWallpaper()) openLiveWallpaperPicker();
+        // Si Yoli todavía no está en la pantalla de inicio, abre el selector del sistema.
+        if (wantsHome && !isYoliActiveWallpaper()) openLiveWallpaperPicker(false);
+    }
+
+    // Explica cómo poner Yoli en la pantalla de bloqueo y ofrece abrir el selector del sistema.
+    private void showLockHelpDialog() {
+        if (isFinishing()) return;
+        boolean onHome = isYoliActiveWallpaper();
+        String msg = getString(onHome ? R.string.lock_help_msg_on_home : R.string.lock_help_msg_inactive)
+            + "\n\n" + getString(R.string.lock_help_msg_oem);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.lock_help_title)
+            .setMessage(msg)
+            .setPositiveButton(R.string.lock_help_open_picker, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    openLiveWallpaperPicker(true);
+                }
+            })
+            .setNegativeButton(R.string.lock_help_later, null)
+            .show();
+        refreshWallpaperStatus();
+    }
+
+    // Al volver del selector: confirma si Yoli quedó en el bloqueo o explica por qué no.
+    private void checkLockAfterPicker() {
+        if (!pendingLockCheck) return;
+        pendingLockCheck = false;
+        if (WallpaperStatus.isOnLock(this)) {
+            Toast.makeText(this, R.string.lock_check_ok, Toast.LENGTH_SHORT).show();
+        } else if (!isFinishing()) {
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.lock_check_fail_title)
+                .setMessage(getString(R.string.lock_check_fail_msg) + "\n\n" + getString(R.string.lock_help_msg_oem))
+                .setPositiveButton(R.string.lock_help_retry, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        openLiveWallpaperPicker(true);
+                    }
+                })
+                .setNegativeButton(R.string.lock_help_later, null)
+                .show();
+        }
+    }
+
+    // Vuelve a leer dónde se ve Yoli (inicio / bloqueo) y actualiza la tarjeta de aviso de la
+    // sección Bloqueo, que solo aparece cuando Yoli no está en la pantalla de bloqueo.
+    private void refreshWallpaperStatus() {
+        yoliOnHome = WallpaperStatus.isOnHome(this);
+        yoliOnLock = WallpaperStatus.isOnLock(this);
+        if (lockStatusCard == null) return;
+        lockStatusCard.setVisibility(yoliOnLock ? View.GONE : View.VISIBLE);
+        if (!yoliOnLock && lockStatusText != null) {
+            lockStatusText.setText(yoliOnHome ? R.string.lock_status_other : R.string.lock_status_inactive);
+        }
     }
 
     @Override
@@ -1175,13 +1303,9 @@ public class SettingsActivity extends Activity
         updateBackHandling();
     }
 
+    // ¿Yoli está en la pantalla de inicio? (getWallpaperInfo() sin bandera solo mira inicio).
     private boolean isYoliActiveWallpaper() {
-        try {
-            WallpaperInfo info = WallpaperManager.getInstance(this).getWallpaperInfo();
-            return info != null && getPackageName().equals(info.getPackageName());
-        } catch (Exception e) {
-            return false;
-        }
+        return WallpaperStatus.isOnHome(this);
     }
 
     // Vuelve a armar la sección Bloqueo cuando el detalle cambió sus ajustes por debajo.
@@ -1394,6 +1518,25 @@ public class SettingsActivity extends Activity
         col.setOrientation(LinearLayout.VERTICAL);
 
         final boolean initialCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
+
+        // Aviso: Yoli no se ve en la pantalla de bloqueo (otro fondo ahí o teléfono que no lo permite).
+        lockStatusCard = new LinearLayout(this);
+        lockStatusCard.setOrientation(LinearLayout.VERTICAL);
+        lockStatusCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        lockStatusCard.setBackground(roundedRect(0xFF2A2A1C, dp(18), dp(1), COL_GOLD));
+        lockStatusText = new TextView(this);
+        lockStatusText.setTextColor(COL_GOLD);
+        lockStatusText.setTextSize(13);
+        lockStatusCard.addView(lockStatusText, matchWrap(0, 0, 0, dp(10)));
+        TextView lockFixBtn = makeSmallButton(getString(R.string.lock_status_fix), true);
+        lockFixBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showLockHelpDialog(); }
+        });
+        LinearLayout.LayoutParams fixLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lockStatusCard.addView(lockFixBtn, fixLp);
+        col.addView(lockStatusCard, matchWrap(0, 0, 0, dp(14)));
+        refreshWallpaperStatus();
 
         LinearLayout masterCard = makeCard();
         addSwitchRow(masterCard, getString(R.string.switch_lock_custom_title),
@@ -1866,7 +2009,10 @@ public class SettingsActivity extends Activity
         });
     }
 
-    private void openLiveWallpaperPicker() {
+    // Abre el selector de fondos animados del sistema con Yoli ya elegido. Con 'forLock', al volver
+    // se revisa si quedó en la pantalla de bloqueo (checkLockAfterPicker en onResume).
+    private void openLiveWallpaperPicker(boolean forLock) {
+        boolean opened = false;
         try {
             Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
             intent.putExtra(
@@ -1874,12 +2020,18 @@ public class SettingsActivity extends Activity
                 new ComponentName(this, PixelCityWallpaperService.class)
             );
             startActivity(intent);
+            opened = true;
         } catch (Exception e) {
             try {
                 startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
+                opened = true;
             } catch (Exception e2) {
                 Toast.makeText(this, R.string.toast_open_wallpaper_manual, Toast.LENGTH_LONG).show();
             }
+        }
+        pendingLockCheck = opened && forLock;
+        if (opened && forLock) {
+            Toast.makeText(this, R.string.lock_picker_hint, Toast.LENGTH_LONG).show();
         }
     }
 

@@ -256,6 +256,11 @@ public final class BillingManager implements PurchasesUpdatedListener {
                     }
                     return;
                 }
+                // Si una de las dos consultas (pagos únicos o suscripciones) falló, no se puede saber
+                // qué se perdió: se suma lo encontrado a lo ya guardado en vez de reemplazarlo. Antes,
+                // sin red para SUBS, alguien con «Quitar anuncios» + Pro mensual perdía Pro hasta la
+                // siguiente consulta correcta.
+                if (anyError.get()) combinedOwned.addAll(EntitlementManager.getOwnedSkus(appContext));
                 synchronized (ownedSkus) {
                     ownedSkus.clear();
                     ownedSkus.addAll(combinedOwned);

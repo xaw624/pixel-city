@@ -63,6 +63,17 @@ public final class PixelIcon extends View {
         ".X.XXX.X.",
         "....X....",
     };
+    public static final String[] TRASH = {
+        "...XXX...",
+        "XXXXXXXXX",
+        ".........",
+        ".XXXXXXX.",
+        ".X.X.X.X.",
+        ".X.X.X.X.",
+        ".X.X.X.X.",
+        ".X.X.X.X.",
+        ".XXXXXXX.",
+    };
     public static final String[] CLOSE = {
         "X.....X",
         "XX...XX",
