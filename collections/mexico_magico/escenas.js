@@ -2573,4 +2573,144 @@
     // Tamaños variados (ver sizedCritter).
     CRITTERS.mmBurro = sizedCritter(CRITTERS.mmBurro, 0.9, 1.1, 0);
     CRITTERS.mmRoofCat = sizedCritter(CRITTERS.mmRoofCat, 0.85, 1.1, 0);
+    // ---------- La Llorona: aparición nocturna del callejón ----------
+    // De noche, muy de vez en cuando (más seguido en Día de Muertos), una mujer de blanco cruza flotando el
+    // empedrado; se detiene a lamentarse y quien se la topa sale corriendo. Tocarla la deshace en bruma.
+
+    function mmDrawLlorona(ctx, c, P, t) {
+        if (c.a <= 0.01) return;
+        var x = Math.round(c.x), d = c.dir, r, j;
+        var y = Math.round(c.y) - 3 + Math.round(Math.sin(t * 1.6 + c.ph) * 1.5);
+        var A = c.a * (OPT.noFlash ? 1 : 0.9 + 0.1 * Math.sin(t * 6 + c.ph));
+        var dress = "#eef4ff", shade = "#b6c6e2", hair = "#121219", face = "#f2eef4";
+        var wail = c.wail > 0;
+        ctx.globalAlpha = 0.09 * A;
+        disc(ctx, x, y - 12, 13, "#cfe0ff");
+        ctx.globalAlpha = 0.22 * A;
+        ell(ctx, x - d * 4, Math.round(c.y), 10, 2, "#dfe8ff");
+        // Vestido largo que se deshace en jirones hacia atrás.
+        ctx.globalAlpha = 0.72 * A;
+        for (r = 0; r < 17; r++) {
+            var hw = r < 5 ? 2 : Math.min(5, 2 + Math.floor((r - 4) / 3));
+            var sway = Math.round(Math.sin(t * 2 + r * 0.45 + c.ph) * (r / 17) * 1.5) - d * Math.round(r / 6);
+            rect(ctx, x - hw + sway, y - 17 + r, hw * 2 + 1, 1, r % 5 === 4 ? shade : dress);
+        }
+        for (j = 0; j < 4; j++) rect(ctx, x - 5 + j * 3 - d * 3 + Math.round(Math.sin(t * 3 + j)), y, 1, 1 + ((Math.floor(t * 4) + j) % 3), dress);
+        // Brazos: estirados hacia adelante o tapándose la cara cuando se lamenta.
+        if (wail) {
+            rect(ctx, x - 2, y - 16, 1, 3, dress);
+            rect(ctx, x + 2, y - 16, 1, 3, dress);
+            rect(ctx, x - 1, y - 18, 3, 1, dress);
+        } else {
+            var reach = Math.round(Math.sin(t * 1.4 + c.ph));
+            rect(ctx, d > 0 ? x + 2 : x - 6, y - 14 + reach, 5, 1, dress);
+            rect(ctx, d > 0 ? x + 6 : x - 7, y - 15 + reach, 1, 1, face);
+        }
+        // Cabeza: velo, cabello negro muy largo que ondea y cara pálida sin ojos.
+        ctx.globalAlpha = 0.85 * A;
+        rect(ctx, x - 2, y - 23, 5, 2, hair);
+        rect(ctx, x - 2, y - 21, 1, 7, hair);
+        rect(ctx, x + 2, y - 21, 1, 7, hair);
+        for (j = 0; j < 7; j++) rect(ctx, x - d * (3 + Math.round(j * 0.4)), y - 21 + j + Math.round(Math.sin(t * 2.5 + j * 0.7)), 1, 1, hair);
+        if (!wail) {
+            rect(ctx, x - 1, y - 21, 3, 3, face);
+            rect(ctx, x - 1 + (d > 0 ? 1 : 0), y - 20, 1, 1, "#3a3a52");
+            rect(ctx, x + (d > 0 ? 1 : -1), y - 20, 1, 1, "#3a3a52");
+        }
+        ctx.globalAlpha = 0.5 * A;
+        rect(ctx, x - 3, y - 24, 7, 1, dress);
+        rect(ctx, x - 3, y - 23, 1, 5, dress);
+        rect(ctx, x + 3, y - 23, 1, 5, dress);
+        // Lamento: ondas que se abren alrededor de la cabeza.
+        if (wail) {
+            var u = (t * 1.2) % 1;
+            for (j = 0; j < 2; j++) {
+                var rr = Math.round(4 + ((u + j * 0.5) % 1) * 12);
+                ctx.globalAlpha = A * 0.5 * (1 - ((u + j * 0.5) % 1));
+                rect(ctx, x - rr, y - 22, 1, 4, "#dfe8ff");
+                rect(ctx, x + rr, y - 22, 1, 4, "#dfe8ff");
+            }
+        }
+        if (c.state === "poof") {
+            var k = 1 - clamp(c.pt / 1.2, 0, 1), pr = Math.round(4 + k * 14);
+            ctx.globalAlpha = (1 - k) * 0.7;
+            for (j = 0; j < 12; j++) {
+                var an = j * 0.52 + k * 2;
+                rect(ctx, x + Math.round(Math.cos(an) * pr), y - 10 + Math.round(Math.sin(an) * pr * 0.6), 2, 1, dress);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+    CRITTERS.mmLlorona = mmDrawLlorona;
+
+    function mmStepLlorona(w, dt, hour, P) {
+        var R = Math.random, i, g = w.mmLlorona;
+        w.mmLloronaT -= dt;
+        if (!g && P.night > 0.65 && w.mmLloronaT <= 0) {
+            var muertos = season(w).muertos;
+            w.mmLloronaT = muertos ? 40 + R() * 40 : 75 + R() * 90;
+            if (muertos || R() < 0.7) {
+                var dir = R() < 0.5 ? 1 : -1;
+                g = w.mmLlorona = {
+                    kind: "mmLlorona", x: dir > 0 ? -8 : w.W + 8, y: w.lanes[0] - 1, dir: dir,
+                    a: 0, state: "float", wail: 0, wailT: 3 + R() * 4, pt: 0, ph: R() * 6
+                };
+                w.critters.push(g);
+            }
+        }
+        if (!g) return;
+        if (g.state === "poof") {
+            g.pt -= dt;
+            g.a = Math.max(0, g.pt / 1.2);
+        } else {
+            var edge = Math.min(g.x + 10, w.W + 10 - g.x);
+            g.a = clamp(Math.min(g.a + dt * 0.6, edge / 20), 0, 1);
+            if (P.night < 0.4) { g.state = "poof"; g.pt = 1.2; }
+            if (g.wail > 0) g.wail -= dt;
+            else {
+                g.x += g.dir * 7 * dt;
+                g.wailT -= dt;
+                if (g.wailT <= 0) { g.wail = 2.2; g.wailT = 5 + R() * 6; }
+            }
+        }
+        if ((g.state === "poof" && g.a <= 0) || g.x < -14 || g.x > w.W + 14) {
+            w.critters.splice(w.critters.indexOf(g), 1);
+            w.mmLlorona = null;
+            return;
+        }
+        if (g.state === "poof" || g.a < 0.4) return;
+        // Quien se la topa sale corriendo; los músicos apuran el paso hacia el otro lado.
+        for (i = 0; i < w.people.length; i++) {
+            var p = w.people[i];
+            if (Math.abs(p.x - g.x) < 26 && Math.abs(p.y - g.y) < 16) {
+                p.dir = p.x < g.x ? -1 : 1;
+                p.speed = Math.max(p.speed, 26);
+                p.wave = 1;
+            }
+        }
+        for (i = 0; i < w.critters.length; i++) {
+            var c = w.critters[i];
+            if (c.kind === "mmMusician" && Math.abs(c.x - g.x) < 30) { c.dir = c.x < g.x ? -1 : 1; c.speed = Math.max(c.speed, 18); }
+        }
+    }
+
+    (function () {
+        var S = SCENES.callejon;
+        var c0 = S.create, s0 = S.step, p0 = S.poke;
+        S.create = function (W, H, seed, opts) {
+            var w = c0(W, H, seed, opts);
+            w.mmLlorona = null;
+            w.mmLloronaT = 8 + Math.random() * 12;
+            return w;
+        };
+        S.step = function (w, dt, hour, P) { s0(w, dt, hour, P); mmStepLlorona(w, dt, hour, P); };
+        S.poke = function (w, x, y) {
+            var g = w.mmLlorona;
+            if (g && g.state !== "poof" && g.a > 0.3 && Math.abs(x - g.x) < 9 && y > g.y - 28 && y < g.y + 2) {
+                g.state = "poof"; g.pt = 1.2;
+                return "llorona";
+            }
+            return p0(w, x, y);
+        };
+    })();
 })();

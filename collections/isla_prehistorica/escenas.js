@@ -1,11 +1,14 @@
 // Colección descargable en código: Isla Prehistórica (motor pixel-city v2).
 // Registra tres escenarios en SCENES:
 //   - valle_saurios: volcán humeante con lava, selva exuberante, río turquesa, torre de vigilancia,
-//     nido de huevos, braquiosaurios y velociraptores.
+//     nido de huevos, braquiosaurios con su cría, velociraptores, parasaurolofos, anquilosaurio,
+//     compsognatos, araucarias y cícadas, cocodrilo gigante en el río y libélulas gigantes.
 //   - ruinas_selva: arco antiguo de piedra cubierto de raíces y musgo, glifo luminoso, antorchas,
-//     T-Rex patrullando, triceratops, exploradores y todoterreno safari con faros.
+//     T-Rex patrullando, triceratops, paquicefalosaurios que se embisten, anquilosaurio,
+//     exploradores, todoterreno safari y, de noche, el espíritu guardián y ojos en la selva.
 //   - laguna_pterosaurios: acantilados basálticos con cascada animada, laguna reflectante,
-//     bandadas de pterosaurios, plesiosaurio emergiendo, estegosaurios y flora bioluminiscente.
+//     bandadas de pterosaurios, plesiosaurio emergiendo, espinosaurio pescando, mosasaurio que
+//     salta (de noche es una sombra con ojos que brillan), tortuga, estegosaurios y parasaurolofos.
 (function () {
     "use strict";
 
@@ -1021,6 +1024,7 @@
 
         // 3) Selva lejana azulada y pradera media del valle.
         ipDrawCanopy(ctx, w.farJungle, w.yP, SELVA_M, SELVA_S, [30, 62, 48], [22, 44, 38], P, 0.36, 13);
+        ipDrawAraus(ctx, w, P);
         ipDrawCanopy(ctx, w.midJungle, H, SELVA_L, SELVA_M, SELVA_S, SELVA_O, P, 0.08, 29);
 
         // 4) Río turquesa serpenteante con orillas de tierra.
@@ -1042,7 +1046,8 @@
             }
         }
 
-        // 5) Palmeras en las orillas.
+        // 5) Cícadas y helechos arborescentes en el claro; palmeras en las orillas.
+        ipDrawUnderPlants(ctx, w, P);
         for (i = 0; i < w.palms.length; i++) ipDrawPalm(ctx, w.palms[i], P, 0.05);
 
         // 6) Torre de vigilancia de guardabosques.
@@ -1567,8 +1572,10 @@
 
         // 2) Selva trasera y palmeras.
         ipDrawCanopy(ctx, w.jungleWall, H, SELVA_L, SELVA_M, SELVA_S, SELVA_O, P, 0.12, 31);
+        ipDrawAraus(ctx, w, P);
         for (i = 0; i < w.palms.length; i++) ipDrawPalm(ctx, w.palms[i], P, 0.08);
         ipDrawCanopy(ctx, w.lowBrush, H, SELVA_M, SELVA_S, SELVA_O, [14, 32, 22], P, 0.04, 47);
+        ipDrawUnderPlants(ctx, w, P);
 
         // 3) Calzada de losas antiguas con pasto entre juntas y charcos.
         var cx = w.arch.cx, roadTop = w.yP;
@@ -2154,6 +2161,10 @@
             ell(ctx, x - 2, cy - 2, Math.max(1, Math.round(rad * 0.5)), Math.max(1, Math.round(rad * 0.25)), cL);
         }
         for (i = 0; i < w.cliffPalms.length; i++) ipDrawPalm(ctx, w.cliffPalms[i], P, 0.10);
+        if (w.ipCliffCycads) for (i = 0; i < w.ipCliffCycads.length; i++) {
+            var cy2 = w.ipCliffCycads[i];
+            ipDrawCycad(ctx, cy2.x, cy2.y, cy2.s, P, 0.10);
+        }
 
         // Cuerpo base de la cascada (la animación viva va en drawLagunaLife).
         var fx = C.fallX, fw = C.fallW, fTop = C.top[clamp(fx, 0, C.top.length - 1)] + 2;
@@ -2218,6 +2229,7 @@
             if (thick > 6) rect(ctx, x, shY + thick - 5, 1, 5, earth);
             rect(ctx, x, Math.min(H - 1, shY + thick), 1, 1, edgeFoam);
         }
+        ipDrawAraus(ctx, w, P);
         for (i = 0; i < w.shorePalms.length; i++) ipDrawPalm(ctx, w.shorePalms[i], P, 0.04);
 
         // Orilla baja izquierda con arbustos.
@@ -2624,4 +2636,1355 @@
 
     // Tamaños variados: braquiosaurios, estegosaurios y demás ya dibujan con c.sc; el raptor no.
     CRITTERS.ipRaptor = sizedCritter(CRITTERS.ipRaptor, 0.8, 1.2, 0);
+    // =========================================================================
+    // AMPLIACIÓN: más especies y tamaños, plantas jurásicas, vida acuática y monstruos de noche
+    // =========================================================================
+    // Todo lo nuevo usa su propio rng (semilla + 4242), así que cada semilla conserva su isla.
+    // Especies nuevas (CRITTERS.ip*): parasaurolofo (manada que se llama con la cresta), anquilosaurio
+    // (mazo en la cola), paquicefalosaurio (parejas que se dan topes), compsognatos (bandadas chiquitas
+    // que siguen a los exploradores) y crías de braquiosaurio que siguen a su madre. En el agua: cocodrilo
+    // gigante en el río, espinosaurio pescando, mosasaurio que salta, tortuga marina y libélulas gigantes.
+    // De noche: ojos que brillan entre la selva, el espíritu guardián de las ruinas y la sombra del
+    // mosasaurio con ojos encendidos bajo la laguna.
+
+    var IP_EYES = [[255, 196, 64], [255, 92, 60], [150, 255, 110], [255, 236, 140]];
+
+    function ipNight(P) { return clamp((P.night - 0.4) * 2.2, 0, 1); }
+
+    // ---------- plantas jurásicas ----------
+
+    // Cícada: tronco corto escamoso con corona de frondas rígidas y cono al centro.
+    function ipDrawCycad(ctx, x, y, s, P, haze) {
+        var trL = css(ipCol([152, 120, 80], P, haze)), trD = css(ipCol([96, 72, 50], P, haze));
+        var lfL = css(ipCol([170, 204, 92], P, haze)), lfM = css(ipCol([108, 156, 64], P, haze));
+        var lfS = css(ipCol([34, 70, 40], P, haze));
+        var th = Math.max(3, Math.round(6 * s)), tw = Math.max(3, Math.round(4 * s)), i, k, st;
+        var x0 = x - (tw >> 1);
+        for (i = 0; i < th; i++) {
+            rect(ctx, x0, y - i, tw, 1, trL);
+            rect(ctx, x0 + ((i >> 1) % 2 ? 1 : tw - 2), y - i, 1, 1, trD);
+            rect(ctx, x0 + tw - 1, y - i, 1, 1, trD);
+        }
+        var top = y - th;
+        var angs = [-3.05, -2.6, -2.15, -1.75, -1.4, -1.0, -0.55, -0.1];
+        for (k = 0; k < angs.length; k++) {
+            var len = Math.max(5, Math.round((8 + (k % 3) * 2) * s));
+            var dx = Math.cos(angs[k]), dy = Math.sin(angs[k]), nx = -dy, ny = dx;
+            for (st = 1; st <= len; st++) {
+                var u = st / len;
+                var fx = x + dx * st, fy = top + dy * st + u * u * 3 * s;
+                rect(ctx, Math.round(fx), Math.round(fy) + 1, 1, 1, lfS);
+                rect(ctx, Math.round(fx), Math.round(fy), 1, 1, u < 0.55 ? lfL : lfM);
+                if (st > 1 && st < len && st % 2 === 0) {
+                    rect(ctx, Math.round(fx + nx), Math.round(fy + ny), 1, 1, lfL);
+                    rect(ctx, Math.round(fx - nx), Math.round(fy - ny), 1, 1, lfM);
+                }
+            }
+        }
+        rect(ctx, x - 1, top - 1, 3, 2, css(ipCol([204, 156, 76], P, haze)));
+    }
+
+    // Helecho arborescente: tronco fibroso delgado y corona de frondas que cuelgan.
+    function ipDrawTreeFern(ctx, x, y, h, P, haze, sway) {
+        var trL = css(ipCol([120, 92, 64], P, haze)), trD = css(ipCol([74, 56, 42], P, haze));
+        var lfL = css(ipCol([110, 168, 80], P, haze)), lfM = css(ipCol([62, 120, 60], P, haze));
+        var lfS = css(ipCol([36, 80, 44], P, haze));
+        var i, k, st, bend = Math.round((hash2(x, 5) - 0.5) * 6);
+        for (i = 0; i <= h; i++) {
+            var u = i / h, tx = Math.round(x + bend * u * u);
+            rect(ctx, tx, y - i, 2, 1, i % 4 === 0 ? trD : trL);
+            if (i % 3 === 1 && i > 2) rect(ctx, tx + (i % 2 ? -1 : 2), y - i, 1, 1, trD);
+        }
+        var cx = x + bend, cy = y - h;
+        var L = Math.max(7, Math.round(h * 0.55));
+        var angs = [-2.95, -2.45, -1.95, -1.2, -0.7, -0.2];
+        for (k = 0; k < angs.length; k++) {
+            var len = Math.round(L * (0.8 + hash2(x + k, 9) * 0.35));
+            var dx = Math.cos(angs[k]), dy = Math.sin(angs[k]);
+            for (st = 1; st <= len; st++) {
+                var v = st / len, sw = (sway || 0) * v * v;
+                var fx = Math.round(cx + dx * st + sw), fy = Math.round(cy + dy * st * 0.7 + v * v * L * 0.75);
+                rect(ctx, fx, fy, 1, 1, v < 0.5 ? lfL : lfM);
+                if (st % 2 === 0 && v < 0.92) {
+                    rect(ctx, fx, fy + 1, 1, 1, lfM);
+                    rect(ctx, fx, fy + 2, 1, 1, lfS);
+                }
+            }
+        }
+        rect(ctx, cx - 1, cy - 1, 4, 2, lfL);
+    }
+
+    // Cola de caballo (Equisetum): tallo de nudos oscuros con verticilos y cono en la punta.
+    function ipDrawHorsetail(ctx, x, y, h, P, sway) {
+        var cL = css(lit([132, 172, 82], P)), cM = css(lit([86, 132, 64], P)), cD = css(lit([44, 70, 40], P));
+        for (var i = 0; i < h; i++) {
+            var u = i / h, sx = Math.round(x + (sway || 0) * u * u);
+            var node = i % 3 === 0;
+            rect(ctx, sx, y - i, 1, 1, node ? cD : (i % 3 === 1 ? cL : cM));
+            if (node && i > 1 && i < h - 2) {
+                rect(ctx, sx - 1, y - i - 1, 1, 1, cM);
+                rect(ctx, sx + 1, y - i - 1, 1, 1, cM);
+                if (u < 0.6) {
+                    rect(ctx, sx - 2, y - i - 2, 1, 1, cM);
+                    rect(ctx, sx + 2, y - i - 2, 1, 1, cM);
+                }
+            }
+        }
+        rect(ctx, Math.round(x + (sway || 0)), y - h - 1, 1, 2, css(lit([150, 112, 66], P)));
+    }
+
+    // Araucaria jurásica: tronco alto y desnudo con copa de pisos planos en forma de sombrilla.
+    function ipDrawAraucaria(ctx, x, y, h, P, haze) {
+        var tr = css(ipCol([92, 70, 52], P, haze));
+        var cL = css(ipCol([74, 124, 76], P, haze)), cM = css(ipCol([44, 88, 62], P, haze));
+        var cS = css(ipCol([28, 60, 46], P, haze));
+        var b, k;
+        rect(ctx, x, y - h, 1, h, tr);
+        if (h > 30) rect(ctx, x + 1, y - Math.round(h * 0.5), 1, Math.round(h * 0.5), tr);
+        for (b = Math.round(h * 0.42); b < h * 0.64; b += 5) {
+            var left = Math.round(b / 5) % 2;
+            rect(ctx, left ? x - 3 : x + 1, y - b, 3, 1, cM);
+            rect(ctx, left ? x - 3 : x + 3, y - b + 1, 1, 1, cS);
+        }
+        var crownH = Math.max(6, Math.round(h * 0.36)), cw = Math.max(4, Math.round(h * 0.28));
+        var nT = Math.max(2, Math.floor(crownH / 3));
+        for (k = 0; k < nT; k++) {
+            var ty = y - h + k * 3;
+            var hw = Math.max(2, Math.round(cw * Math.pow(Math.sin(Math.PI * (k + 1) / (nT + 1)), 0.6)));
+            if (k === 0) hw = Math.max(2, Math.round(cw * 0.55));
+            rect(ctx, x - hw, ty, hw * 2 + 1, 1, cL);
+            rect(ctx, x - hw, ty + 1, hw * 2 + 1, 1, cM);
+            rect(ctx, x - hw - 1, ty + 1, 1, 2, cS);
+            rect(ctx, x + hw + 1, ty + 1, 1, 2, cS);
+            if (k === nT - 1) rect(ctx, x - hw + 1, ty + 2, hw * 2 - 1, 1, cS);
+        }
+    }
+
+    // Quita las araucarias que quedarían encimadas (pantallas angostas).
+    function ipSpaceAraus(list, minGap) {
+        list.sort(function (a, b) { return a.x - b.x; });
+        for (var i = list.length - 1; i > 0; i--) if (list[i].x - list[i - 1].x < minGap) list.splice(i, 1);
+    }
+
+    function ipDrawAraus(ctx, w, P) {
+        if (!w.ipAraus) return;
+        for (var i = 0; i < w.ipAraus.length; i++) {
+            var a = w.ipAraus[i];
+            ipDrawAraucaria(ctx, a.x, a.y, a.h, P, a.haze);
+        }
+    }
+
+    function ipDrawUnderPlants(ctx, w, P) {
+        var i;
+        if (w.ipFerns) for (i = 0; i < w.ipFerns.length; i++) {
+            var f = w.ipFerns[i];
+            ipDrawTreeFern(ctx, f.x, f.y, f.h, P, f.haze || 0, 0);
+        }
+        if (w.ipCycads) for (i = 0; i < w.ipCycads.length; i++) {
+            var c = w.ipCycads[i];
+            ipDrawCycad(ctx, c.x, c.y, c.s, P, c.haze || 0);
+        }
+    }
+
+    // Colas de caballo mecidas por la brisa (capa ambiental).
+    function ipDrawTails(ctx, w, P, t) {
+        if (!w.ipTails) return;
+        var wind = 0.8 + w.rain * 1.4;
+        for (var i = 0; i < w.ipTails.length; i++) {
+            var e = w.ipTails[i];
+            ipDrawHorsetail(ctx, e.x, e.y, e.h, P, Math.round(Math.sin(t * 1.3 + e.ph) * wind));
+        }
+    }
+
+    // ---------- ojos que brillan en la selva de noche ----------
+
+    function ipDrawEyes(ctx, w, P, t) {
+        var k = ipNight(P);
+        if (k <= 0 || !w.ipEyes) return;
+        for (var i = 0; i < w.ipEyes.length; i++) {
+            var e = w.ipEyes[i];
+            var tt = t + e.ph, cyc = Math.floor(tt / e.per), u = (tt % e.per) / e.per;
+            if (hash2(cyc, e.x) > 0.75 || u > 0.5) continue;
+            if ((tt * 1.3) % 3.7 < 0.22) continue;               // parpadeo
+            var fade = clamp(Math.min(u, 0.5 - u) * 14, 0, 1) * k;
+            var dx = e.move ? Math.round(Math.sin(tt * 0.35) * 3) : 0;
+            var ex = e.x + dx, col = css(e.col), sz = e.big ? 2 : 1;
+            ctx.globalAlpha = 0.22 * fade;
+            rect(ctx, ex - 1, e.y - 1, e.gap + sz + 2, sz + 2, col);
+            ctx.globalAlpha = 0.95 * fade;
+            rect(ctx, ex, e.y, sz, sz, col);
+            rect(ctx, ex + e.gap, e.y, sz, sz, col);
+            ctx.globalAlpha = 0.9 * fade;
+            rect(ctx, ex, e.y, 1, 1, "#fffbe8");
+            rect(ctx, ex + e.gap, e.y, 1, 1, "#fffbe8");
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function ipMakeEyes(w, R, n, band, avoid) {
+        w.ipEyes = [];
+        for (var i = 0, tries = 0; i < n && tries < n * 8; tries++) {
+            var x = ri(R, 6, w.W - 8), b = band(x);
+            if (!b || b[1] - b[0] < 2 || (avoid && avoid(x))) continue;
+            w.ipEyes.push({
+                x: x, y: ri(R, b[0], b[1]), gap: ri(R, 2, 4), col: pick(R, IP_EYES),
+                ph: R() * 60, per: 12 + R() * 18, big: R() < 0.25, move: R() < 0.35
+            });
+            i++;
+        }
+    }
+
+    // ---------- dinosaurios nuevos ----------
+
+    // Parasaurolofo: pico de pato y cresta tubular; pasta en cuatro patas y llama a la manada.
+    function ipDrawParasaur(ctx, c, P, t) {
+        var sc = c.sc || 1, d = c.dir, x = Math.round(c.x), y = Math.round(c.y);
+        var base = c.pal ? [150, 152, 98] : [180, 138, 92];
+        var cL = css(lit(mix(base, [255, 240, 200], 0.2), P)), cM = css(lit(base, P)), cS = css(lit(mul(base, 0.66), P));
+        var stripe = css(lit(mul(base, 0.56), P)), belly = css(lit(mix(base, [236, 222, 180], 0.5), P));
+        var crest = css(lit(c.pal ? [206, 82, 64] : [216, 108, 56], P)), crestS = css(lit(c.pal ? [150, 52, 48] : [160, 72, 44], P));
+        var walk = c.state === "walk" || c.state === "run";
+        var ph = walk ? Math.sin(c.dist * (c.state === "run" ? 0.9 : 0.6)) : 0;
+        var legA = Math.round(ph * 2 * sc);
+        var low = c.state === "graze" || c.state === "drink";
+        var call = c.roar > 0 ? Math.sin(clamp(c.roar / 1.6, 0, 1) * Math.PI) : 0;
+        if (call > 0) low = false;
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(y + o * sc); }
+
+        ctx.globalAlpha = 0.22;
+        ell(ctx, x, y, Math.round(10 * sc), Math.max(1, Math.round(2 * sc)), "#101410");
+        ctx.globalAlpha = 1;
+        var lw = Math.max(2, Math.round(3 * sc));
+        rect(ctx, px(-3) - (lw >> 1) - legA, py(-8), lw, Math.round(8 * sc), cS);
+        var wag = Math.round(Math.sin(t * 1.3 + c.ph) * 1.5 * sc);
+        ipLine(ctx, px(-6), py(-11), px(-15), py(-11), cM, Math.max(2, Math.round(3 * sc)));
+        ipLine(ctx, px(-15), py(-11), px(-23), py(-9) + wag, cM, Math.max(1, Math.round(1.6 * sc)));
+        ipLine(ctx, px(-6), py(-12), px(-17), py(-12), cL, 1);
+        var tilt = low ? 1 : 0;
+        ell(ctx, px(0), py(-11) + tilt, Math.round(8 * sc), Math.round(4.5 * sc), cM);
+        ell(ctx, px(0), py(-9) + tilt, Math.round(6 * sc), Math.max(1, Math.round(2 * sc)), belly);
+        ipLine(ctx, px(-6), py(-15) + tilt, px(5), py(-14) + tilt, cL, 1);
+        for (var s = -4; s <= 3; s += 2) rect(ctx, px(s), py(-14) + tilt, 1, Math.max(1, Math.round(2 * sc)), stripe);
+        if (low) ipLine(ctx, px(5), py(-10), px(7), y - 1, cS, Math.max(1, Math.round(1.6 * sc)));
+        else ipLine(ctx, px(5), py(-10), px(7), py(-6), cS, 1);
+        ell(ctx, px(-2), py(-9), Math.max(2, Math.round(3 * sc)), Math.max(2, Math.round(3.5 * sc)), cM);
+        rect(ctx, px(-2) - (lw >> 1) + legA, py(-7), lw, Math.round(7 * sc), cM);
+        rect(ctx, px(-2) - (lw >> 1) + legA + (d > 0 ? 0 : -1), y - 1, lw + 1, 1, cS);
+        var hx, hy;
+        if (low) { hx = px(11); hy = py(-5); }
+        else {
+            hx = px(10);
+            hy = py(-18) - Math.round(call * 3 * sc) + Math.round(Math.sin(t * 0.9 + c.ph) * 0.6 * sc);
+        }
+        ipLine(ctx, px(5), py(-13), hx, hy + Math.round(sc), cM, Math.max(2, Math.round(2.6 * sc)));
+        var hw = Math.max(4, Math.round(5 * sc)), hh = Math.max(2, Math.round(2.4 * sc));
+        rect(ctx, d > 0 ? hx - 1 : hx - hw + 2, hy - 1, hw, hh, cM);
+        rect(ctx, d > 0 ? hx + hw - 2 : hx - hw + 1, hy, Math.max(1, Math.round(1.5 * sc)), Math.max(1, hh - 1), belly);
+        rect(ctx, hx + d, hy - 1, 1, 1, "#1a1612");
+        var cx1 = hx - d * Math.round(8 * sc), cy1 = hy - Math.round((low ? 1 : 5 + call * 2) * sc);
+        ipLine(ctx, hx, hy - 1, cx1, cy1, crest, Math.max(1, Math.round(1.8 * sc)));
+        ipLine(ctx, hx, hy, cx1 + d, cy1 + 1, crestS, 1);
+        if (call > 0.15) ipDrawRoarWave(ctx, hx + d * hw, hy - 1, d, c.roar, "#fff0b8");
+    }
+
+    // Anquilosaurio: lomo acorazado con tachones y púas, cola con mazo que se balancea.
+    function ipDrawAnky(ctx, c, P, t) {
+        var sc = c.sc || 1, d = c.dir, x = Math.round(c.x), y = Math.round(c.y);
+        var cL = css(lit([160, 138, 98], P)), cM = css(lit([118, 100, 72], P)), cS = css(lit([78, 66, 50], P));
+        var stud = css(lit([208, 192, 148], P)), spike = css(lit([228, 216, 182], P));
+        var step = c.state === "walk" ? Math.round(Math.sin(c.dist * 0.7) * 1.2 * sc) : 0;
+        var swing = c.roar > 0 ? Math.sin(t * 14) * 4 * sc : Math.sin(t * 0.9 + c.ph) * sc;
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(y + o * sc); }
+        var i, r;
+
+        ctx.globalAlpha = 0.24;
+        ell(ctx, x, y, Math.round(12 * sc), Math.max(1, Math.round(2 * sc)), "#101410");
+        ctx.globalAlpha = 1;
+        var lw = Math.max(2, Math.round(3 * sc)), lh = Math.max(3, Math.round(4 * sc));
+        rect(ctx, px(-6) - 1 - step, py(-4), lw, lh, cS);
+        rect(ctx, px(5) - 1 + step, py(-4), lw, lh, cS);
+        // Cola y mazo.
+        var ky = py(-5) + Math.round(swing * 0.6);
+        ipLine(ctx, px(-8), py(-6), px(-16), ky, cM, Math.max(2, Math.round(2.2 * sc)));
+        ell(ctx, px(-18), ky, Math.max(2, Math.round(2.8 * sc)), Math.max(2, Math.round(2 * sc)), cS);
+        rect(ctx, px(-18), ky - Math.max(1, Math.round(1.5 * sc)), 1, 1, stud);
+        // Caparazón.
+        ell(ctx, px(0), py(-7), Math.round(10 * sc), Math.round(4.5 * sc), cM);
+        ell(ctx, px(0), py(-9), Math.round(8 * sc), Math.max(1, Math.round(2.4 * sc)), cL);
+        for (r = 0; r < 3; r++) {
+            for (i = -8 + r * 2; i <= 8 - r * 2; i += 3) rect(ctx, px(i), py(-10 + r * 2) - (r === 0 ? 1 : 0), Math.max(1, Math.round(sc)), 1, stud);
+        }
+        for (i = -8; i <= 7; i += 3) ipLine(ctx, px(i), py(-4), px(i - 1), py(-2), spike, 1);
+        rect(ctx, px(-5) - 1 + step, py(-4), lw, lh, cM);
+        rect(ctx, px(6) - 1 - step, py(-4), lw, lh, cM);
+        // Cabeza baja con cuernitos.
+        var hx = px(11), hy = py(-5) + (c.state === "graze" ? Math.round(1.5 * sc) : 0);
+        var hw = Math.max(3, Math.round(4 * sc));
+        rect(ctx, d > 0 ? hx - 1 : hx - hw + 2, hy - 1, hw, Math.max(2, Math.round(3 * sc)), cM);
+        rect(ctx, d > 0 ? hx - 1 : hx - hw + 2, hy - 1, hw, 1, cL);
+        rect(ctx, px(10), hy - 2, 1, 1, spike);
+        rect(ctx, hx + d, hy, 1, 1, "#1a1612");
+        if (c.roar > 0) ipDrawRoarWave(ctx, hx + d * (hw + 1), hy, d, c.roar, "#ffe8a0");
+    }
+
+    // Paquicefalosaurio: bípedo con cúpula ósea; las parejas se embisten y ven estrellitas.
+    function ipDrawPachy(ctx, c, P, t) {
+        var sc = c.sc || 1, d = c.dir, x = Math.round(c.x), y = Math.round(c.y);
+        var base = c.pal ? [120, 134, 152] : [146, 122, 104];
+        var cL = css(lit(mix(base, [255, 245, 220], 0.2), P)), cM = css(lit(base, P)), cS = css(lit(mul(base, 0.64), P));
+        var belly = css(lit(mix(base, [232, 220, 190], 0.5), P));
+        var dome = css(lit([228, 208, 162], P)), domeS = css(lit([178, 152, 112], P)), knob = css(lit([116, 96, 74], P));
+        var run = c.state === "charge" || c.state === "run" || c.state === "back";
+        var stride = run ? Math.floor(c.dist * 0.9) % 2 : (c.state === "walk" ? Math.floor(c.dist * 0.5) % 2 : 0);
+        var duck = c.state === "charge" ? 1 : 0;
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(y + o * sc); }
+
+        ctx.globalAlpha = 0.22;
+        ell(ctx, x, y, Math.round(7 * sc), Math.max(1, Math.round(1.5 * sc)), "#101410");
+        ctx.globalAlpha = 1;
+        var lw = Math.max(1, Math.round(2 * sc)), lh = Math.round(6 * sc), off = stride ? 2 : 0;
+        rect(ctx, px(-1 - off), py(-6), lw, lh, cS);
+        rect(ctx, px(-1 - off) - (d > 0 ? 0 : 1), y - 1, lw + 1, 1, cS);
+        ipLine(ctx, px(-4), py(-9), px(-13), py(-8 - duck * 2), cM, Math.max(1, Math.round(2 * sc)));
+        ell(ctx, px(0), py(-9), Math.round(5.5 * sc), Math.round(3.5 * sc), cM);
+        ell(ctx, px(0), py(-8), Math.round(4 * sc), Math.max(1, Math.round(1.4 * sc)), belly);
+        ipLine(ctx, px(-4), py(-12), px(3), py(-12), cL, 1);
+        rect(ctx, px(-1 + off), py(-6), lw, lh, cM);
+        rect(ctx, px(-1 + off) - (d > 0 ? 0 : 1), y - 1, lw + 1, 1, cM);
+        rect(ctx, px(4), py(-8), 1, Math.max(1, Math.round(2 * sc)), cS);
+        var hx = px(duck ? 8 : 6), hy = py(duck ? -8 : -14);
+        ipLine(ctx, px(3), py(-10), hx, hy + Math.round(2 * sc), cM, Math.max(2, Math.round(2.2 * sc)));
+        var fw = Math.max(2, Math.round(3 * sc));
+        rect(ctx, d > 0 ? hx : hx - fw + 1, hy, fw, Math.max(2, Math.round(2 * sc)), cM);
+        var dx = hx + d * Math.round((duck ? 1 : -0.5) * sc), dy = hy - Math.round((duck ? 0.5 : 1) * sc);
+        disc(ctx, dx, dy, Math.max(2, 2.6 * sc), dome);
+        rect(ctx, dx - d * Math.round(2 * sc), dy + Math.round(sc), 1, 1, domeS);
+        rect(ctx, dx - d * Math.round(2.5 * sc), dy + Math.round(1.8 * sc), 1, 1, knob);
+        rect(ctx, dx - d * Math.round(1.2 * sc), dy + Math.round(2.4 * sc), 1, 1, knob);
+        rect(ctx, hx + d * Math.round(sc), hy, 1, 1, "#1a1612");
+        if (c.bonk > 0) {
+            for (var k = 0; k < 3; k++) {
+                var a = t * 8 + k * 2.1;
+                rect(ctx, dx + Math.round(Math.cos(a) * 4 * sc), dy - Math.round(4 * sc) + Math.round(Math.sin(a) * 1.5), 1, 1, k % 2 ? "#ffffff" : "#ffe868");
+            }
+        }
+        if (c.roar > 0) ipDrawRoarWave(ctx, hx + d * (fw + 1), hy, d, c.roar, "#ffe8a0");
+    }
+
+    // Compsognato: dinosaurio diminuto y rayado que va en bandada.
+    function ipDrawCompy(ctx, c, P, t) {
+        var d = c.dir, x = Math.round(c.x);
+        var run = c.state === "run" || c.state === "walk";
+        var b = run ? Math.floor(c.dist * 1.2) % 2 : 0;
+        var y = Math.round(c.y) - b;
+        var cM = css(lit([112, 148, 78], P)), cL = css(lit([160, 190, 100], P)), cS = css(lit([60, 88, 50], P));
+        function rx(ox, w) { return d > 0 ? x + ox : x - ox - w + 1; }
+        rect(ctx, rx(-5, 4), y - 3, 4, 1, cM);
+        rect(ctx, rx(-6, 1), y - 4, 1, 1, cS);
+        rect(ctx, rx(-1, 3), y - 4, 3, 2, cM);
+        rect(ctx, rx(-1, 3), y - 4, 3, 1, cL);
+        rect(ctx, rx(0, 1), y - 3, 1, 1, cS);
+        rect(ctx, rx(2, 1), y - 5, 1, 1, cM);
+        rect(ctx, rx(2, 3), y - 6, 3, 1, cL);
+        rect(ctx, rx(3, 1), y - 6, 1, 1, P.night > 0.5 ? "#ffe060" : "#1a1a14");
+        if (b) { rect(ctx, rx(-1, 1), y - 2, 1, 2, cS); rect(ctx, rx(1, 1), y - 2, 1, 1, cS); rect(ctx, rx(2, 1), y - 1, 1, 1, cS); }
+        else { rect(ctx, rx(0, 1), y - 2, 1, 2, cS); rect(ctx, rx(1, 1), y - 2, 1, 2, cS); }
+    }
+
+    // Espíritu guardián de las ruinas: velo translúcido con tocado de plumas que flota de noche.
+    function ipDrawGhost(ctx, c, P, t) {
+        if (c.a <= 0.01) return;
+        var x = Math.round(c.x), d = c.dir;
+        var y = Math.round(c.y) - 4 + Math.round(Math.sin(t * 1.9 + c.ph) * 2);
+        var flick = OPT.noFlash ? 1 : (0.88 + 0.12 * Math.sin(t * 7 + c.ph));
+        var A = c.a * flick, r, j;
+        var body = "#c6fff0", edge = "#7fe8d0", dark = "#0c3a36", feather = "#5cf0b0";
+        ctx.globalAlpha = 0.10 * A;
+        disc(ctx, x, y - 9, 11, "#8affe0");
+        ctx.globalAlpha = 0.18 * A;
+        ell(ctx, x, Math.round(c.y), 6, 1, "#8affe0");
+        ctx.globalAlpha = 0.62 * A;
+        for (r = 0; r < 14; r++) {
+            var hw = r < 4 ? 3 : Math.min(5, 3 + Math.floor((r - 3) / 3));
+            var sway = Math.round(Math.sin(t * 2.4 + r * 0.5 + c.ph) * (r / 14) * 1.5) - d * Math.round(r / 7);
+            rect(ctx, x - hw + sway, y - 16 + r, hw * 2 + 1, 1, r < 1 ? edge : body);
+        }
+        for (j = 0; j < 4; j++) {
+            var jx = x - 4 + j * 3 + Math.round(Math.sin(t * 3 + j) * 1) - d * 2;
+            rect(ctx, jx, y - 2, 1, 2 + ((Math.floor(t * 4) + j) % 3), body);
+        }
+        var wave = Math.round(Math.sin(t * 2 + c.ph) * 1.5) - (c.boo > 0 ? 2 : 0);
+        rect(ctx, x - 6, y - 10 + wave, 2, 1, body);
+        rect(ctx, x - 7, y - 11 + wave, 1, 1, edge);
+        rect(ctx, x + 5, y - 10 + (c.boo > 0 ? wave : -wave), 2, 1, body);
+        rect(ctx, x + 7, y - 11 + (c.boo > 0 ? wave : -wave), 1, 1, edge);
+        ctx.globalAlpha = 0.8 * A;
+        for (j = -2; j <= 2; j++) rect(ctx, x + j * 2, y - 19 + Math.abs(j), 1, 3, feather);
+        rect(ctx, x - 3, y - 16, 7, 1, "#f4e48a");
+        ctx.globalAlpha = 0.95 * A;
+        rect(ctx, x - 2 + d, y - 13, 1, 2, dark);
+        rect(ctx, x + 1 + d, y - 13, 1, 2, dark);
+        rect(ctx, x - 2 + d, y - 13, 1, 1, "#60ffd8");
+        rect(ctx, x + 1 + d, y - 13, 1, 1, "#60ffd8");
+        rect(ctx, x - 1 + d, y - 10, 2, c.boo > 0 ? 2 : 1, dark);
+        if (c.state === "poof") {
+            var u = 1 - clamp(c.pt / 1.2, 0, 1), rr = Math.round(4 + u * 12);
+            ctx.globalAlpha = (1 - u) * 0.8;
+            for (j = 0; j < 10; j++) {
+                var an = j * 0.628 + u * 2;
+                rect(ctx, x + Math.round(Math.cos(an) * rr), y - 9 + Math.round(Math.sin(an) * rr * 0.7), 1, 1, body);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    CRITTERS.ipParasaur = ipDrawParasaur;
+    CRITTERS.ipAnky = ipDrawAnky;
+    CRITTERS.ipPachy = ipDrawPachy;
+    CRITTERS.ipCompy = ipDrawCompy;
+    CRITTERS.ipGhost = ipDrawGhost;
+
+    // ---------- comportamiento de los dinosaurios nuevos ----------
+
+    function ipWalker(kind, x, y, dir, sc, x0, x1, extra) {
+        var c = {
+            kind: kind, x: x, y: y, dir: dir, sc: sc, x0: x0, x1: x1, ipx: true,
+            state: "walk", tm: 2 + Math.random() * 4, dist: 0, ph: Math.random() * 6, roar: 0, bonk: 0
+        };
+        for (var k in extra) c[k] = extra[k];
+        return c;
+    }
+
+    var IP_GAIT = {
+        ipParasaur: { walk: 5, run: 16, idle: "graze", pWalk: 0.45 },
+        ipAnky: { walk: 2.4, run: 6, idle: "graze", pWalk: 0.5 },
+        ipPachy: { walk: 5, run: 22, idle: "stand", pWalk: 0.5 },
+        ipCompy: { walk: 10, run: 30, idle: "stand", pWalk: 0.55 }
+    };
+
+    function ipCallHerd(w, from) {
+        from.roar = 1.6;
+        for (var i = 0; i < w.critters.length; i++) {
+            var o = w.critters[i];
+            if (o !== from && o.kind === from.kind && !(o.ansT > 0)) o.ansT = 0.6 + Math.random() * 0.9;
+        }
+    }
+
+    // El paso original de valle y ruinas ya descuenta tm y roar a todos los animales.
+    function ipStepWalkers(w, dt) {
+        var R = Math.random, i, j, c;
+        for (i = 0; i < w.critters.length; i++) {
+            c = w.critters[i];
+            if (!c.ipx) continue;
+            var g = IP_GAIT[c.kind];
+            if (c.bonk > 0) c.bonk = Math.max(0, c.bonk - dt);
+            if (c.ansT > 0) { c.ansT -= dt; if (c.ansT <= 0) c.roar = 1.6; }
+            if (c.follow) {
+                // Crías y bandadas: van detrás del que siguen.
+                var pa = c.follow, tx = pa.x - pa.dir * c.gap, dx = tx - c.x;
+                if (Math.abs(dx) > 3) {
+                    var far = Math.abs(dx) > 26, sp = far ? g.run : g.walk * 1.4;
+                    c.dir = dx > 0 ? 1 : -1;
+                    c.state = far ? "run" : "walk";
+                    c.x += c.dir * Math.min(Math.abs(dx), sp * dt);
+                    c.dist += sp * dt;
+                } else {
+                    c.state = pa.state === "walk" || pa.state === "run" ? "stand" : pa.state;
+                    c.dir = pa.dir;
+                }
+                if (c.yOff !== undefined) c.y = pa.y + c.yOff;
+                continue;
+            }
+            if (c.state === "charge") {
+                c.x += c.dir * g.run * dt;
+                c.dist += g.run * dt;
+                var rv = c.rival;
+                if (rv && rv.state === "charge" && Math.abs(rv.x - c.x) < 8 * (c.sc + rv.sc) * 0.5 + 2) {
+                    c.state = rv.state = "back";
+                    c.tm = rv.tm = 0.5;
+                    c.bonk = rv.bonk = 1.8;
+                }
+                if (c.tm <= 0) { c.state = "stand"; c.tm = 2; }
+            } else if (c.state === "back") {
+                c.x -= c.dir * g.walk * 2 * dt;
+                c.dist += g.walk * 2 * dt;
+                if (c.tm <= 0) { c.state = "stand"; c.tm = 2.5 + R() * 2; }
+            } else {
+                var spd = c.state === "run" ? g.run : (c.state === "walk" ? g.walk : 0);
+                c.x += c.dir * spd * dt;
+                c.dist += spd * dt;
+                if (c.tm <= 0) {
+                    var r = R();
+                    c.state = r < g.pWalk ? "walk" : (r < g.pWalk + 0.35 ? g.idle : "stand");
+                    if (R() < 0.35) c.dir = -c.dir;
+                    c.tm = c.state === "walk" ? 3 + R() * 6 : 2 + R() * 5;
+                    if (c.kind === "ipParasaur" && c.state !== "walk" && R() < 0.25) ipCallHerd(w, c);
+                }
+            }
+            if (c.x < c.x0) { c.x = c.x0; c.dir = 1; if (c.state === "charge") { c.state = "stand"; c.tm = 1.5; } }
+            else if (c.x > c.x1) { c.x = c.x1; c.dir = -1; if (c.state === "charge") { c.state = "stand"; c.tm = 1.5; } }
+
+            // Paquicefalosaurios: de vez en cuando se retan y se embisten.
+            if (c.kind === "ipPachy" && c.rival && c.state !== "charge" && c.state !== "back" && c.rival.state !== "charge"
+                && c.rival.state !== "back" && R() < dt * 0.05) {
+                var gapX = c.rival.x - c.x;
+                if (Math.abs(gapX) > 18 && Math.abs(gapX) < 90) ipCharge(c, c.rival);
+            }
+            // Compsognatos: siguen un rato a un explorador por curiosidad y huyen si se les acercan.
+            if (c.kind === "ipCompy") {
+                for (j = 0; j < w.people.length; j++) {
+                    var q = w.people[j], qd = q.x - c.x;
+                    if (Math.abs(qd) < 9 && Math.abs(q.y - c.y) < 10) {
+                        c.state = "run"; c.dir = qd > 0 ? -1 : 1; c.tm = 0.9;
+                    } else if (c.state === "walk" && Math.abs(qd) < 50 && Math.abs(q.y - c.y) < 14 && R() < dt * 0.6) {
+                        c.dir = qd > 0 ? 1 : -1; c.tm = 2.5;
+                    }
+                }
+            }
+        }
+    }
+
+    function ipCharge(a, b) {
+        a.dir = b.x > a.x ? 1 : -1;
+        b.dir = -a.dir;
+        a.state = b.state = "charge";
+        a.tm = b.tm = 5;
+        a.roar = b.roar = 0.8;
+    }
+
+    function ipScatter(w, kind, x) {
+        for (var i = 0; i < w.critters.length; i++) {
+            var c = w.critters[i];
+            if (c.kind !== kind) continue;
+            c.state = "run"; c.dir = c.x < x ? -1 : 1; c.tm = 1 + Math.random();
+            if (c.follow) { c.leash = c.follow; c.follow = null; }
+        }
+    }
+
+    function ipRegroup(w) {
+        // La bandada vuelve a juntarse detrás de su guía después de huir.
+        for (var i = 0; i < w.critters.length; i++) {
+            var c = w.critters[i];
+            if (c.leash && c.state !== "run") { c.follow = c.leash; c.leash = null; }
+        }
+    }
+
+    function ipHitCritter(w, x, y, kinds) {
+        for (var i = w.critters.length - 1; i >= 0; i--) {
+            var c = w.critters[i], sc = c.sc || 1;
+            if (kinds.indexOf(c.kind) < 0) continue;
+            var half = c.kind === "ipCompy" ? 6 : 14 * sc, top = c.kind === "ipCompy" ? 8 : 22 * sc;
+            if (Math.abs(x - c.x) <= half && y >= c.y - top && y <= c.y + 3) return c;
+        }
+        return null;
+    }
+
+    function ipPokeDino(w, c) {
+        if (c.kind === "ipParasaur") { ipCallHerd(w, c); c.state = "stand"; c.tm = 3; return "parasaur"; }
+        if (c.kind === "ipAnky") { c.roar = 1.5; c.state = "stand"; c.tm = 3; return "anky"; }
+        if (c.kind === "ipPachy") {
+            if (c.rival && c.rival.state !== "charge") ipCharge(c, c.rival);
+            else c.roar = 1;
+            return "pachy";
+        }
+        if (c.kind === "ipCompy") { ipScatter(w, "ipCompy", c.x); return "compy"; }
+        return null;
+    }
+
+    // ---------- libélulas gigantes (Meganeura) ----------
+
+    function ipMakeFlies(w, R, n, area) {
+        w.ipMegas = [];
+        for (var i = 0; i < n; i++) {
+            var p = area(R);
+            w.ipMegas.push({ x: p[0], y: p[1], tx: p[0], ty: p[1], tm: R() * 2, ph: R() * 6, dir: 1, area: area });
+        }
+    }
+
+    function ipStepFlies(w, dt) {
+        if (!w.ipMegas) return;
+        var R = Math.random;
+        for (var i = 0; i < w.ipMegas.length; i++) {
+            var m = w.ipMegas[i];
+            m.ph += dt;
+            if (m.tm > 0) { m.tm -= dt; continue; }
+            var dx = m.tx - m.x, dy = m.ty - m.y, dist = Math.sqrt(dx * dx + dy * dy);
+            var sp = (m.flee > 0 ? 70 : 38) * dt;
+            if (m.flee > 0) m.flee -= dt;
+            if (dist <= sp) {
+                m.x = m.tx; m.y = m.ty;
+                m.tm = 0.4 + R() * 2.2;
+                var p = m.area(R);
+                m.tx = p[0]; m.ty = p[1];
+            } else {
+                m.x += dx / dist * sp; m.y += dy / dist * sp;
+                if (Math.abs(dx) > 1) m.dir = dx > 0 ? 1 : -1;
+            }
+        }
+    }
+
+    function ipDrawFlies(ctx, w, P, t) {
+        if (!w.ipMegas || P.night > 0.5 || P.rain > 0.3) return;
+        var body = css(lit([56, 168, 166], P)), tail = css(lit([40, 112, 128], P)), head = css(lit([30, 60, 70], P));
+        for (var i = 0; i < w.ipMegas.length; i++) {
+            var m = w.ipMegas[i], d = m.dir;
+            var x = Math.round(m.x), y = Math.round(m.y + (m.tm > 0 ? Math.sin(m.ph * 9) * 0.6 : 0));
+            rect(ctx, d > 0 ? x - 5 : x + 1, y, 5, 1, tail);
+            rect(ctx, d > 0 ? x - 1 : x - 1, y, 3, 1, body);
+            rect(ctx, x + d * 2, y, 1, 1, head);
+            var up = Math.floor(t * 22 + i) % 2 === 0;
+            ctx.globalAlpha = 0.6;
+            if (up) {
+                rect(ctx, x - 3, y - 2, 3, 1, "#e8fbff");
+                rect(ctx, x + 1, y - 2, 3, 1, "#e8fbff");
+            } else {
+                rect(ctx, x - 3, y - 1, 3, 1, "#e8fbff");
+                rect(ctx, x + 1, y + 1, 3, 1, "#e8fbff");
+            }
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    // ---------- valle: cocodrilo gigante (Sarcosuchus) y peces del río ----------
+
+    function ipCrocPos(w, cr) {
+        var y0 = w.yW + 16, y1 = Math.round(w.H * 0.85);
+        var y = Math.round(y0 + cr.s * (y1 - y0)), sp = valleRiverSpan(w, y);
+        return { x: Math.round(sp.cx + cr.off * (sp.x1 - sp.x0) * 0.22), y: y, sc: 0.55 + cr.s * 0.6 };
+    }
+
+    function ipStepCroc(w, dt) {
+        var cr = w.ipCroc, R = Math.random;
+        if (!cr) return;
+        cr.tm -= dt;
+        if (cr.snap > 0) cr.snap = Math.max(0, cr.snap - dt);
+        if (cr.tm <= 0) {
+            cr.state = R() < (w.hour >= 19 || w.hour < 6 ? 0.45 : 0.6) ? "glide" : "lurk";
+            if (R() < 0.4) cr.ds = -cr.ds;
+            cr.tm = 5 + R() * 9;
+        }
+        var before = ipCrocPos(w, cr);
+        if (cr.state === "glide") {
+            cr.s += cr.ds * 0.022 * dt;
+            if (cr.s < 0.25 || cr.s > 0.95) { cr.ds = -cr.ds; cr.s = clamp(cr.s, 0.25, 0.95); }
+            cr.off = Math.sin(cr.s * 9) * 0.8;
+            var after = ipCrocPos(w, cr);
+            if (Math.abs(after.x - before.x) > 0.01) cr.face = after.x > before.x ? 1 : -1;
+            else if (Math.abs(after.y - before.y) > 0) cr.face = cr.face || 1;
+        }
+        // Le tira mordidas a las libélulas que pasan bajito.
+        if (w.ipMegas && cr.snap <= 0) {
+            var pos = ipCrocPos(w, cr);
+            for (var i = 0; i < w.ipMegas.length; i++) {
+                var m = w.ipMegas[i];
+                if (Math.abs(m.x - pos.x) < 12 && Math.abs(m.y - pos.y) < 9 && R() < dt * 3) {
+                    cr.snap = 0.9;
+                    m.flee = 1.2;
+                    var p = m.area(R);
+                    m.tx = p[0]; m.ty = clamp(p[1] - 20, w.yW + 4, w.H);
+                    m.tm = 0;
+                }
+            }
+        }
+    }
+
+    function ipDrawCroc(ctx, w, P, t) {
+        var cr = w.ipCroc;
+        if (!cr) return;
+        var pos = ipCrocPos(w, cr), x = pos.x, y = pos.y, sc = pos.sc, d = cr.face || 1;
+        var back = css(lit([66, 86, 58], P)), backL = css(lit([100, 120, 76], P));
+        var wake = css(mix(lit([168, 240, 242], P), [255, 255, 255], 0.3));
+        var L = Math.max(7, Math.round(14 * sc)), sn = Math.max(4, Math.round(6 * sc)), k;
+        var lurk = cr.state === "lurk" && cr.snap <= 0;
+        var bx0 = x - d * Math.round(L / 2), hx = x + d * Math.round(L / 2);
+        if (cr.state === "glide") {
+            for (k = 1; k < 7; k++) {
+                ctx.globalAlpha = (1 - k / 7) * 0.45;
+                rect(ctx, bx0 - d * k * 2, y - Math.floor(k / 2), 2, 1, wake);
+                rect(ctx, bx0 - d * k * 2, y + 1 + Math.floor(k / 2), 2, 1, wake);
+            }
+            ctx.globalAlpha = 1;
+        }
+        ctx.globalAlpha = 0.22;
+        ell(ctx, x + d * Math.round(sn / 2), y + 2, Math.round(L * 0.7), Math.max(1, Math.round(2 * sc)), "#123024");
+        ctx.globalAlpha = 1;
+        if (!lurk) {
+            for (k = 0; k < L; k++) {
+                var bx = bx0 + d * k;
+                rect(ctx, bx, y, 1, 1, back);
+                if (k % 2 === 0 && k > 1 && k < L - 2) rect(ctx, bx, y - 1, 1, 1, backL);
+            }
+        }
+        var open = cr.snap > 0 ? Math.sin(Math.PI * (1 - cr.snap / 0.9)) : 0;
+        for (k = 1; k <= sn; k++) rect(ctx, hx + d * k, y, 1, 1, back);
+        if (open > 0.05) {
+            var ty = Math.round(open * 5 * sc);
+            ipLine(ctx, hx, y - 1, hx + d * sn, y - 1 - ty, back, 2);
+            for (k = 2; k < sn; k += 2) rect(ctx, hx + d * k, y - 1 - Math.round(ty * k / sn) + 1, 1, 1, "#f2eedc");
+            rect(ctx, hx + d, y, 1, 1, "#8e2c2c");
+            ctx.globalAlpha = 0.7 * open;
+            for (k = 0; k < 5; k++) rect(ctx, hx + d * Math.round(hash2(k, 3) * sn), y - 2 - Math.round(open * (2 + hash2(k, 4) * 5)), 1, 1, wake);
+            ctx.globalAlpha = 1;
+        } else {
+            rect(ctx, hx + d * sn, y - 1, 1, 1, back);
+        }
+        rect(ctx, hx, y - 1, 2, 1, back);
+        var nk = ipNight(P), ex = hx + (d > 0 ? 1 : 0);
+        if (nk > 0.1) {
+            ctx.globalAlpha = 0.3 * nk;
+            rect(ctx, ex - 1, y - 2, 3, 3, "#ff8a2a");
+            ctx.globalAlpha = 1;
+            rect(ctx, ex, y - 1, 1, 1, "#ffc048");
+        } else {
+            rect(ctx, ex, y - 1, 1, 1, "#d8c048");
+        }
+    }
+
+    // Peces que saltan en el río (vida, a 12 fps para que el arco se vea fluido).
+    function ipDrawRiverFish(ctx, w, P, t) {
+        if (P.rain > 0.4) return;
+        var cyc = Math.floor(t / 7), ph = t % 7;
+        if (ph > 1.4 || hash2(cyc, 211) > 0.7) return;
+        var y = Math.round(w.yW + 24 + hash2(cyc, 212) * (w.H * 0.84 - w.yW - 24));
+        var sp = valleRiverSpan(w, y);
+        var x = Math.round(sp.cx + (hash2(cyc, 213) - 0.5) * (sp.x1 - sp.x0) * 0.5);
+        var ring = css(mix(lit([168, 240, 242], P), [255, 255, 255], 0.4));
+        if (ph < 0.6) {
+            var a = ph / 0.6, d = hash2(cyc, 214) < 0.5 ? 1 : -1;
+            var fx = Math.round(x + d * (a - 0.5) * 8), fy = Math.round(y - Math.sin(a * Math.PI) * 6);
+            rect(ctx, fx - 1, fy, 3, 1, css(lit([196, 204, 196], P)));
+            rect(ctx, fx - d * 2, fy - (Math.floor(t * 12) % 2), 1, 1, css(lit([150, 160, 150], P)));
+        }
+        for (var k = 0; k < 2; k++) {
+            var rr = (ph - k * 0.4) * 5;
+            if (rr <= 0) continue;
+            ctx.globalAlpha = clamp(0.6 - rr / 12, 0, 1);
+            rect(ctx, x - Math.round(rr), y + 1, Math.round(rr) * 2 + 1, 1, ring);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    // ---------- laguna: espinosaurio, mosasaurio y tortuga ----------
+
+    function ipWaterCol(w, P, y) {
+        var u = clamp((y - w.yW) / Math.max(1, w.H - w.yW), 0, 1);
+        return mix(mix(lit([82, 198, 204], P), P.water, 0.35), mix(lit([44, 152, 174], P), P.water, 0.3), u * 2 > 1 ? 1 : u * 2);
+    }
+
+    function ipStepSpino(w, dt) {
+        var s = w.ipSpino, R = Math.random;
+        if (!s) return;
+        s.tm -= dt;
+        if (s.roar > 0) s.roar = Math.max(0, s.roar - dt);
+        if (s.state === "wade") {
+            s.x += s.dir * 3 * s.sc * dt;
+            s.dist += 3 * dt;
+            if (s.x < s.x0 || s.x > s.x1) { s.dir = -s.dir; s.x = clamp(s.x, s.x0, s.x1); }
+        }
+        if (s.tm <= 0) {
+            if (s.state === "fish") {
+                w.ripples.push({ x: s.x + s.dir * 15 * s.sc, y: s.y - 4 * s.sc, age: 0 });
+                if (R() < 0.6) { s.state = "eat"; s.tm = 2.4; } else { s.state = "stand"; s.tm = 1.5 + R() * 2; }
+            } else {
+                var r = R();
+                s.state = r < 0.4 ? "wade" : (r < 0.75 ? "fish" : "stand");
+                if (s.state === "wade" && R() < 0.4) s.dir = -s.dir;
+                s.tm = s.state === "fish" ? 1.4 : 3 + R() * 5;
+            }
+        }
+    }
+
+    function ipDrawSpino(ctx, w, P, t) {
+        var s = w.ipSpino;
+        if (!s) return;
+        var sc = s.sc, d = s.dir, x = Math.round(s.x), y = Math.round(s.y);
+        var cL = css(lit([120, 126, 100], P)), cM = css(lit([84, 92, 76], P)), cS = css(lit([54, 60, 52], P));
+        var belly = css(lit([152, 150, 120], P));
+        var sail = lit([198, 92, 58], P), sailC = css(sail), sailS = css(mul(sail, 0.68)), sailL = css(mix(sail, [255, 220, 160], 0.3));
+        var foam = css(mix(lit([226, 248, 250], P), [110, 255, 228], P.night * 0.35));
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(y + o * sc); }
+        var walk = s.state === "wade";
+        var ph = walk ? Math.sin(s.dist * 0.5) : 0;
+        var bob = walk ? Math.round(Math.abs(ph) * sc) : 0;
+        var wl = py(-5), k;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 200, wl - 400, 400, 400);
+        ctx.clip();
+        var lw = Math.max(2, Math.round(3.5 * sc));
+        rect(ctx, px(-2) - (lw >> 1) - Math.round(ph * 2 * sc), py(-10), lw, Math.round(10 * sc), cS);
+        var wag = Math.sin(t * 1.2 + s.ph) * 1.5 * sc;
+        ipLine(ctx, px(-7), py(-13) - bob, px(-17), py(-10) - bob, cM, Math.max(2, Math.round(3 * sc)));
+        ipLine(ctx, px(-17), py(-10) - bob, px(-27), py(-5) + Math.round(wag), cM, Math.max(1, Math.round(2 * sc)));
+        var n = Math.max(8, Math.round(15 * sc));
+        for (k = 0; k <= n; k++) {
+            var o = -8 + 15 * k / n;
+            var hS = Math.round(11 * sc * Math.pow(Math.sin(Math.PI * k / n), 0.8));
+            if (hS < 1) continue;
+            rect(ctx, px(o), py(-15) - bob - hS, 1, hS + 1, k % 3 === 0 ? sailS : (k % 3 === 1 ? sailC : sailL));
+            rect(ctx, px(o), py(-15) - bob - hS, 1, 1, sailS);
+        }
+        ell(ctx, px(0), py(-13) - bob, Math.round(9 * sc), Math.round(4.5 * sc), cM);
+        ell(ctx, px(1), py(-11) - bob, Math.round(6.5 * sc), Math.max(1, Math.round(2 * sc)), belly);
+        ipLine(ctx, px(-7), py(-16) - bob, px(7), py(-16) - bob, cL, 1);
+        rect(ctx, px(-1) - (lw >> 1) + Math.round(ph * 2 * sc), py(-10), lw, Math.round(10 * sc), cM);
+        ipLine(ctx, px(6), py(-12) - bob, px(9), py(-9) - bob, cS, Math.max(1, Math.round(1.5 * sc)));
+        // Cuello y hocico de cocodrilo (baja a pescar y sube con el pez).
+        var dip = 0;
+        if (s.state === "fish") { var a = clamp(1 - s.tm / 1.4, 0, 1); dip = a < 0.45 ? a / 0.45 : (a < 0.8 ? 1 : (1 - a) / 0.2); }
+        var hx = px(11 + dip * 3), hy = Math.round(py(-18) + dip * (wl + 2 - py(-18))) - (s.state === "eat" ? Math.round(2 * sc) : 0);
+        ipLine(ctx, px(6), py(-15) - bob, hx, hy + Math.round(sc), cM, Math.max(2, Math.round(2.6 * sc)));
+        var snL = Math.max(6, Math.round(9 * sc)), snH = Math.max(2, Math.round(2 * sc));
+        rect(ctx, d > 0 ? hx - 1 : hx - snL + 2, hy - 1, snL, snH, cM);
+        rect(ctx, d > 0 ? hx - 1 : hx - snL + 2, hy - 1, snL, 1, cL);
+        rect(ctx, hx + d * Math.round(2 * sc), hy - 2, Math.max(1, Math.round(sc)), 1, cS);
+        rect(ctx, hx + d, hy - 1, 1, 1, P.night > 0.5 ? "#ffd04a" : "#1a1612");
+        if (s.state === "eat") {
+            var tip = hx + d * (snL - 1), flip = Math.floor(t * 10) % 2;
+            rect(ctx, tip - 1, hy + snH - 1, 3, 1, css(lit([206, 214, 210], P)));
+            rect(ctx, tip + d * 2, hy + snH - 1 - flip, 1, 1, css(lit([150, 166, 164], P)));
+        }
+        if (s.roar > 0) ipDrawRoarWave(ctx, hx + d * (snL + 1), hy, d, s.roar, "#ffe8a0");
+        ctx.restore();
+
+        // Patas apenas visibles bajo el agua, espuma en la línea de flotación y ondas.
+        ctx.globalAlpha = 0.22;
+        rect(ctx, px(-2) - (lw >> 1) - Math.round(ph * 2 * sc), wl + 1, lw, y - wl, cS);
+        rect(ctx, px(-1) - (lw >> 1) + Math.round(ph * 2 * sc), wl + 1, lw, y - wl, cS);
+        ctx.globalAlpha = 0.8;
+        var fx0 = Math.min(px(-22), px(8)), fx1 = Math.max(px(-22), px(8));
+        rect(ctx, fx0, wl, fx1 - fx0, 1, foam);
+        ctx.globalAlpha = 0.4;
+        rect(ctx, fx0 - 3 + (walk ? Math.floor(t * 4) % 2 : 0), wl + 2, fx1 - fx0 + 6, 1, foam);
+        if (dip > 0.8) {
+            ctx.globalAlpha = 0.8;
+            for (k = 0; k < 4; k++) rect(ctx, hx + d * (2 + k * 2), wl - 1 - (Math.floor(t * 12) + k) % 3, 1, 1, foam);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function ipMosaArea(w, R) {
+        return [Math.round(w.W * (0.08 + R() * 0.44)), Math.round(w.yW + 16 + R() * (w.H * 0.84 - w.yW - 16))];
+    }
+
+    function ipStepMosa(w, dt, P) {
+        var m = w.ipMosa, R = Math.random, i;
+        if (!m) return;
+        m.tm -= dt;
+        if (m.state === "away") {
+            if (m.tm <= 0) {
+                var p = ipMosaArea(w, R);
+                m.state = "shadow"; m.x = p[0]; m.y = p[1]; m.age = 0;
+                m.dir = m.x < w.W * 0.3 ? 1 : -1; m.tm = 7 + R() * 5;
+                m.jump = R() < 0.55;
+            }
+        } else if (m.state === "shadow") {
+            m.age += dt;
+            m.x += m.dir * 9 * m.sc * dt;
+            if (m.x < w.W * 0.05 || m.x > w.shoreStart - 30 * m.sc) m.dir = -m.dir;
+            if (m.tm <= 0) {
+                if (m.jump) ipBreach(w, m);
+                else { m.state = "away"; m.tm = 35 + R() * 50; }
+            }
+        } else if (m.state === "breach") {
+            var a = 1 - m.tm / 1.8;
+            if (!m.landed && a > 0.82) {
+                m.landed = true;
+                var lx = m.x + m.dir * 40 * m.sc;
+                w.ripples.push({ x: lx, y: m.y, age: 0 });
+                for (i = 0; i < 10; i++) m.drops.push({ x: lx + (R() - 0.5) * 12, y: m.y, vx: (R() - 0.5) * 30, vy: -(18 + R() * 26), life: 0.8 + R() * 0.4 });
+            }
+            if (m.tm <= 0) { m.state = "away"; m.tm = 40 + R() * 60; }
+        }
+        for (i = m.drops.length - 1; i >= 0; i--) {
+            var dp = m.drops[i];
+            dp.x += dp.vx * dt; dp.y += dp.vy * dt; dp.vy += 50 * dt; dp.life -= dt;
+            if (dp.life <= 0) m.drops.splice(i, 1);
+        }
+    }
+
+    function ipBreach(w, m) {
+        var R = Math.random;
+        m.state = "breach"; m.tm = 1.8; m.landed = false;
+        m.x0 = m.x;
+        if (m.x0 + m.dir * 40 * m.sc > w.shoreStart - 10 || m.x0 + m.dir * 40 * m.sc < 4) m.dir = -m.dir;
+        w.ripples.push({ x: m.x, y: m.y, age: 0 });
+        for (var i = 0; i < 12; i++) m.drops.push({ x: m.x + (R() - 0.5) * 10, y: m.y, vx: (R() - 0.5) * 30, vy: -(22 + R() * 30), life: 0.8 + R() * 0.5 });
+        for (var k = 0; k < w.ipPteros.length; k++) w.ipPteros[k].flap = 2;
+    }
+
+    function ipDrawMosa(ctx, w, P, t) {
+        var m = w.ipMosa;
+        if (!m) return;
+        var sc = m.sc, d = m.dir, i;
+        var foam = css(mix(lit([226, 248, 250], P), [110, 255, 228], P.night * 0.35));
+        if (m.state === "shadow") {
+            var fa = clamp(Math.min(m.age / 1.5, m.tm / 1.5), 0, 1);
+            var x = Math.round(m.x), y = Math.round(m.y);
+            ctx.globalAlpha = (0.2 + P.night * 0.1) * fa;
+            ell(ctx, x, y, Math.round(15 * sc), Math.max(2, Math.round(2.6 * sc)), "#0a2230");
+            ipLine(ctx, x - d * Math.round(14 * sc), y, x - d * Math.round(24 * sc), y + Math.round(Math.sin(t * 3) * 2), "#0a2230", Math.max(1, Math.round(2 * sc)));
+            ell(ctx, x + d * Math.round(4 * sc), y + Math.round(3 * sc), Math.round(4 * sc), 1, "#0a2230");
+            ell(ctx, x - d * Math.round(6 * sc), y + Math.round(3 * sc), Math.round(3 * sc), 1, "#0a2230");
+            ctx.globalAlpha = 0.25 * fa;
+            rect(ctx, x + d * Math.round(10 * sc), y - Math.round(4 * sc), Math.round(6 * sc), 1, foam);
+            var nk = ipNight(P);
+            if (nk > 0.05) {
+                var ex = x + d * Math.round(12 * sc), ey = y - 1;
+                ctx.globalAlpha = 0.3 * nk * fa;
+                rect(ctx, ex - 2, ey - 1, 6, 3, "#a6ff5a");
+                ctx.globalAlpha = 0.95 * nk * fa;
+                rect(ctx, ex, ey, 1, 1, "#d8ff8a");
+                rect(ctx, ex + 2 * d, ey, 1, 1, "#d8ff8a");
+            }
+            ctx.globalAlpha = 1;
+        } else if (m.state === "breach") {
+            var a = 1 - m.tm / 1.8, lag = 0.6, span = 40 * sc, hgt = 18 * sc, N = Math.round(34 * sc);
+            var cM = css(lit([62, 96, 112], P)), cL = css(lit([104, 146, 156], P)), cB = css(lit([196, 208, 196], P));
+            var pts = [];
+            for (i = 0; i <= N; i++) {
+                var u = i / N, au = a * (1 + lag) - (1 - u) * lag;
+                if (au <= 0 || au >= 1) { pts.push(null); continue; }
+                var X = m.x0 + d * au * span, Y = m.y - Math.sin(Math.PI * au) * hgt;
+                pts.push([X, Y, au]);
+                var th = Math.max(1, Math.round(sc * (1.4 + 4.4 * Math.sin(Math.PI * Math.min(1, u * 1.1)))));
+                var top = Math.round(Y - th / 2);
+                rect(ctx, Math.round(X), top, 2, th, cM);
+                rect(ctx, Math.round(X), top, 2, 1, cL);
+                if (th > 2) rect(ctx, Math.round(X), top + th - 1, 2, 1, cB);
+            }
+            var fl = [0.68, 0.36];
+            for (i = 0; i < fl.length; i++) {
+                var fp = pts[Math.round(fl[i] * N)];
+                if (fp) ipLine(ctx, fp[0], fp[1] + 2 * sc, fp[0] - d * 5 * sc, fp[1] + 6 * sc, cM, Math.max(1, Math.round(1.6 * sc)));
+            }
+            var tp = pts[0];
+            if (tp) {
+                ipLine(ctx, tp[0], tp[1], tp[0] - d * 3 * sc, tp[1] - 5 * sc, cM, Math.max(1, Math.round(1.5 * sc)));
+                ipLine(ctx, tp[0], tp[1], tp[0] - d * 3 * sc, tp[1] + 4 * sc, cM, Math.max(1, Math.round(1.5 * sc)));
+            }
+            var hp = pts[N];
+            if (hp) {
+                var hx = Math.round(hp[0]), hy = Math.round(hp[1]), jl = Math.round(7 * sc), open = Math.round(2 + sc * 2);
+                ipLine(ctx, hx, hy - 1, hx + d * jl, hy - open, cM, Math.max(1, Math.round(1.6 * sc)));
+                ipLine(ctx, hx, hy + 1, hx + d * jl, hy + open - 1, cM, Math.max(1, Math.round(1.4 * sc)));
+                for (i = 2; i < jl; i += 2) {
+                    rect(ctx, hx + d * i, Math.round(hy - 1 - (open - 1) * i / jl) + 1, 1, 1, "#f2eedc");
+                    rect(ctx, hx + d * i, Math.round(hy + 1 + (open - 2) * i / jl) - 1, 1, 1, "#f2eedc");
+                }
+                rect(ctx, hx - d, hy - 2, 1, 1, P.night > 0.5 ? "#d8ff8a" : "#141c20");
+            }
+            ctx.globalAlpha = 0.85;
+            var sx = Math.round(m.x0 + d * (a < 0.5 ? 4 : 36) * sc);
+            rect(ctx, sx - Math.round(8 * sc), Math.round(m.y), Math.round(16 * sc), 1, foam);
+            ctx.globalAlpha = 1;
+        }
+        for (i = 0; i < m.drops.length; i++) {
+            var dp = m.drops[i];
+            ctx.globalAlpha = clamp(dp.life * 1.4, 0, 1);
+            rect(ctx, dp.x, dp.y, 1, 2, foam);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function ipStepTurtle(w, dt) {
+        var tu = w.ipTurtle, R = Math.random;
+        if (!tu) return;
+        tu.tm -= dt;
+        tu.ph += dt;
+        var target = tu.state === "dive" ? 1 : 0;
+        tu.sub += clamp(target - tu.sub, -dt * 0.8, dt * 0.8);
+        tu.x += tu.dir * 2.6 * tu.sc * dt;
+        if (tu.x < tu.x0 || tu.x > tu.x1) { tu.dir = -tu.dir; tu.x = clamp(tu.x, tu.x0, tu.x1); }
+        if (tu.tm <= 0) {
+            tu.state = tu.state === "dive" ? "swim" : (R() < 0.35 ? "dive" : "swim");
+            tu.tm = tu.state === "dive" ? 3 + R() * 4 : 6 + R() * 10;
+            if (tu.state === "dive") tu.y = clamp(tu.y + (R() - 0.5) * 16, w.yW + 18, w.H * 0.9);
+        }
+    }
+
+    function ipDrawTurtle(ctx, w, P, t) {
+        var tu = w.ipTurtle;
+        if (!tu) return;
+        var x = Math.round(tu.x), y = Math.round(tu.y), d = tu.dir, sc = tu.sc;
+        var foam = css(mix(lit([226, 248, 250], P), [110, 255, 228], P.night * 0.35));
+        if (tu.sub > 0.75) {
+            ctx.globalAlpha = 0.25 * (1 - tu.sub) * 4;
+            rect(ctx, x - 3, y, 6, 1, foam);
+            ctx.globalAlpha = 1;
+            return;
+        }
+        var vis = 1 - tu.sub;
+        var shell = css(lit([94, 110, 74], P)), shellL = css(lit([138, 150, 96], P)), skin = css(lit([118, 132, 104], P));
+        var sw = Math.max(4, Math.round(6 * sc)), sh = Math.max(1, Math.round(2.2 * sc * vis));
+        ell(ctx, x, y, sw, sh, shell);
+        for (var k = -sw + 2; k < sw - 1; k += 3) rect(ctx, x + k, y - sh + 1, 1, 1, shellL);
+        rect(ctx, x - Math.round(sw * 0.4), y - sh, Math.round(sw * 0.8), 1, shellL);
+        var stroke = Math.sin(tu.ph * 2.4);
+        if (vis > 0.5) {
+            var hx = x + d * (sw + 1);
+            rect(ctx, d > 0 ? hx : hx - 2, y - 1 - Math.round(sc), 3, Math.max(1, Math.round(1.6 * sc)), skin);
+            rect(ctx, hx + d * (d > 0 ? 1 : 0), y - 1 - Math.round(sc), 1, 1, "#141a14");
+        }
+        ctx.globalAlpha = 0.6;
+        rect(ctx, x - sw - 1, y + 1, sw * 2 + 3, 1, foam);
+        rect(ctx, x + d * Math.round(sw * 0.3) - 1 + Math.round(stroke * 2), y + 2, 3, 1, foam);
+        rect(ctx, x - d * Math.round(sw * 0.6) - 1 - Math.round(stroke * 2), y + 2, 3, 1, foam);
+        ctx.globalAlpha = 0.35;
+        for (k = 1; k < 5; k++) rect(ctx, x - d * (sw + k * 3), y + Math.floor(k / 2), 2, 1, foam);
+        ctx.globalAlpha = 1;
+    }
+
+    // ---------- ruinas: el espíritu guardián ----------
+
+    function ipStepGhost(w, dt, P) {
+        var R = Math.random, i, g = w.ipGhost;
+        w.ipGhostT -= dt;
+        if (!g && P.night > 0.6 && w.ipGhostT <= 0) {
+            w.ipGhostT = 45 + R() * 70;
+            if (R() < 0.75 || w.ipGhostFirst) {
+                w.ipGhostFirst = false;
+                g = w.ipGhost = {
+                    kind: "ipGhost", x: w.arch.cx + (R() - 0.5) * w.arch.ri, y: w.arch.base + 8, dir: R() < 0.5 ? 1 : -1,
+                    a: 0, state: "rise", life: 18 + R() * 14, pt: 0, ph: R() * 6, boo: 0
+                };
+                w.critters.push(g);
+            }
+        }
+        if (!g) return;
+        g.boo = Math.max(0, g.boo - dt);
+        if (g.state === "rise") {
+            g.a = Math.min(1, g.a + dt * 0.5);
+            if (g.a >= 1) g.state = "float";
+        } else if (g.state === "float") {
+            g.life -= dt;
+            g.x += g.dir * 4 * dt;
+            g.y = clamp(g.y + Math.sin(g.ph + g.life * 0.4) * 2 * dt, w.arch.base + 4, w.H * 0.9);
+            if (g.x < w.W * 0.1 || g.x > w.W * 0.9) g.dir = -g.dir;
+            if (g.life <= 0 || P.night < 0.45) g.state = "fade";
+        } else if (g.state === "fade") {
+            g.a -= dt * 0.6;
+        } else if (g.state === "poof") {
+            g.pt -= dt;
+            g.a = Math.max(0, g.pt / 1.2);
+        }
+        if (g.a <= 0 && g.state !== "rise") {
+            w.critters.splice(w.critters.indexOf(g), 1);
+            w.ipGhost = null;
+            return;
+        }
+        if (g.state === "poof" || g.a < 0.5) return;
+        // Los exploradores que se lo topan salen corriendo con los brazos arriba.
+        for (i = 0; i < w.people.length; i++) {
+            var p = w.people[i];
+            if (Math.abs(p.x - g.x) < 22 && Math.abs(p.y - g.y) < 16) {
+                if (!p.ipScared) { p.ipScared = true; g.boo = 1.2; }
+                p.dir = p.x < g.x ? -1 : 1;
+                p.speed = Math.max(p.speed, 26);
+                p.wave = 1;
+            }
+        }
+        // Hasta el T-Rex y los compsognatos se apartan de él.
+        for (i = 0; i < w.critters.length; i++) {
+            var c = w.critters[i];
+            if (c === g || Math.abs(c.x - g.x) > 30) continue;
+            if (c.kind === "ipTrex" && c.roar <= 0) { c.dir = c.x < g.x ? -1 : 1; c.state = "patrol"; c.tm = 3; }
+            else if (c.kind === "ipCompy" && c.state !== "run") { c.state = "run"; c.dir = c.x < g.x ? -1 : 1; c.tm = 1.2; }
+        }
+    }
+
+    // ---------- creación por escena ----------
+
+    function ipExtraValle(w, seed) {
+        var R = rng((seed || 7) + 4242), W = w.W, H = w.H, i, x, y;
+        var dS = clamp(H / 270, 0.8, 1.35);
+        function nearRiver(px, py, m) { if (py < w.yW + 8) return false; var sp = valleRiverSpan(w, py); return px > sp.x0 - m && px < sp.x1 + m; }
+
+        w.ipAraus = [];
+        var fr = [0.02, 0.17, 0.30, 0.365, 0.525, 0.585, 0.985];
+        for (i = 0; i < fr.length; i++) {
+            x = clamp(Math.round(W * fr[i] + (R() - 0.5) * 8), 2, W - 3);
+            w.ipAraus.push({ x: x, y: w.farJungle[x] + 5, h: Math.round(H * (0.09 + R() * 0.07)), haze: 0.32 });
+        }
+        ipSpaceAraus(w.ipAraus, Math.round(H * 0.09));
+        w.ipCycads = []; w.ipFerns = [];
+        for (i = 0; i < 26 && w.ipCycads.length + w.ipFerns.length < Math.max(8, Math.round(W / 50)); i++) {
+            x = ri(R, 8, W - 8); y = Math.round(H * (0.72 + R() * 0.07));
+            if (nearRiver(x, y, 10) || Math.abs(x - w.nest.x) < 18 || Math.abs(x - w.tower.x) < 20) continue;
+            var bad = false;
+            for (var k = 0; k < w.palms.length; k++) if (Math.abs(x - w.palms[k].x) < 7) bad = true;
+            if (bad) continue;
+            if (R() < 0.5) w.ipCycads.push({ x: x, y: y, s: (1.1 + R() * 0.5) * dS, haze: 0.04 });
+            else w.ipFerns.push({ x: x, y: y, h: Math.round(H * (0.08 + R() * 0.05)), haze: 0.04 });
+        }
+        w.ipTails = [];
+        for (y = w.yW + 14; y < H * 0.86; y += 4) {
+            var sp = valleRiverSpan(w, y);
+            var xs = [sp.x0 - 3 - ri(R, 0, 2), sp.x1 + 3 + ri(R, 0, 2)];
+            for (k = 0; k < 2; k++) {
+                if (R() < 0.55 && xs[k] > 1 && xs[k] < W - 2 && y < w.lowJungle[xs[k]] - 1) {
+                    w.ipTails.push({ x: xs[k], y: y, h: ri(R, 5, 8) + Math.round(sp.t * 4), ph: R() * 6 });
+                }
+            }
+        }
+        ipMakeEyes(w, R, Math.max(9, Math.round(W / 34)), function (px) {
+            if (R() < 0.5) return [w.farJungle[px] + 4, w.yP - 3];
+            return [w.midJungle[px] + 5, Math.min(w.lowJungle[px] - 4, Math.round(H * 0.84))];
+        }, function (px) { return Math.abs(px - w.riverX) < W * 0.1; });
+
+        // Manada de parasaurolofos con una cría, anquilosaurio, compsognatos y la cría de braquiosaurio.
+        var pA = ipWalker("ipParasaur", Math.round(W * 0.86), Math.round(H * 0.80), -1, 0.95 * dS, Math.round(W * 0.64), W - 14, {});
+        var pB = ipWalker("ipParasaur", Math.round(W * 0.93), Math.round(H * 0.815), -1, 0.82 * dS, Math.round(W * 0.64), W - 14, { pal: 1, state: "graze" });
+        var pC = ipWalker("ipParasaur", Math.round(W * 0.9), Math.round(H * 0.83), -1, 0.5 * dS, 0, W, { follow: pA, gap: Math.round(14 * dS) });
+        w.critters.push(pA, pB, pC);
+        w.critters.push(ipWalker("ipAnky", Math.round(W * 0.14), Math.round(H * 0.845), 1, 0.9 * dS, 14, Math.round(W * 0.30), { state: "graze" }));
+        var lead = ipWalker("ipCompy", Math.round(W * 0.52), Math.round(H * 0.875), 1, 1, 10, W - 10, {});
+        w.critters.push(lead);
+        for (i = 0; i < 3; i++) {
+            w.critters.push(ipWalker("ipCompy", lead.x - 6 * (i + 1), lead.y, 1, 1, 10, W - 10,
+                { follow: i ? w.critters[w.critters.length - 1] : lead, gap: ri(R, 4, 7), yOff: [2, -2, 1][i] }));
+        }
+        var mom = null;
+        for (i = 0; i < w.critters.length; i++) if (w.critters[i].kind === "ipBrachio") { mom = w.critters[i]; break; }
+        if (mom) {
+            w.critters.push({
+                kind: "ipBrachio", x: mom.x - 24, y: mom.y + 3, dir: mom.dir, sc: 0.42 * (mom.sc || 1),
+                state: "walk", tm: 5, dist: 0, ph: R() * 6, roar: 0, haze: 0, calf: mom, gap: Math.round(26 * (mom.sc || 1))
+            });
+        }
+        w.ipCroc = { s: 0.6, ds: 1, off: 0, face: 1, state: "glide", tm: 6, snap: 0 };
+        ipMakeFlies(w, R, 2, function (r) {
+            var yy = Math.round(w.yW + 12 + r() * (H * 0.8 - w.yW - 12)), s2 = valleRiverSpan(w, yy);
+            return [Math.round(s2.cx + (r() - 0.5) * (s2.x1 - s2.x0 + 30)), yy - ri(r, 2, 10)];
+        });
+    }
+
+    function ipExtraRuinas(w, seed) {
+        var R = rng((seed || 7) + 4242), W = w.W, H = w.H, A = w.arch, i, x;
+        var dS = clamp(H / 270, 0.82, 1.3);
+        function inArch(px, m) { return Math.abs(px - A.cx) < A.ro + m; }
+        w.ipAraus = [];
+        var fr = [0.11, 0.215, 0.78, 0.86, 0.985];
+        for (i = 0; i < fr.length; i++) {
+            x = clamp(Math.round(W * fr[i] + (R() - 0.5) * 6), 2, W - 3);
+            if (inArch(x, 8)) continue;
+            w.ipAraus.push({ x: x, y: w.jungleWall[x] + 4, h: Math.round(H * (0.12 + R() * 0.06)), haze: 0.2 });
+        }
+        ipSpaceAraus(w.ipAraus, Math.round(H * 0.1));
+        w.ipFerns = [];
+        var ff = [0.035, 0.13, 0.75, 0.965];
+        for (i = 0; i < ff.length; i++) {
+            x = Math.round(W * ff[i]);
+            if (inArch(x, 4)) continue;
+            w.ipFerns.push({ x: x, y: Math.round(H * 0.79), h: Math.round(H * (0.10 + R() * 0.05)), haze: 0.02 });
+        }
+        w.ipCycads = [];
+        var cf = [0.195, 0.715, 0.9];
+        for (i = 0; i < cf.length; i++) {
+            x = Math.round(W * cf[i]);
+            if (inArch(x, 2)) continue;
+            w.ipCycads.push({ x: x, y: Math.round(H * (0.80 + R() * 0.02)), s: (1.1 + R() * 0.4) * dS, haze: 0 });
+        }
+        ipMakeEyes(w, R, Math.max(8, Math.round(W / 38)), function (px) {
+            return [w.jungleWall[px] + 6, Math.round(H * 0.75)];
+        }, function (px) { return inArch(px, 10); });
+
+        var a = ipWalker("ipPachy", Math.round(W * 0.38), Math.round(H * 0.87), 1, 0.9 * dS, Math.round(W * 0.16), Math.round(W * 0.84), {});
+        var b = ipWalker("ipPachy", Math.round(W * 0.62), Math.round(H * 0.87) + 1, -1, 0.8 * dS, Math.round(W * 0.16), Math.round(W * 0.84), { pal: 1 });
+        a.rival = b; b.rival = a;
+        w.critters.push(a, b);
+        w.critters.push(ipWalker("ipAnky", Math.round(W * 0.12), Math.round(H * 0.845), 1, 0.85 * dS, 12, Math.round(W * 0.34), {}));
+        var lead = ipWalker("ipCompy", Math.round(W * 0.3), Math.round(H * 0.9), 1, 1, 10, W - 10, {});
+        w.critters.push(lead);
+        for (i = 0; i < 2; i++) {
+            w.critters.push(ipWalker("ipCompy", lead.x - 6 * (i + 1), lead.y, 1, 1, 10, W - 10,
+                { follow: i ? w.critters[w.critters.length - 1] : lead, gap: ri(R, 4, 7), yOff: [2, -1][i] }));
+        }
+        w.ipGhost = null;
+        w.ipGhostT = 6 + R() * 10;
+        w.ipGhostFirst = true;
+    }
+
+    function ipExtraLaguna(w, seed) {
+        var R = rng((seed || 7) + 4242), W = w.W, H = w.H, C = w.cliff, i, x;
+        var dS = clamp(H / 270, 0.85, 1.35);
+        w.ipCliffCycads = [];
+        var cc = [0.30, 0.62, 0.95];
+        for (i = 0; i < cc.length; i++) {
+            x = Math.round(C.edge * cc[i]);
+            if (Math.abs(x - C.fallX - C.fallW / 2) < C.fallW) continue;
+            w.ipCliffCycads.push({ x: x, y: C.top[x] + 1, s: 0.6 + R() * 0.2 });
+        }
+        w.ipAraus = [];
+        var ar = [0.655, 0.715, 0.905];
+        for (i = 0; i < ar.length; i++) {
+            x = Math.round(W * ar[i]);
+            w.ipAraus.push({ x: x, y: lagunaShoreY(w, x) + 3, h: Math.round(H * (0.15 + R() * 0.07)), haze: 0.06 });
+        }
+        ipSpaceAraus(w.ipAraus, Math.round(H * 0.1));
+        w.ipTails = [];
+        for (x = w.shoreStart + 8; x < W - 4; x += ri(R, 5, 9)) {
+            w.ipTails.push({ x: x, y: lagunaShoreY(w, x) + 1, h: ri(R, 5, 10), ph: R() * 6 });
+        }
+        for (x = 6; x < W * 0.26; x += ri(R, 6, 11)) {
+            var lh = Math.round(H * 0.87 + (x / (W * 0.28)) * 14 + Math.sin(x * 0.09) * 2);
+            if (lh < H - 2) w.ipTails.push({ x: x, y: lh, h: ri(R, 6, 11), ph: R() * 6 });
+        }
+        // Parasaurolofos (adulto y cría) en la orilla; los mueve el mismo paseo que a los estegosaurios.
+        var x1 = Math.round(W * 0.95), x2 = Math.round(W * 0.655);
+        w.critters.push({ kind: "ipParasaur", x: x1, y: lagunaShoreY(w, x1) + 4, dir: -1, sc: 0.85 * dS, state: "walk", tm: 4, dist: 0, ph: R() * 6, roar: 0, pal: 1 });
+        w.critters.push({ kind: "ipParasaur", x: x2, y: lagunaShoreY(w, x2) + 4, dir: 1, sc: 0.5 * dS, state: "drink", tm: 5, dist: 0, ph: R() * 6, roar: 0 });
+        w.ipSpino = {
+            x: Math.round(W * 0.16), y: Math.round(H * 0.84), dir: 1, sc: 0.85 * dS, state: "wade", tm: 4, dist: 0,
+            ph: R() * 6, roar: 0, x0: Math.round(W * 0.07), x1: Math.round(W * 0.25)
+        };
+        w.ipMosa = { state: "away", tm: 10 + R() * 15, x: 0, y: 0, dir: 1, sc: dS, drops: [], age: 0 };
+        w.ipTurtle = {
+            x: Math.round(W * 0.46), y: Math.round(H * 0.87), dir: -1, sc: dS, sub: 0, state: "swim", tm: 8, ph: 0,
+            x0: Math.round(W * 0.3), x1: Math.round(w.shoreStart - 12)
+        };
+        ipMakeFlies(w, R, 2, function (r) {
+            return [Math.round(W * (0.05 + r() * 0.45)), Math.round(w.yW + 4 + r() * (H * 0.82 - w.yW - 4))];
+        });
+    }
+
+    // ---------- pasos, capas y toques por escena ----------
+
+    function ipFollowCalves(w, dt) {
+        for (var i = 0; i < w.critters.length; i++) {
+            var c = w.critters[i];
+            if (!c.calf) continue;
+            var m = c.calf, tx = m.x - m.dir * c.gap, dx = tx - c.x;
+            if (Math.abs(dx) > 2) {
+                var sp = Math.min(Math.abs(dx), (Math.abs(dx) > 30 ? 9 : 4) * dt);
+                c.dir = dx > 0 ? 1 : -1;
+                c.state = "walk";
+                c.x += c.dir * sp;
+                c.dist += sp;
+            } else {
+                c.state = m.state === "walk" ? "stand" : m.state;
+                c.dir = m.dir;
+            }
+            c.tm = 5;
+        }
+    }
+
+    var IP_EXT = {
+        valle_saurios: {
+            create: ipExtraValle,
+            step: function (w, dt, hour, P) {
+                ipStepWalkers(w, dt);
+                ipRegroup(w);
+                ipFollowCalves(w, dt);
+                ipStepCroc(w, dt);
+                ipStepFlies(w, dt);
+                // Si un velociraptor corre cerca, los compsognatos se dispersan.
+                for (var i = 0; i < w.critters.length; i++) {
+                    var c = w.critters[i];
+                    if (c.kind !== "ipRaptor" || c.state !== "run") continue;
+                    for (var j = 0; j < w.critters.length; j++) {
+                        var o = w.critters[j];
+                        if (o.kind === "ipCompy" && o.state !== "run" && Math.abs(o.x - c.x) < 16 && Math.abs(o.y - c.y) < 10) { ipScatter(w, "ipCompy", c.x); break; }
+                    }
+                }
+            },
+            ambient: function (ctx, w, P, t) { ipDrawTails(ctx, w, P, t); ipDrawEyes(ctx, w, P, t); },
+            life: function (ctx, w, P, t) { ipDrawRiverFish(ctx, w, P, t); ipDrawCroc(ctx, w, P, t); ipDrawFlies(ctx, w, P, t); },
+            poke: function (w, x, y) {
+                var c = ipHitCritter(w, x, y, ["ipParasaur", "ipAnky", "ipCompy"]);
+                if (c) return ipPokeDino(w, c);
+                var cr = w.ipCroc, pos = ipCrocPos(w, cr);
+                if (Math.abs(x - pos.x) < 14 && Math.abs(y - pos.y) < 8) {
+                    cr.snap = 0.9; cr.state = "glide"; cr.tm = 4;
+                    w.ripples.push({ x: pos.x, y: pos.y, age: 0 });
+                    return "croc";
+                }
+                return null;
+            }
+        },
+        ruinas_selva: {
+            create: ipExtraRuinas,
+            step: function (w, dt, hour, P) {
+                ipStepWalkers(w, dt);
+                ipRegroup(w);
+                ipStepGhost(w, dt, P);
+                // El anquilosaurio no se deja: si el T-Rex se acerca, sacude el mazo y el T-Rex da media vuelta.
+                for (var i = 0; i < w.critters.length; i++) {
+                    var an = w.critters[i];
+                    if (an.kind !== "ipAnky") continue;
+                    for (var j = 0; j < w.critters.length; j++) {
+                        var tr = w.critters[j];
+                        if (tr.kind === "ipTrex" && Math.abs(tr.x - an.x) < 30 * (tr.sc || 1) && an.roar <= 0) {
+                            an.roar = 1.5; an.dir = tr.x > an.x ? -1 : 1;
+                            tr.dir = tr.x > an.x ? 1 : -1; tr.state = "patrol"; tr.tm = 4;
+                        }
+                    }
+                }
+            },
+            ambient: function (ctx, w, P, t) { ipDrawEyes(ctx, w, P, t); },
+            life: function (ctx, w, P, t) { },
+            poke: function (w, x, y) {
+                var g = w.ipGhost;
+                if (g && g.state !== "poof" && g.a > 0.3 && Math.abs(x - g.x) < 10 && y > g.y - 26 && y < g.y + 2) {
+                    g.state = "poof"; g.pt = 1.2;
+                    w.arch.glyphPulse = 3.5;
+                    return "ghost";
+                }
+                var c = ipHitCritter(w, x, y, ["ipPachy", "ipAnky", "ipCompy"]);
+                return c ? ipPokeDino(w, c) : null;
+            }
+        },
+        laguna_pterosaurios: {
+            create: ipExtraLaguna,
+            step: function (w, dt, hour, P) {
+                ipStepSpino(w, dt);
+                ipStepMosa(w, dt, P);
+                ipStepTurtle(w, dt);
+                ipStepFlies(w, dt);
+                for (var i = 0; i < w.critters.length; i++) {
+                    var c = w.critters[i];
+                    if (c.kind === "ipParasaur" && c.roar <= 0 && c.state === "stand" && Math.random() < dt * 0.04) ipCallHerd(w, c);
+                    if (c.ansT > 0) { c.ansT -= dt; if (c.ansT <= 0) c.roar = 1.6; }
+                }
+            },
+            ambient: function (ctx, w, P, t) { ipDrawTails(ctx, w, P, t); },
+            life: function (ctx, w, P, t) { ipDrawMosa(ctx, w, P, t); ipDrawTurtle(ctx, w, P, t); ipDrawSpino(ctx, w, P, t); ipDrawFlies(ctx, w, P, t); },
+            poke: function (w, x, y) {
+                var s = w.ipSpino;
+                if (s && Math.abs(x - s.x) < 18 * s.sc && y > s.y - 30 * s.sc && y < s.y + 3) {
+                    s.state = "fish"; s.tm = 1.4; s.roar = 0;
+                    return "spino";
+                }
+                var tu = w.ipTurtle;
+                if (tu && tu.sub < 0.5 && Math.abs(x - tu.x) < 10 * tu.sc && Math.abs(y - tu.y) < 6) {
+                    tu.state = "dive"; tu.tm = 4;
+                    w.ripples.push({ x: tu.x, y: tu.y, age: 0 });
+                    return "turtle";
+                }
+                var m = w.ipMosa;
+                if (m && m.state === "shadow" && Math.abs(x - m.x) < 22 * m.sc && Math.abs(y - m.y) < 10) {
+                    ipBreach(w, m);
+                    return "mosasaur";
+                }
+                return null;
+            }
+        }
+    };
+
+    function ipExtend(id, ext) {
+        var S = SCENES[id];
+        if (!S) return;
+        var c0 = S.create, s0 = S.step, a0 = S.ambient, l0 = S.life, p0 = S.poke;
+        S.create = function (W, H, seed, opts) { var w = c0(W, H, seed, opts); ext.create(w, seed); return w; };
+        S.step = function (w, dt, hour, P) { s0(w, dt, hour, P); ext.step(w, dt, hour, P); };
+        S.ambient = function (ctx, w, P, t) { a0(ctx, w, P, t); ext.ambient(ctx, w, P, t); };
+        S.life = function (ctx, w, P, t) { l0(ctx, w, P, t); ext.life(ctx, w, P, t); };
+        S.poke = function (w, x, y) { return ext.poke(w, x, y) || p0(w, x, y); };
+    }
+    for (var ipId in IP_EXT) ipExtend(ipId, IP_EXT[ipId]);
 })();

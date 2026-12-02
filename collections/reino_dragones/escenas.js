@@ -2733,4 +2733,190 @@
 
     // Tamaños variados (ver sizedCritter).
     CRITTERS.rd_rabbit = sizedCritter(CRITTERS.rd_rabbit, 0.8, 1.2, 0);
+    // ---------- Apariciones de noche: la Dama Blanca del castillo y los fuegos fatuos del bosque ----------
+    // Castillo: de vez en cuando, ya entrada la noche, una dama translúcida con una vela recorre la muralla;
+    // los guardias que se la topan alzan los brazos y dan media vuelta. Tocarla la desvanece.
+    // Bosque: fuegos fatuos (llamitas azules) que flotan en fila entre los árboles y, al tocarlos, se dispersan.
+
+    function rdDrawLady(ctx, g, P, t) {
+        if (!g || g.a <= 0.01) return;
+        var x = Math.round(g.x), d = g.dir, r, j;
+        var y = Math.round(g.y) - 2 + Math.round(Math.sin(t * 1.7 + g.ph) * 1.5);
+        var A = g.a * (OPT.noFlash ? 1 : 0.88 + 0.12 * Math.sin(t * 6.5 + g.ph));
+        var gown = "#e6eeff", shade = "#a8b6d8", hair = "#c8d0e8";
+        ctx.globalAlpha = 0.1 * A;
+        disc(ctx, x, y - 9, 11, "#c4d4ff");
+        ctx.globalAlpha = 0.68 * A;
+        for (r = 0; r < 13; r++) {
+            var hw = r < 4 ? 2 : Math.min(4, 2 + Math.floor((r - 3) / 3));
+            var sway = Math.round(Math.sin(t * 2.2 + r * 0.5 + g.ph) * (r / 13) * 1.4) - d * Math.round(r / 6);
+            rect(ctx, x - hw + sway, y - 13 + r, hw * 2 + 1, 1, r % 4 === 3 ? shade : gown);
+        }
+        for (j = 0; j < 3; j++) rect(ctx, x - 3 + j * 3 - d * 2, y, 1, 1 + ((Math.floor(t * 4) + j) % 2), gown);
+        // Cabeza con cabello suelto y diadema; vela encendida en la mano.
+        ctx.globalAlpha = 0.8 * A;
+        rect(ctx, x - 1, y - 17, 3, 3, "#f4f2fa");
+        rect(ctx, x - 2, y - 18, 5, 1, hair);
+        rect(ctx, x - d * 2, y - 17, 1, 5, hair);
+        rect(ctx, x - 1, y - 19, 3, 1, "#ffe8a0");
+        rect(ctx, x + (d > 0 ? 1 : -1), y - 16, 1, 1, "#3a4260");
+        var hx = x + d * 3;
+        rect(ctx, hx, y - 11, 1, 3, "#f4f2fa");
+        rect(ctx, hx, y - 13, 1, 2, "#fff4dc");
+        var fl = OPT.noFlash ? 0 : Math.floor(t * 8) % 2;
+        ctx.globalAlpha = A;
+        rect(ctx, hx, y - 15 - fl, 1, 2, "#ffd060");
+        ctx.globalAlpha = 0.25 * A;
+        disc(ctx, hx, y - 14, 4, "#ffcc66");
+        if (g.state === "poof") {
+            var k = 1 - clamp(g.pt / 1.2, 0, 1), pr = Math.round(3 + k * 12);
+            ctx.globalAlpha = (1 - k) * 0.7;
+            for (j = 0; j < 10; j++) {
+                var an = j * 0.63 + k * 2;
+                rect(ctx, x + Math.round(Math.cos(an) * pr), y - 8 + Math.round(Math.sin(an) * pr * 0.6), 1, 1, gown);
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function rdStepLady(w, dt, hour, P) {
+        var R = Math.random, g = w.rdLady, C = w.castle, i;
+        w.rdLadyT -= dt;
+        if (!g && P.night > 0.65 && w.rdLadyT <= 0) {
+            w.rdLadyT = 60 + R() * 90;
+            if (R() < 0.7) {
+                g = w.rdLady = {
+                    x: C.wallX + 8 + R() * (C.wallW - 16), y: C.wallTop, dir: R() < 0.5 ? 1 : -1,
+                    a: 0, state: "float", life: 20 + R() * 14, pt: 0, ph: R() * 6
+                };
+            }
+        }
+        if (!g) return;
+        if (g.state === "float") {
+            g.a = Math.min(1, g.a + dt * 0.5);
+            g.life -= dt;
+            g.x += g.dir * 3.2 * dt;
+            if (g.x < C.wallX + 6 || g.x > C.wallX + C.wallW - 6) g.dir = -g.dir;
+            if (g.life <= 0 || P.night < 0.45) g.state = "fade";
+        } else if (g.state === "fade") {
+            g.a -= dt * 0.5;
+        } else {
+            g.pt -= dt;
+            g.a = Math.max(0, g.pt / 1.2);
+        }
+        if (g.a <= 0 && g.state !== "float") { w.rdLady = null; return; }
+        if (g.a < 0.5 || g.state === "poof") return;
+        for (i = 0; i < w.wallGuards.length; i++) {
+            var gd = w.wallGuards[i];
+            if (Math.abs(gd.y - g.y) < 6 && Math.abs(gd.x - g.x) < 14 && !(gd.wave > 0)) {
+                gd.wave = 1.6;
+                gd.dir = gd.x < g.x ? -1 : 1;
+            }
+        }
+    }
+
+    function rdMakeWisps(w) {
+        var R = Math.random;
+        w.rdWisps = [];
+        var n = Math.max(4, Math.round(w.W / 110)), cx = w.W * (0.15 + R() * 0.7);
+        for (var i = 0; i < n; i++) {
+            w.rdWisps.push({ x: cx - i * 8, y: w.yW - 4, vx: 0, vy: 0, ph: R() * 6, a: 0, hide: 0 });
+        }
+        w.rdWispLead = { x: cx, y: w.yW - 6, tx: cx, ty: w.yW - 6, tm: 0 };
+    }
+
+    function rdStepWisps(w, dt, P) {
+        if (!w.rdWisps) return;
+        var R = Math.random, L = w.rdWispLead, i, on = P.night > 0.55 && w.rain < 0.6;
+        L.tm -= dt;
+        if (L.tm <= 0) {
+            L.tx = clamp(L.x + (R() - 0.5) * w.W * 0.35, 12, w.W - 12);
+            L.ty = Math.round(w.yW - 30 + R() * (w.yS - w.yW + 24));
+            L.tm = 4 + R() * 5;
+        }
+        L.x += clamp(L.tx - L.x, -9 * dt, 9 * dt);
+        L.y += clamp(L.ty - L.y, -5 * dt, 5 * dt);
+        for (i = 0; i < w.rdWisps.length; i++) {
+            var s = w.rdWisps[i];
+            s.ph += dt;
+            s.a += clamp((on && s.hide <= 0 ? 1 : 0) - s.a, -dt * 0.7, dt * 0.7);
+            if (s.hide > 0) {
+                s.hide -= dt;
+                s.x += s.vx * dt; s.y += s.vy * dt;
+                s.vx *= Math.pow(0.3, dt); s.vy *= Math.pow(0.3, dt);
+                continue;
+            }
+            // Cada llamita va detrás de la anterior, como una procesión.
+            var tx = i === 0 ? L.x : w.rdWisps[i - 1].x - (L.tx > L.x ? 11 : -11);
+            var ty = i === 0 ? L.y : w.rdWisps[i - 1].y + Math.sin(s.ph * 1.3) * 1.5;
+            s.x += (tx - s.x) * Math.min(1, dt * 1.6);
+            s.y += (ty - s.y) * Math.min(1, dt * 1.6);
+        }
+    }
+
+    function rdDrawWisps(ctx, w, P, t) {
+        if (!w.rdWisps) return;
+        for (var i = 0; i < w.rdWisps.length; i++) {
+            var s = w.rdWisps[i];
+            if (s.a <= 0.02) continue;
+            var x = Math.round(s.x), y = Math.round(s.y + Math.sin(t * 2.2 + s.ph) * 1.5);
+            var fl = OPT.noFlash ? 1 : 0.75 + 0.25 * Math.sin(t * 9 + s.ph * 3);
+            var tip = Math.floor(t * 6 + i) % 2;
+            ctx.globalAlpha = 0.18 * s.a * fl;
+            disc(ctx, x, y - 1, 7, "#6ad8ff");
+            ctx.globalAlpha = 0.6 * s.a * fl;
+            rect(ctx, x - 2, y - 1, 5, 3, "#4cc4ff");
+            rect(ctx, x - 1, y - 3, 3, 2, "#6ad8ff");
+            rect(ctx, x - (tip ? 1 : 0), y - 5, 1, 2, "#8ae4ff");
+            rect(ctx, x + (tip ? 0 : 1), y - 6, 1, 1, "#8ae4ff");
+            ctx.globalAlpha = 0.95 * s.a;
+            rect(ctx, x, y - 2, 1, 3, "#e6fbff");
+            rect(ctx, x - 1, y, 3, 1, "#c4f0ff");
+            // Reflejo tenue en el suelo húmedo.
+            ctx.globalAlpha = 0.12 * s.a;
+            rect(ctx, x - 1, w.yS + 1, 3, 1, "#6ad8ff");
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    (function () {
+        var S = SCENES.castillo_dragon;
+        var c0 = S.create, s0 = S.step, l0 = S.life, p0 = S.poke;
+        S.create = function (W, H, seed, opts) {
+            var w = c0(W, H, seed, opts);
+            w.rdLady = null;
+            w.rdLadyT = 10 + Math.random() * 15;
+            return w;
+        };
+        S.step = function (w, dt, hour, P) { s0(w, dt, hour, P); rdStepLady(w, dt, hour, P); };
+        S.life = function (ctx, w, P, t) { l0(ctx, w, P, t); rdDrawLady(ctx, w.rdLady, P, t); };
+        S.poke = function (w, x, y) {
+            var g = w.rdLady;
+            if (g && g.state === "float" && g.a > 0.3 && Math.abs(x - g.x) < 8 && y > g.y - 22 && y < g.y + 2) {
+                g.state = "poof"; g.pt = 1.2;
+                return "lady";
+            }
+            return p0(w, x, y);
+        };
+
+        var B = SCENES.bosque_encantado;
+        var bc = B.create, bs = B.step, bl = B.life, bp = B.poke;
+        B.create = function (W, H, seed, opts) { var w = bc(W, H, seed, opts); rdMakeWisps(w); return w; };
+        B.step = function (w, dt, hour, P) { bs(w, dt, hour, P); rdStepWisps(w, dt, P); };
+        B.life = function (ctx, w, P, t) { bl(ctx, w, P, t); rdDrawWisps(ctx, w, P, t); };
+        B.poke = function (w, x, y) {
+            if (w.rdWisps) for (var i = 0; i < w.rdWisps.length; i++) {
+                var s = w.rdWisps[i];
+                if (s.a > 0.4 && Math.abs(x - s.x) < 7 && Math.abs(y - s.y) < 7) {
+                    for (var j = 0; j < w.rdWisps.length; j++) {
+                        var o = w.rdWisps[j], an = Math.random() * 6.28;
+                        o.vx = Math.cos(an) * 40; o.vy = Math.sin(an) * 22; o.hide = 2.5 + Math.random() * 2;
+                    }
+                    w.rdWispLead.x = w.rdWispLead.tx = clamp(x + (Math.random() - 0.5) * w.W * 0.6, 12, w.W - 12);
+                    return "wisps";
+                }
+            }
+            return bp(w, x, y);
+        };
+    })();
 })();

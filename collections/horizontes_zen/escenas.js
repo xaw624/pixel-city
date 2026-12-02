@@ -1668,6 +1668,15 @@
         var rf = lit(h.roof, P), rfC = css(rf), rfL = css(mix(rf, [255, 255, 255], 0.28)), rfD = css(mul(rf, 0.62));
         var night = P.night > 0.3, occ = occupancy(hour);
         var sc = P.snowCover, snowCol = C([238, 242, 250], P);
+        // Terraza de piedra (ishigaki) cortada en la ladera: la casa se asienta en ella y no flota.
+        var stone = lit([150, 146, 134], P), stD = css(mul(stone, 0.68));
+        rect(ctx, h.x - 4, h.y - 1, h.w + 8, 1, C([112, 132, 80], P));
+        rect(ctx, h.x - 3, h.y, h.w + 6, 3, css(stone));
+        for (var j = h.x - 2; j < h.x + h.w + 3; j += 3) rect(ctx, j, h.y + 1 + (j & 1), 1, 1, stD);
+        rect(ctx, h.x - 3, h.y, h.w + 6, 1, css(mix(stone, [255, 255, 255], 0.18)));
+        rect(ctx, h.x - 4, h.y + 3, h.w + 8, 1, stD);
+        rect(ctx, h.x - 5, h.y + 1, 2, 2, C([112, 132, 80], P));
+        rect(ctx, h.x + h.w + 3, h.y + 1, 2, 2, C([112, 132, 80], P));
         rect(ctx, h.x, h.y - h.h, h.w, h.h, css(wall));
         rect(ctx, h.x + h.w - 2, h.y - h.h, 2, h.h, css(mul(wall, 0.78)));
         rect(ctx, h.x, h.y - h.h, h.w, 1, beam);
@@ -2928,4 +2937,171 @@
     // Tamaños variados (ver sizedCritter).
     CRITTERS.hzHeron = sizedCritter(CRITTERS.hzHeron, 0.85, 1.15, 0);
     CRITTERS.hzCamel = sizedCritter(CRITTERS.hzCamel, 0.85, 1.15, 0);
+    // ---------- Yōkai de la noche en el santuario ----------
+    // Hitodama: llamitas azules de espíritu con cola que flotan sobre el lago (se reflejan en el agua).
+    // Chōchin-obake: un farol de papel con un ojo y lengua larga que sale a brincar por el andador de piedra;
+    // los monjes que se lo cruzan le hacen una reverencia. Tocarlo le saca la lengua y lo hace dar un salto.
+
+    function hzDrawChochin(ctx, c, P, t) {
+        var x = Math.round(c.x), d = c.dir, hop = c.hop > 0 ? Math.round(Math.sin(Math.PI * (1 - c.hop / c.hopT)) * c.hopH) : 0;
+        var y = Math.round(c.y) - hop, A = clamp(c.a, 0, 1);
+        if (A <= 0.01) return;
+        var paper = [236, 214, 160], rib = [176, 120, 72];
+        var glow = OPT.noFlash ? 1 : 0.85 + 0.15 * Math.sin(t * 7 + c.ph);
+        var k;
+        ctx.globalAlpha = 0.25 * A;
+        ell(ctx, x, Math.round(c.y) + 1, 5, 1, "#1a1410");
+        ctx.globalAlpha = 0.18 * A * glow;
+        disc(ctx, x, y - 7, 9, "#ffb84a");
+        ctx.globalAlpha = A;
+        // Cuerpo de farol (abombado) con costillas de bambú y una rasgadura que hace de boca.
+        var rows = [3, 4, 5, 5, 5, 5, 5, 4, 3];
+        for (k = 0; k < rows.length; k++) {
+            var ry = y - 12 + k, hw = rows[k];
+            rect(ctx, x - hw, ry, hw * 2 + 1, 1, css(mix(paper, [255, 196, 96], 0.35 * glow)));
+            if (k % 3 === 1) rect(ctx, x - hw, ry, hw * 2 + 1, 1, css(rib));
+        }
+        rect(ctx, x - 2, y - 13, 5, 1, "#2a2220");
+        rect(ctx, x - 2, y - 3, 5, 1, "#2a2220");
+        // Ojo grande que parpadea y mira hacia donde va.
+        var blink = (t + c.ph) % 4 < 0.15;
+        if (blink) rect(ctx, x - 1 + d, y - 9, 3, 1, "#2a2220");
+        else {
+            rect(ctx, x - 1 + d, y - 10, 3, 3, "#fbfbf4");
+            rect(ctx, x + d + (d > 0 ? 1 : 0), y - 9, 1, 1, "#1a1410");
+        }
+        // Boca rasgada y lengua roja que se asoma (larga cuando lo tocas).
+        rect(ctx, x - 2 + d, y - 6, 4, 1, "#5a2a20");
+        var tongue = c.lick > 0 ? 5 : (Math.floor(t * 1.5 + c.ph) % 3 === 0 ? 2 : 0);
+        if (tongue) {
+            rect(ctx, x + d * 2, y - 6, 1, 1, "#e0484a");
+            for (k = 1; k <= tongue; k++) rect(ctx, x + d * (2 + k), y - 6 + (k > 2 ? 1 : 0), 1, 1, "#e0484a");
+        }
+        // Asita para colgar arriba.
+        rect(ctx, x, y - 15, 1, 2, "#2a2220");
+        ctx.globalAlpha = 1;
+    }
+    CRITTERS.hzChochin = hzDrawChochin;
+
+    function hzStepChochin(w, dt, hour, P) {
+        var R = Math.random, c = w.hzChochin, i;
+        w.hzChochinT -= dt;
+        if (!c && P.night > 0.6 && w.hzChochinT <= 0) {
+            w.hzChochinT = 60 + R() * 90;
+            if (R() < 0.75) {
+                var dir = R() < 0.5 ? 1 : -1;
+                c = w.hzChochin = {
+                    kind: "hzChochin", x: dir > 0 ? -8 : w.W + 8, y: w.lanes[0], dir: dir,
+                    a: 1, hop: 0, hopT: 0.5, hopH: 4, pause: 0, lick: 0, ph: R() * 6
+                };
+                w.critters.push(c);
+            }
+        }
+        if (!c) return;
+        if (c.lick > 0) c.lick -= dt;
+        if (c.hop > 0) {
+            c.hop -= dt;
+            c.x += c.dir * 14 * dt;
+        } else if (c.pause > 0) c.pause -= dt;
+        else { c.hop = c.hopT = 0.45 + R() * 0.2; c.hopH = 3 + Math.round(R() * 3); c.pause = R() < 0.2 ? 1.5 + R() * 2 : 0.15 + R() * 0.3; }
+        if (P.night < 0.4) c.a -= dt * 0.5;
+        if (c.x < -14 || c.x > w.W + 14 || c.a <= 0) {
+            w.critters.splice(w.critters.indexOf(c), 1);
+            w.hzChochin = null;
+            return;
+        }
+        for (i = 0; i < w.critters.length; i++) {
+            var m = w.critters[i];
+            if (m.kind === "hzMonk" && !(m.bow > 0) && Math.abs(m.x - c.x) < 14 && !m.hzSaw) {
+                m.bow = 1.6; m.hzSaw = true;
+                c.pause = 1.2; c.dir = m.x > c.x ? 1 : -1;
+            }
+            if (m.kind === "hzMonk" && Math.abs(m.x - c.x) > 40) m.hzSaw = false;
+        }
+    }
+
+    function hzMakeSpirits(w) {
+        var R = Math.random;
+        w.hzSpirits = [];
+        var n = Math.max(3, Math.round(w.W / 150));
+        for (var i = 0; i < n; i++) {
+            w.hzSpirits.push({
+                cx: w.W * (0.15 + R() * 0.7), cy: w.yW + 6 + R() * Math.max(6, (w.yP - w.yW) * 0.5),
+                rx: 18 + R() * 30, ry: 3 + R() * 5, sp: 0.15 + R() * 0.2, ph: R() * 6.28,
+                x: 0, y: 0, px: 0, py: 0, a: 0, flare: 0
+            });
+        }
+    }
+
+    function hzStepSpirits(w, dt, P) {
+        if (!w.hzSpirits) return;
+        var on = P.night > 0.6 && w.rain < 0.5;
+        for (var i = 0; i < w.hzSpirits.length; i++) {
+            var s = w.hzSpirits[i];
+            s.ph += dt * s.sp;
+            s.px = s.x; s.py = s.y;
+            s.x = s.cx + Math.sin(s.ph) * s.rx;
+            s.y = s.cy + Math.sin(s.ph * 2) * s.ry - 6;
+            if (s.flare > 0) s.flare -= dt;
+            s.a += clamp((on ? 1 : 0) - s.a, -dt * 0.4, dt * 0.4);
+        }
+    }
+
+    function hzDrawSpirits(ctx, w, P, t) {
+        if (!w.hzSpirits) return;
+        for (var i = 0; i < w.hzSpirits.length; i++) {
+            var s = w.hzSpirits[i];
+            if (s.a <= 0.02) continue;
+            var x = Math.round(s.x), y = Math.round(s.y), k;
+            var vx = s.x - s.px, vy = s.y - s.py, vl = Math.sqrt(vx * vx + vy * vy) || 1;
+            var fl = OPT.noFlash ? 1 : 0.8 + 0.2 * Math.sin(t * 8 + i * 2);
+            var big = s.flare > 0 ? 1.6 : 1;
+            for (var pass = 0; pass < 2; pass++) {
+                var yy = pass ? y + 12 : y;               // reflejo en el agua bajo la llamita
+                if (pass && (yy <= w.yW || yy >= w.yP)) continue;
+                var mA = pass ? 0.3 : 1;
+                ctx.globalAlpha = 0.16 * s.a * fl * mA;
+                disc(ctx, x, yy, Math.round(6 * big), "#7ab8ff");
+                // Cola que se arrastra detrás.
+                for (k = 1; k <= 5; k++) {
+                    ctx.globalAlpha = (0.5 - k * 0.08) * s.a * mA;
+                    rect(ctx, Math.round(x - vx / vl * k * 1.6), Math.round(yy - (pass ? -1 : 1) * vy / vl * k * 1.6) - (pass ? 0 : Math.round(k * 0.3)), 1, 1, "#8ec8ff");
+                }
+                ctx.globalAlpha = 0.65 * s.a * fl * mA;
+                rect(ctx, x - 1, yy - 1, 3, 3, "#78b4ff");
+                ctx.globalAlpha = 0.95 * s.a * mA;
+                rect(ctx, x, yy - 1, 1, 2, "#eaf6ff");
+            }
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    (function () {
+        var S = SCENES.torii;
+        var c0 = S.create, s0 = S.step, l0 = S.life, p0 = S.poke;
+        S.create = function (W, H, seed, opts) {
+            var w = c0(W, H, seed, opts);
+            hzMakeSpirits(w);
+            w.hzChochin = null;
+            w.hzChochinT = 8 + Math.random() * 12;
+            return w;
+        };
+        S.step = function (w, dt, hour, P) { s0(w, dt, hour, P); hzStepSpirits(w, dt, P); hzStepChochin(w, dt, hour, P); };
+        S.life = function (ctx, w, P, t) { l0(ctx, w, P, t); hzDrawSpirits(ctx, w, P, t); };
+        S.poke = function (w, x, y) {
+            var c = w.hzChochin, i;
+            if (c && Math.abs(x - c.x) < 7 && y > c.y - 18 && y < c.y + 2) {
+                c.lick = 1.4; c.hop = c.hopT = 0.6; c.hopH = 8; c.pause = 0.8;
+                return "chochin";
+            }
+            if (w.hzSpirits) for (i = 0; i < w.hzSpirits.length; i++) {
+                var s = w.hzSpirits[i];
+                if (s.a > 0.4 && Math.abs(x - s.x) < 7 && Math.abs(y - s.y) < 7) {
+                    for (var j = 0; j < w.hzSpirits.length; j++) { w.hzSpirits[j].flare = 1.5; w.hzSpirits[j].sp *= -1; }
+                    return "hitodama";
+                }
+            }
+            return p0(w, x, y);
+        };
+    })();
 })();

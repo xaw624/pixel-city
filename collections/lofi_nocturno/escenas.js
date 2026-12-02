@@ -1948,6 +1948,17 @@
         var cX = lhX + 20, cW = Math.max(30, Math.round(W * 0.072)), cH = Math.max(15, Math.round(H * 0.064));
         var cBase = w.cliffTop[clamp(cX + Math.round(cW / 2), 0, W - 1)] + 2;
         w.keeper = { x: cX, base: cBase, w: cW, h: cH, litForce: null, smokeBoost: 0 };
+        // La roca sube a recibir el faro y la casa: explanada bajo cada construcción y un talud que baja
+        // hasta el perfil del cabo, para que ninguna esquina quede al aire sobre la ladera.
+        function seatOnCape(x0, x1, base) {
+            for (var sx = x0 - 16; sx <= x1 + 16; sx++) {
+                if (sx < 0 || sx >= W) continue;
+                var dd = sx < x0 ? x0 - sx : (sx > x1 ? sx - x1 : 0);
+                w.cliffTop[sx] = Math.min(w.cliffTop[sx], base - 2 + Math.round(dd * 1.1));
+            }
+        }
+        seatOnCape(lhX - 10, lhX + 10, lhBase);
+        seatOnCape(cX - 1, cX + cW, cBase);
 
         // Ladera de pasto del primer plano.
         w.hill = [];
@@ -2514,4 +2525,122 @@
 
     SCENES.faro_bruma = { create: createFaro, draw: drawFaro, front: frontFaro, ambient: ambientFaro,
         step: stepFaro, life: lifeFaro, tint: tintFaro, poke: pokeFaro };
+    // ---------- Barco fantasma: aparece entre la bruma en las noches del faro ----------
+    // Un velero translúcido de velas rotas y faroles verdes sale de la niebla en mar abierto, cruza
+    // despacio y se desvanece antes de llegar al cabo. Con niebla sale más seguido. Tocarlo lo disuelve.
+
+    function lfStepGhostShip(w, dt, hour, P) {
+        var R = Math.random, s = w.lfGhostShip;
+        w.lfGhostT -= dt;
+        if (!s && P.night > 0.65 && w.lfGhostT <= 0) {
+            w.lfGhostT = 70 + R() * 110;
+            if (w.fog > 0.25 || R() < 0.65) {
+                var x0 = Math.max(w.cliffR + 50, Math.round(w.W * 0.6));
+                s = w.lfGhostShip = {
+                    x: x0 + R() * Math.max(10, w.W - x0 - 20), y: Math.round(w.yW + (w.yCapeBot - w.yW) * 0.34),
+                    dir: -1, a: 0, life: 35 + R() * 20, state: "sail", ph: R() * 6,
+                    sc: clamp(w.H / 270, 0.8, 1.4)
+                };
+            }
+        }
+        if (!s) return;
+        s.ph += dt;
+        if (s.state === "sail") {
+            s.life -= dt;
+            s.x += s.dir * 2.4 * dt;
+            s.a = Math.min(1, s.a + dt * 0.25);
+            if (s.life <= 0 || s.x < w.cliffR + 40 || P.night < 0.45) s.state = "fade";
+        } else {
+            s.a -= dt * (s.state === "poof" ? 0.9 : 0.25);
+            if (s.state === "poof") s.x += s.dir * 6 * dt;
+        }
+        if (s.a <= 0 && s.state !== "sail") w.lfGhostShip = null;
+    }
+
+    function lfDrawGhostShipAt(ctx, s, P, t, yBase, flip) {
+        var sc = s.sc, d = s.dir, x = Math.round(s.x), A = clamp(s.a, 0, 1);
+        var hull = "#9adcc0", hullD = "#4e8c7a", sail = "#d8fff0", lamp = "#7dff9c", k;
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(yBase + (flip ? -o : o) * sc); }
+        var bob = Math.round(Math.sin(s.ph * 0.9) * sc);
+        // Casco curvo con castillo de popa alto.
+        ctx.globalAlpha = 0.5 * A;
+        for (k = -16; k <= 14; k++) {
+            var u = (k + 16) / 30;
+            var top = -3 - (k < -10 ? 3 : 0) - (k > 10 ? Math.round((k - 10) * 0.6) : 0);
+            var bot = Math.round(1 + Math.sin(u * Math.PI) * 2);
+            var y0 = py(top) + bob, y1 = py(bot) + bob;
+            rect(ctx, px(k), Math.min(y0, y1), Math.max(1, Math.round(sc)), Math.abs(y1 - y0) + 1, k % 5 === 0 ? hullD : hull);
+        }
+        rect(ctx, Math.min(px(-16), px(14)), py(-3) + bob, Math.abs(px(14) - px(-16)) + 1, 1, sail);
+        // Mástiles y velas rotas que ondean.
+        var masts = [[-8, 18], [1, 23], [9, 15]];
+        for (k = 0; k < masts.length; k++) {
+            var mx = px(masts[k][0]), mh = Math.round(masts[k][1] * sc);
+            ctx.globalAlpha = 0.55 * A;
+            rect(ctx, mx, flip ? py(-3) + bob : py(-3) + bob - mh, 1, mh, hullD);
+            ctx.globalAlpha = 0.38 * A;
+            var sw = Math.round(5 * sc), sh = Math.round(mh * 0.62);
+            for (var r = 0; r < sh; r++) {
+                var wv = Math.round(Math.sin(t * 2 + r * 0.4 + k) * 1.2);
+                var row = flip ? py(-3) + bob + mh - Math.round(mh * 0.85) + r : py(-3) + bob - Math.round(mh * 0.85) + r;
+                if (hash2(k * 31 + r, 7) < 0.18) continue;        // agujeros en la tela
+                rect(ctx, mx - sw + wv, row, sw * 2 + 1 - (r % 4 === 3 ? 2 : 0), 1, sail);
+            }
+        }
+        // Banderín deshilachado y faroles verdes en proa y popa.
+        ctx.globalAlpha = 0.6 * A;
+        var fy = flip ? py(-3) + bob + Math.round(23 * sc) : py(-3) + bob - Math.round(23 * sc);
+        for (k = 1; k < 6; k++) rect(ctx, px(1) - d * k, fy + Math.round(Math.sin(t * 4 + k) * 1), 1, 1, sail);
+        var glow = OPT.noFlash ? 1 : 0.75 + 0.25 * Math.sin(t * 3 + s.ph);
+        var lamps = [px(-15), px(13)];
+        for (k = 0; k < 2; k++) {
+            ctx.globalAlpha = 0.22 * A * glow;
+            disc(ctx, lamps[k], py(-6) + bob, 4, lamp);
+            ctx.globalAlpha = 0.9 * A * glow;
+            rect(ctx, lamps[k], py(-6) + bob, 1, 2, "#d8ffe0");
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function lfDrawGhostShip(ctx, w, P, t) {
+        var s = w.lfGhostShip;
+        if (!s || s.a <= 0.01) return;
+        // Bruma pegada al casco, el barco y su reflejo tenue en el agua.
+        var A = clamp(s.a, 0, 1), x = Math.round(s.x);
+        ctx.globalAlpha = 0.16 * A;
+        ell(ctx, x, s.y + 2, Math.round(26 * s.sc), Math.round(3 * s.sc), "#cfeee6");
+        ctx.globalAlpha = 1;
+        var keep = s.a;
+        s.a = A * 0.35;
+        lfDrawGhostShipAt(ctx, s, P, t, s.y + Math.round(4 * s.sc), true);
+        s.a = keep;
+        lfDrawGhostShipAt(ctx, s, P, t, s.y, false);
+        if (s.state === "poof") {
+            ctx.globalAlpha = 0.3 * A;
+            for (var k = 0; k < 10; k++) rect(ctx, x + Math.round((hash2(k, 5) - 0.5) * 40 * s.sc), s.y - Math.round(hash2(k, 6) * 24 * s.sc), 3, 1, "#d8fff0");
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    (function () {
+        var S = SCENES.faro_bruma;
+        var c0 = S.create, s0 = S.step, l0 = S.life, p0 = S.poke;
+        S.create = function (W, H, seed, opts) {
+            var w = c0(W, H, seed, opts);
+            w.lfGhostShip = null;
+            w.lfGhostT = 10 + Math.random() * 15;
+            return w;
+        };
+        S.step = function (w, dt, hour, P) { s0(w, dt, hour, P); lfStepGhostShip(w, dt, hour, P); };
+        S.life = function (ctx, w, P, t) { lfDrawGhostShip(ctx, w, P, t); if (l0) l0(ctx, w, P, t); };
+        S.poke = function (w, x, y) {
+            var s = w.lfGhostShip;
+            if (s && s.state === "sail" && s.a > 0.3 && Math.abs(x - s.x) < 20 * s.sc && y > s.y - 26 * s.sc && y < s.y + 6) {
+                s.state = "poof";
+                return "ghostship";
+            }
+            return p0 ? p0(w, x, y) : null;
+        };
+    })();
 })();
