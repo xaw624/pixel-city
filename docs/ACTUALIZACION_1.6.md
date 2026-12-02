@@ -162,8 +162,9 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
 - **Secretos** en `/etc/yoli-api`: `yoli-api.env` (contraseña de la base y `ADMIN_TOKEN`,
   root:yoli_api 640), `rclone.conf` (root:yoli_api 640) y `r2.env` (claves de R2, solo root).
 - **Respaldo:** `yoli-respaldo.timer` a las 04:20; local en `/var/backups/yoli` (14 días) y copia
-  en R2 `yoli-respaldos/mysql` (30 días). Probado: el primer intento de rclone recibió un
-  `501 NotImplemented` de R2 y el segundo subió bien; falta ver qué operación lo causa.
+  en R2 `yoli-respaldos/mysql` (30 días). Probado. rclone 1.60 (el de Ubuntu) daba
+  `501 NotImplemented`: después de subir pide el objeto con `?versionId=` y R2 no tiene versiones.
+  Se arregló con `no_head = true` en `rclone.conf`; ya sube al primer intento.
 - **Cloudflare:**
   - Ruta `api.tecnocuache.com` → `http://localhost:8090` en el túnel **tecnocuache-vps** (ya
     existía).
