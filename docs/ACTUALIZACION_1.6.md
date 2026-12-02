@@ -35,10 +35,30 @@ Lively y Android; `versionCode` 10611), commit y PR de la rama, `./android/build
 `.aab` a la misma pista de prueba. Notas de la versión: navegación nueva, regalo semanal con
 cofre, encuadre arrastrando el marco y fondo que se mueve al cambiar de pantalla.
 
-**Después (1.7.0, cuentas de Yoli):** ver sección 4 y la lista de pendientes: inicio de sesión
-con Google en la app, migración, monedas en el servidor, borrar cuenta; en `yoli-api`, racha
-semanal y cofre en `/v1/monedas/diario` (hoy da 1 fija) y marca de tester por correo. El esquema
-de pago se activa hasta entonces (sección 2).
+**Después (1.7.0, cuentas de Yoli):** ver sección 4. El esquema de pago se activa hasta
+entonces (sección 2).
+
+**Avance de la 1.7.0 (2026-12-02):** la 1.6.1 quedó en commit en `android/navegacion-monedas`
+(sin push) y las cuentas van encima, en `android/cuentas-google`:
+
+- Tarjeta «Cuenta de Yoli» en Ajustes → General: iniciar sesión con Google (Credential Manager,
+  `GoogleSignIn.java`), cerrar sesión y borrar la cuenta (`DELETE /v1/yo`, con confirmación).
+- `YoliAccount.java`: sesión en su propio archivo de preferencias (`cuenta`), migración una sola
+  vez (`POST /v1/migracion`) y cola de cambios (anuncio, regalo diario, canje, favoritos) que se
+  manda en orden; al vaciarse, el saldo de `GET /v1/respaldo` reemplaza al del teléfono. Las
+  escenas se juntan, nunca se quitan. Se sincroniza en cada `onResume` (mínimo cada minuto).
+- Al cerrar sesión las monedas del teléfono vuelven a 0 (se quedan en la cuenta); escenas y
+  favoritos se quedan en el teléfono.
+- Probado en Waydroid (debug) contra la API de producción: inicio de sesión, migración de 11
+  monedas, cofre por anuncio, cerrar sesión (0) y volver a entrar (regresa el saldo).
+- `yoli-api`, rama `monedas/racha-semanal` (sin push ni despliegue): `/v1/monedas/diario` con
+  racha 1·1·2·2·3·3·5 (`MONEDAS_RACHA`), devuelve `indice` y `cantidad`; `GET /v1/monedas`
+  trae `diario`. 38 pruebas pasan (`npm run test:podman`). Hasta desplegarla, el servidor da 1
+  por día y el saldo de la app se corrige a eso al sincronizar.
+- Falta: desplegar la API (`/srv/yoli-api/deploy/actualizar.sh`), ajustes en la cuenta
+  (`/v1/ajustes`), anuncios en modo `ssv` (`ServerSideVerificationOptions` con `ssv_user_id`),
+  marca de tester, Seguridad de datos y política de privacidad (correo y nombre), y subir la
+  versión a 1.7.0.
 
 ## 1. Qué trae
 

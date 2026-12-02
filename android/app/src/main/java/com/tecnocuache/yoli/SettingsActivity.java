@@ -173,6 +173,8 @@ public class SettingsActivity extends Activity
     // Se guarda en un campo: SharedPreferences solo guarda referencias débiles a sus oyentes.
     private SharedPreferences.OnSharedPreferenceChangeListener coinListener;
     private TextView privacyOptionsBtn;
+    private LinearLayout accountBody;
+    private boolean accountBusy;
     // Se abrió el selector de fondos para el bloqueo: al volver se revisa si quedó puesto.
     private static final String STATE_PENDING_LOCK_CHECK = "pending_lock_check";
     private boolean pendingLockCheck = false;
@@ -348,6 +350,7 @@ public class SettingsActivity extends Activity
             showDailyDialog();
         }
         checkLockAfterPicker();
+        syncAccount(false);
     }
 
     @Override
@@ -2208,6 +2211,15 @@ public class SettingsActivity extends Activity
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
+        // Card 0: Cuenta de Yoli (respaldo de monedas, escenas y favoritos).
+        LinearLayout accountCard = makeCard();
+        addCardTitle(accountCard, getString(R.string.account_title), null);
+        accountBody = new LinearLayout(this);
+        accountBody.setOrientation(LinearLayout.VERTICAL);
+        accountCard.addView(accountBody, matchWrap(0, dp(4), 0, 0));
+        refreshAccountCard();
+        col.addView(accountCard, matchWrap(0, 0, 0, dp(14)));
+
         // Card 1: Clima real.
         LinearLayout weatherCard = makeCard();
         addCardTitle(weatherCard, getString(R.string.card_weather_title), getString(R.string.card_weather_sub));
@@ -2374,6 +2386,176 @@ public class SettingsActivity extends Activity
         col.addView(aboutCard, matchWrap(0, 0, 0, dp(4)));
 
         return col;
+    }
+
+    // ---------- Cuenta de Yoli ----------
+
+    private void refreshAccountCard() {
+        if (accountBody == null) return;
+        accountBody.removeAllViews();
+        boolean signed = YoliAccount.isSignedIn(this);
+
+        TextView info = new TextView(this);
+        info.setTextColor(COL_MUTED);
+        info.setTextSize(12.5f);
+        if (signed) {
+            String name = YoliAccount.getName(this);
+            String email = YoliAccount.getEmail(this);
+            info.setText(getString(R.string.account_signed_in, name.isEmpty() ? email : name + " · " + email));
+            info.setTextColor(COL_TEXT);
+        } else {
+            info.setText(R.string.account_sub);
+        }
+        accountBody.addView(info, matchWrap(0, 0, 0, dp(10)));
+
+        if (!signed) {
+            final TextView signIn = makeSmallButton(getString(accountBusy
+                ? R.string.account_signing_in : R.string.account_sign_in), true);
+            signIn.setEnabled(!accountBusy);
+            signIn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startGoogleSignIn();
+                }
+            });
+            accountBody.addView(signIn, matchWrap(0, 0, 0, 0));
+            return;
+        }
+
+        TextView note = new TextView(this);
+        note.setText(R.string.account_synced_note);
+        note.setTextColor(COL_DIM);
+        note.setTextSize(12f);
+        accountBody.addView(note, matchWrap(0, 0, 0, dp(10)));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView out = makeSmallButton(getString(R.string.account_sign_out), false);
+        out.setEnabled(!accountBusy);
+        out.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmSignOut();
+            }
+        });
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        half.setMargins(0, 0, dp(8), 0);
+        row.addView(out, half);
+        TextView del = makeSmallButton(getString(R.string.account_delete), false);
+        del.setTextColor(0xFFFF8A8A);
+        del.setEnabled(!accountBusy);
+        del.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmDeleteAccount();
+            }
+        });
+        row.addView(del, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        accountBody.addView(row, matchWrap(0, 0, 0, 0));
+    }
+
+    private void setAccountBusy(boolean busy) {
+        accountBusy = busy;
+        refreshAccountCard();
+    }
+
+    // Después de cualquier cambio de la cuenta: monedas, escenas desbloqueadas y favoritos.
+    private void afterAccountChange() {
+        refreshAccountCard();
+        refreshCoinPill();
+        refreshAllCatalogUi();
+        onFavoritesChanged();
+    }
+
+    private void syncAccount(boolean force) {
+        if (!YoliAccount.isSignedIn(this)) {
+            refreshAccountCard();
+            return;
+        }
+        YoliAccount.sync(this, force, new YoliAccount.Callback() {
+            @Override
+            public void onDone(boolean ok, @Nullable String message) {
+                if (!isFinishing()) afterAccountChange();
+            }
+        });
+    }
+
+    private void startGoogleSignIn() {
+        if (accountBusy) return;
+        setAccountBusy(true);
+        GoogleSignIn.start(this, new GoogleSignIn.Callback() {
+            @Override
+            public void onIdToken(String idToken) {
+                YoliAccount.signInWithGoogle(SettingsActivity.this, idToken, new YoliAccount.Callback() {
+                    @Override
+                    public void onDone(boolean ok, @Nullable String message) {
+                        if (isFinishing()) return;
+                        accountBusy = false;
+                        afterAccountChange();
+                        if (message != null) Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+
+            @Override
+            public void onError(@Nullable String message) {
+                if (isFinishing()) return;
+                setAccountBusy(false);
+                if (message != null) Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void confirmSignOut() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.account_sign_out_title)
+            .setMessage(R.string.account_sign_out_msg)
+            .setPositiveButton(R.string.account_sign_out, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    setAccountBusy(true);
+                    YoliAccount.signOut(SettingsActivity.this, new YoliAccount.Callback() {
+                        @Override
+                        public void onDone(boolean ok, @Nullable String message) {
+                            if (isFinishing()) return;
+                            GoogleSignIn.clear(SettingsActivity.this);
+                            accountBusy = false;
+                            afterAccountChange();
+                        }
+                    });
+                }
+            })
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show();
+    }
+
+    // Google Play exige poder borrar la cuenta desde la app. Se confirma porque no se deshace.
+    private void confirmDeleteAccount() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.account_delete_title)
+            .setMessage(getString(R.string.account_delete_msg, YoliAccount.getEmail(this)))
+            .setPositiveButton(R.string.account_delete_ok, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    setAccountBusy(true);
+                    YoliAccount.deleteAccount(SettingsActivity.this, new YoliAccount.Callback() {
+                        @Override
+                        public void onDone(boolean ok, @Nullable String message) {
+                            if (isFinishing()) return;
+                            accountBusy = false;
+                            if (ok) {
+                                GoogleSignIn.clear(SettingsActivity.this);
+                                Toast.makeText(SettingsActivity.this, R.string.account_deleted_toast, Toast.LENGTH_LONG).show();
+                            } else if (message != null) {
+                                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                            }
+                            afterAccountChange();
+                        }
+                    });
+                }
+            })
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show();
     }
 
     // ---------- Vista previa & clima ----------

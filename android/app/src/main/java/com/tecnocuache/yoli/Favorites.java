@@ -44,7 +44,18 @@ public final class Favorites {
             now = true;
         }
         save(ctx, l);
+        YoliAccount.recordFavorites(ctx);
         return now;
+    }
+
+    // Reemplaza la lista con la de la cuenta (no se vuelve a anotar en la cuenta).
+    static void replace(Context ctx, List<String> keys) {
+        List<String> clean = new ArrayList<String>();
+        for (String k : keys) {
+            if (k != null && !k.isEmpty() && !k.contains("\n") && !clean.contains(k)) clean.add(k);
+        }
+        if (clean.equals(list(ctx))) return;
+        save(ctx, clean);
     }
 
     private static void save(Context ctx, List<String> keys) {
