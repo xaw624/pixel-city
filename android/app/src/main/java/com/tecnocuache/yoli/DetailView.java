@@ -52,6 +52,7 @@ public final class DetailView {
         void onDetailApply(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene, int target);
         void onDetailDownload(CatalogModels.CollectionInfo col);
         void onDetailReward(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene);
+        void onDetailCoinUnlock(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene);
         void onDetailBuy(CatalogModels.CollectionInfo col);
         void onDetailOpenPro();
         void onFavoritesChanged();
@@ -491,9 +492,21 @@ public final class DetailView {
             return;
         }
 
-        // 2. Bloqueado: las tres formas de desbloquear, sin diálogo.
+        // 2. Bloqueado: las formas de desbloquear, sin diálogo.
         if (!EntitlementManager.isSceneUnlocked(act, c, s, host.getCatalog())) {
             BillingManager bm = host.getBillingManager();
+            // Monedas: para siempre si alcanzan; si no, dice cuántas faltan.
+            int coins = CoinManager.getBalance(act);
+            boolean afford = CoinManager.canAffordScene(act);
+            TextView cb = makeButton(afford
+                ? act.getString(R.string.coins_unlock_btn, CoinManager.SCENE_COST, coins)
+                : act.getString(R.string.coins_unlock_missing, CoinManager.SCENE_COST, coins), afford);
+            cb.setEnabled(afford);
+            cb.setAlpha(afford ? 1f : 0.6f);
+            cb.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { host.onDetailCoinUnlock(c, s); }
+            });
+            actions.addView(cb, matchWrap(0, 0, 0, dp(8)));
             if (c.rewardHours > 0 && host.canWatchReward()) {
                 TextView r = makeButton("▶  " + act.getString(R.string.unlock_opt_reward, c.rewardHours), false);
                 r.setOnClickListener(new View.OnClickListener() {

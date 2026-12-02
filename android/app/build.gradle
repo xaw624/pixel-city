@@ -86,6 +86,7 @@ android {
         buildConfigField 'String', 'CDN_BASE_URL', "\"${cdnBaseUrl}\""
         buildConfigField 'int', 'ENGINE_VERSION', '2'   // 2: paquetes pixel-city con escenarios en código
         buildConfigField 'String', 'PRIVACY_POLICY_URL', '"https://tecnocuache.com/yoli/privacidad"'
+        buildConfigField 'String', 'SUPPORT_EMAIL', '"contacto@tecnocuache.com"'
     }
 
     sourceSets {
@@ -150,4 +151,5 @@ dependencies {
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
     implementation 'com.android.billingclient:billing:8.0.0'
+    implementation 'com.google.android.play:review:2.0.2'
 }

@@ -299,4 +299,25 @@
     <string name="store_delete_confirm_title">Remove the download of %1$s?</string>
     <string name="store_delete_confirm_msg">This frees %1$s. You can download it again anytime.</string>
     <string name="store_delete_confirm_ok">Remove</string>
+    <!-- Monedas -->
+    <string name="coins_card_title">Yoli coins</string>
+    <string name="coins_card_sub">Earn coins by watching an ad (one at a time) and with a daily gift. %1$d coins unlock a wallpaper forever. Daily gift: %2$d.</string>
+    <string name="coins_balance">🪙 %1$d</string>
+    <string name="coins_btn_earn">Watch ad · +%1$d 🪙</string>
+    <string name="coins_unlock_btn">🪙 Unlock forever · %1$d coins (you have %2$d)</string>
+    <string name="coins_unlock_missing">🪙 Unlock forever with %1$d coins · you have %2$d</string>
+    <string name="coins_earned_toast">+%1$d coin · You have %2$d</string>
+    <string name="coins_daily_toast">Daily gift: +%1$d coin · You have %2$d</string>
+    <string name="coins_unlocked_toast">"%1$s" is yours forever! Coins left: %2$d</string>
+    <!-- Calificar y reportar -->
+    <string name="btn_rate_app">Rate Yoli</string>
+    <string name="btn_report_bug">Report a bug</string>
+    <string name="report_subject">Yoli %1$s: bug report</string>
+    <string name="report_body_intro">Tell us what happened and what you were doing:</string>
+    <string name="report_chooser">Send report with…</string>
+    <string name="report_no_mail">No email app found. Write to %1$s</string>
+    <string name="report_device">Device</string>
+    <string name="report_home">Home wallpaper</string>
+    <string name="report_lock">Lock screen</string>
+    <string name="report_not_active">Yoli not active</string>
 </resources>

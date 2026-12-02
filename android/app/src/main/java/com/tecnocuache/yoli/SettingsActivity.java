@@ -183,6 +183,7 @@ public class SettingsActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CoinManager.grantWelcomeUnlocks(this);
         if (savedInstanceState != null) {
             pendingLockCheck = savedInstanceState.getBoolean(STATE_PENDING_LOCK_CHECK, false);
         }
@@ -323,6 +324,10 @@ public class SettingsActivity extends Activity
         if (adsManager != null && (detailView == null || !detailView.isShowing())) adsManager.onResume();
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
         refreshWallpaperStatus();
+        if (CoinManager.claimDailyBonus(this)) {
+            Toast.makeText(this, getString(R.string.coins_daily_toast, CoinManager.DAILY_BONUS,
+                CoinManager.getBalance(this)), Toast.LENGTH_LONG).show();
+        }
         refreshAllCatalogUi();
         checkLockAfterPicker();
     }
@@ -973,6 +978,7 @@ public class SettingsActivity extends Activity
     @Override
     public void onDetailApply(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene, int target) {
         if (!EntitlementManager.isSceneUnlocked(this, col, scene, catalog)) return;
+        SupportActions.onWallpaperApplied(this);
         boolean lockCustom = prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
         boolean homeChanged = target == DetailView.TARGET_HOME || target == DetailView.TARGET_BOTH;
         boolean lockChanged = false;
@@ -1101,9 +1107,43 @@ public class SettingsActivity extends Activity
             @Override
             public void onRewardEarned() {
                 EntitlementManager.grantRewardUnlock(SettingsActivity.this, col.id, scene.id, col.rewardHours);
+                CoinManager.add(SettingsActivity.this, CoinManager.COINS_PER_AD);
                 Toast.makeText(SettingsActivity.this,
-                    getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours),
+                    getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours)
+                        + "\n" + getString(R.string.coins_earned_toast, CoinManager.COINS_PER_AD, CoinManager.getBalance(SettingsActivity.this)),
                     Toast.LENGTH_LONG).show();
+                refreshAllCatalogUi();
+            }
+
+            @Override
+            public void onRewardUnavailable(String message) {
+                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    public void onDetailCoinUnlock(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
+        if (CoinManager.unlockScene(this, col.id, scene.id)) {
+            Toast.makeText(this, getString(R.string.coins_unlocked_toast, scene.getTitle(this),
+                CoinManager.getBalance(this)), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, getString(R.string.coins_unlock_missing, CoinManager.SCENE_COST,
+                CoinManager.getBalance(this)), Toast.LENGTH_SHORT).show();
+        }
+        refreshAllCatalogUi();
+    }
+
+    // Ver un anuncio solo para ganar monedas (desde la tarjeta de monedas de la tienda).
+    @Override
+    public void onRequestEarnCoins() {
+        if (adsManager == null) return;
+        adsManager.showRewardedAd(new AdsManager.RewardCallback() {
+            @Override
+            public void onRewardEarned() {
+                CoinManager.add(SettingsActivity.this, CoinManager.COINS_PER_AD);
+                Toast.makeText(SettingsActivity.this, getString(R.string.coins_earned_toast, CoinManager.COINS_PER_AD,
+                    CoinManager.getBalance(SettingsActivity.this)), Toast.LENGTH_LONG).show();
                 refreshAllCatalogUi();
             }
 
@@ -1734,6 +1774,7 @@ public class SettingsActivity extends Activity
         }
         refreshAllCatalogUi();
         pushPreviewConfig();
+        SupportActions.onWallpaperApplied(this);
     }
 
     private void showUnlockDialog(final CatalogModels.CollectionInfo col, final CatalogModels.SceneInfo scene, final boolean forLock) {
@@ -1750,8 +1791,10 @@ public class SettingsActivity extends Activity
                         @Override
                         public void onRewardEarned() {
                             EntitlementManager.grantRewardUnlock(SettingsActivity.this, col.id, scene.id, col.rewardHours);
+                            CoinManager.add(SettingsActivity.this, CoinManager.COINS_PER_AD);
                             Toast.makeText(SettingsActivity.this,
-                                getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours),
+                                getString(R.string.reward_unlocked_toast, scene.getTitle(SettingsActivity.this), col.rewardHours)
+                                    + "\n" + getString(R.string.coins_earned_toast, CoinManager.COINS_PER_AD, CoinManager.getBalance(SettingsActivity.this)),
                                 Toast.LENGTH_LONG).show();
                             applyUnlockedScene(col, scene, forLock);
                         }
@@ -1761,6 +1804,22 @@ public class SettingsActivity extends Activity
                             Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
                         }
                     });
+                }
+            });
+        }
+
+        // Opción 1b: Canjear monedas (para siempre), solo si alcanzan.
+        if (CoinManager.canAffordScene(this)) {
+            labels.add(getString(R.string.coins_unlock_btn, CoinManager.SCENE_COST, CoinManager.getBalance(this)));
+            actions.add(new Runnable() {
+                @Override
+                public void run() {
+                    if (CoinManager.unlockScene(SettingsActivity.this, col.id, scene.id)) {
+                        Toast.makeText(SettingsActivity.this, getString(R.string.coins_unlocked_toast,
+                            scene.getTitle(SettingsActivity.this), CoinManager.getBalance(SettingsActivity.this)),
+                            Toast.LENGTH_LONG).show();
+                        applyUnlockedScene(col, scene, forLock);
+                    }
                 }
             });
         }
@@ -1946,6 +2005,23 @@ public class SettingsActivity extends Activity
         });
         linksRow.addView(privacyLink, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         aboutCard.addView(linksRow);
+
+        // Calificar en Google Play y reportar un error por correo.
+        LinearLayout supportRow = new LinearLayout(this);
+        supportRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView rateBtn = makeSmallButton(getString(R.string.btn_rate_app), false);
+        rateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { SupportActions.openStorePage(SettingsActivity.this); }
+        });
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        half.setMargins(0, 0, dp(8), 0);
+        supportRow.addView(rateBtn, half);
+        TextView reportBtn = makeSmallButton(getString(R.string.btn_report_bug), false);
+        reportBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { SupportActions.sendBugReport(SettingsActivity.this); }
+        });
+        supportRow.addView(reportBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        aboutCard.addView(supportRow, matchWrap(0, dp(8), 0, 0));
 
         privacyOptionsBtn = makeSmallButton(getString(R.string.btn_privacy_options), false);
         privacyOptionsBtn.setVisibility(View.GONE);

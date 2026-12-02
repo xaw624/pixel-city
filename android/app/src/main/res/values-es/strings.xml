@@ -301,4 +301,25 @@
     <string name="store_delete_confirm_title">¿Borrar la descarga de %1$s?</string>
     <string name="store_delete_confirm_msg">Se liberan %1$s. Puedes volver a descargarla cuando quieras.</string>
     <string name="store_delete_confirm_ok">Borrar</string>
+    <!-- Monedas -->
+    <string name="coins_card_title">Monedas Yoli</string>
+    <string name="coins_card_sub">Gana monedas viendo un anuncio (de uno en uno) y con un regalo diario. Con %1$d monedas desbloqueas un fondo para siempre. Regalo diario: %2$d.</string>
+    <string name="coins_balance">🪙 %1$d</string>
+    <string name="coins_btn_earn">Ver anuncio · +%1$d 🪙</string>
+    <string name="coins_unlock_btn">🪙 Desbloquear para siempre · %1$d monedas (tienes %2$d)</string>
+    <string name="coins_unlock_missing">🪙 Desbloquear para siempre con %1$d monedas · tienes %2$d</string>
+    <string name="coins_earned_toast">+%1$d moneda · Tienes %2$d</string>
+    <string name="coins_daily_toast">Regalo de hoy: +%1$d moneda · Tienes %2$d</string>
+    <string name="coins_unlocked_toast">¡«%1$s» es tuyo para siempre! Te quedan %2$d monedas</string>
+    <!-- Calificar y reportar -->
+    <string name="btn_rate_app">Calificar Yoli</string>
+    <string name="btn_report_bug">Reportar un error</string>
+    <string name="report_subject">Yoli %1$s: reporte de error</string>
+    <string name="report_body_intro">Cuéntanos qué pasó y qué estabas haciendo:</string>
+    <string name="report_chooser">Enviar reporte con…</string>
+    <string name="report_no_mail">No hay app de correo. Escríbenos a %1$s</string>
+    <string name="report_device">Teléfono</string>
+    <string name="report_home">Fondo de inicio</string>
+    <string name="report_lock">Pantalla de bloqueo</string>
+    <string name="report_not_active">Yoli no está activo</string>
 </resources>
