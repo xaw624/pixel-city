@@ -106,11 +106,76 @@ App Yoli ──HTTPS──▶ Cloudflare (api.tecnocuache.com)
   código ajeno es un riesgo). La API ya tendría `creadores` para mostrar el perfil y sus
   colecciones; más adelante se verá cómo revisar y filtrar envíos de otros.
 
+### Decisiones de la API (2026-12-02)
+
+Revisión del VPS (solo lectura): `/home/ubuntu/yoli-api-revision.md` en el VPS de OVH.
+
+- **Lenguaje:** Node 22 + Fastify (ya instalado), servicio systemd `yoli-api` en `127.0.0.1:8090`
+  con tope de 300 MB; base `yoli` con usuario `yoli_api@localhost`.
+- **Código:** repo privado aparte `xaw624/yoli-api`, clonado en `/srv/yoli-api` con llave de
+  solo lectura.
+- **Monedas del teléfono:** se aceptan una sola vez al iniciar sesión, con tope de **30**
+  (movimiento `migracion`); las escenas ya desbloqueadas se conservan.
+- **Comentarios:** se aprueban antes de publicarse; uno publicado con 3 reportes se oculta solo.
+- **Respaldos:** diario local (14 días) y copia en Cloudflare R2.
+- **Obligatorio por Google Play:** borrar la cuenta desde la app y desde una página web.
+- **Cloudflare:** ruta `api.tecnocuache.com` en el túnel de Tecnocuache y regla para que la
+  protección contra bots no desafíe a la app (hecho, ver "Instalada en el VPS").
+- **Fuera de Yoli:** el MySQL de Promocash escucha en `0.0.0.0:3306` con cuentas abiertas a
+  cualquier host; lo protege ufw (solo Tailscale). Conviene revisarlo con Promocash.
+
+### Google Cloud: inicio de sesión con Google (creado el 2026-12-02)
+
+- Proyecto **Yoli** (`yoli-tecnocuache`, número 1009137526260), sin facturación, cuenta tecnocuache.
+- Pantalla de consentimiento: "Yoli: Fondos Vivos", soporte y contacto `dev@tecnocuache.com`,
+  público **externo** en modo **prueba** (solo entran las cuentas de prueba que se agreguen).
+- Clientes OAuth (los IDs de cliente son públicos; el secreto del cliente web no va aquí):
+
+| Cliente | Tipo | Para qué | ID |
+|---|---|---|---|
+| Yoli API | Web | `serverClientId` en la app; la API valida que el token venga para este ID | `1009137526260-62sup2pulk5lqpuf518vh5em3p7hn3pq.apps.googleusercontent.com` |
+| Yoli (subida) | Android, SHA-1 `B7:13:AD:AD:7A:2E:E2:16:29:3B:7A:C2:3D:CE:3F:FB:5D:7D:F7:AA` | `.apk` firmados con tu llave | `1009137526260-f5gaghi1i70fgtp509kaq5m5q43i1rfg.apps.googleusercontent.com` |
+| Yoli (depuración) | Android, SHA-1 `6F:29:26:49:7C:85:11:42:B9:ED:19:AD:A9:85:1F:D4:1A:E5:09:8A` | pruebas en Waydroid | `1009137526260-j3c3j1ge5cq8ug4cmb2019g89j75qc0a.apps.googleusercontent.com` |
+| Yoli (Play) | Android, SHA-1 de la firma de Google Play | instalaciones desde la tienda | **Pendiente:** falta la SHA-1 ("Clave clásica" en Play Console → Firma de apps) |
+
+- Información de la marca: página principal `https://tecnocuache.com`, política de privacidad
+  `https://tecnocuache.com/yoli/privacidad` y dominio autorizado `tecnocuache.com` (guardado).
+- Pendiente: agregar cuentas de prueba mientras esté en modo prueba, y al lanzar la cuenta,
+  publicar la app (con solo `openid`, `email` y `profile` no requiere verificación de Google,
+  salvo que se suba logotipo).
+
 Tablas iniciales: `usuarios`, `sesiones`, `monedas_movimientos`, `desbloqueos`, `favoritos`,
 `ajustes`, `calificaciones`, `comentarios`, `reportes_comentarios`, `creadores`.
 
-Lenguaje de la API: lo decidimos según lo que ya corre en tu servidor (PHP, Node o Python).
-Para empezar necesito saber dónde corre tu MySQL (sección 7).
+### Instalada en el VPS (2026-12-02)
+
+Se siguió `docs/INSTALAR_EN_VPS.md` del repo `xaw624/yoli-api` (pasos 0 a 7). Comprobado desde
+fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` responde y
+`/borrar-cuenta` abre, sin desafío de Cloudflare.
+
+- **Acceso al VPS:** `ssh ubuntu@100.80.192.81` (IP de Tailscale; el nombre corto no resuelve en
+  la laptop). Pide contraseña.
+- **Servicio:** `yoli-api` activo en `127.0.0.1:8090`, código en `/srv/yoli-api` (llave de
+  despliegue "VPS OVH (solo lectura)" en GitHub). Actualizar: `/srv/yoli-api/deploy/actualizar.sh`.
+- **Base:** `yoli`, usuario `yoli_api@localhost` con permisos solo sobre ella; migración
+  `001_inicial.sql` aplicada.
+- **Secretos** en `/etc/yoli-api`: `yoli-api.env` (contraseña de la base y `ADMIN_TOKEN`,
+  root:yoli_api 640), `rclone.conf` (root:yoli_api 640) y `r2.env` (claves de R2, solo root).
+- **Respaldo:** `yoli-respaldo.timer` a las 04:20; local en `/var/backups/yoli` (14 días) y copia
+  en R2 `yoli-respaldos/mysql` (30 días). Probado. rclone 1.60 (el de Ubuntu) daba
+  `501 NotImplemented`: después de subir pide el objeto con `?versionId=` y R2 no tiene versiones.
+  Se arregló con `no_head = true` en `rclone.conf`; ya sube al primer intento.
+- **Cloudflare:**
+  - Ruta `api.tecnocuache.com` → `http://localhost:8090` en el túnel **tecnocuache-vps** (ya
+    existía).
+  - Regla personalizada "API Yoli sin desafios" (Omitir comprobación de integridad del navegador
+    y nivel de seguridad para ese host). Bot Fight Mode está apagado.
+  - Bucket privado `yoli-respaldos` y token de R2 "Yoli respaldos VPS" (lectura y escritura de
+    objetos solo en ese bucket).
+  - Hay otro token, "R2 Account Token" (30 nov), con permisos de administrador sobre todos los
+    buckets; revocarlo si no se usa.
+- **Pendiente:** llenar `GOOGLE_AZP_PERMITIDOS` cuando exista el cliente de Play, y pasar
+  `MONEDAS_MODO_ANUNCIO` a `ssv` cuando AdMob avise al servidor.
 
 ## 5. Notas de la versión (borrador, máximo 500 caracteres)
 
@@ -148,13 +213,13 @@ qué voy a hacer y espero tu sí.
 |---|---|---|---|
 | **AdMob** (`admob.google.com`) | Anuncio con recompensa real | Iniciar sesión | Crear la unidad "Yoli – recompensa" con tu OK y copiar el ID a `admob.properties` |
 | **Play Console** (`play.google.com/console`) | Publicar 1.6.0 | Iniciar sesión; subir el `.aab` si prefieres hacerlo tú | Preparar la versión de prueba interna, pegar notas, revisar productos y Seguridad de datos; tú confirmas cada envío |
-| **Cloudflare** (`dash.cloudflare.com`), fase 2 | Ruta `api.tecnocuache.com` del túnel (el reenvío de correo ya está listo) | Iniciar sesión | Agregar la ruta del túnel con tu OK |
+| ~~**Cloudflare** (`dash.cloudflare.com`), fase 2~~ | Hecho el 2026-12-02: ruta del túnel, regla sin desafíos y bucket de R2 | — | — |
 | **Google Cloud Console** (`console.cloud.google.com`), fase 2 | Inicio de sesión con Google | Iniciar sesión | Crear el proyecto, la pantalla de consentimiento y los clientes OAuth (Android con paquete + SHA-1, y Web) con tu OK |
 | **Play Console → Integridad de la app**, fase 2 | Huella SHA-1 de la firma de Google Play | (la misma sesión de Play Console) | Copiar la SHA-1 para el cliente OAuth |
 
 Además, sin navegador:
 
-- **MySQL:** ¿en qué servidor corre (el VPS de OVH donde está Promocash u otro)? ¿Qué lenguaje
-  prefieres para la API? Con eso creo la base `yoli` con su propio usuario, sin tocar lo de Promocash.
+- ~~**MySQL:** ¿en qué servidor corre?~~ Resuelto: VPS de OVH, API en Node; base `yoli` creada
+  el 2026-12-02 sin tocar lo de Promocash.
 - **Correo de soporte:** los reportes de error llegan a `dev@tecnocuache.com` (decidido el 2026-12-01);
   `contacto@tecnocuache.com` queda para lo comercial.
