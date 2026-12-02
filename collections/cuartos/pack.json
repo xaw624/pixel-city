@@ -1,0 +1,48 @@
+{
+  "id": "cuartos",
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 1,
+  "access": "free",
+  "sku": "pack_cuartos",
+  "rewardHours": 24,
+  "title": {
+    "es": "Cuartos",
+    "en": "Cozy Rooms"
+  },
+  "subtitle": {
+    "es": "Interiores acogedores con ventanales al clima real y lámparas de noche",
+    "en": "Cozy interiors with wide windows to live weather & warm night lamps"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "estudio_alto",
+      "title": {
+        "es": "Estudio en las Alturas",
+        "en": "Skyline Loft"
+      },
+      "freeSample": true
+    },
+    {
+      "id": "recamara_plantas",
+      "title": {
+        "es": "Recámara con Plantas",
+        "en": "Botanical Bedroom"
+      },
+      "freeSample": false
+    },
+    {
+      "id": "sala_chimenea",
+      "title": {
+        "es": "Sala con Chimenea",
+        "en": "Fireside Living Room"
+      },
+      "freeSample": false
+    }
+  ],
+  "script": "escenas.js"
+}
