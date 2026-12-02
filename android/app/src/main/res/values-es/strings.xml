@@ -322,4 +322,13 @@
     <string name="report_home">Fondo de inicio</string>
     <string name="report_lock">Pantalla de bloqueo</string>
     <string name="report_not_active">Yoli no está activo</string>
+    <!-- Actualizaciones -->
+    <string name="update_required_title">Actualiza Yoli</string>
+    <string name="update_required_msg">Esta versión ya no es compatible. Actualiza para seguir usando Yoli y tus fondos.</string>
+    <string name="update_required_btn">Actualizar</string>
+    <string name="update_required_exit">Salir</string>
+    <string name="update_ready_title">Actualización lista</string>
+    <string name="update_ready_msg">Ya se descargó la nueva versión de Yoli. Reinicia para instalarla.</string>
+    <string name="update_ready_restart">Reiniciar</string>
+    <string name="update_ready_later">Después</string>
 </resources>
