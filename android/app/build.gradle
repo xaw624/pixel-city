@@ -86,7 +86,7 @@ android {
         buildConfigField 'String', 'CDN_BASE_URL', "\"${cdnBaseUrl}\""
         buildConfigField 'int', 'ENGINE_VERSION', '2'   // 2: paquetes pixel-city con escenarios en código
         buildConfigField 'String', 'PRIVACY_POLICY_URL', '"https://tecnocuache.com/yoli/privacidad"'
-        buildConfigField 'String', 'SUPPORT_EMAIL', '"contacto@tecnocuache.com"'
+        buildConfigField 'String', 'SUPPORT_EMAIL', '"dev@tecnocuache.com"'
     }
 
     sourceSets {

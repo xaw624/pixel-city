@@ -24,7 +24,7 @@ Documento vivo para lanzar la actualización. Se actualiza conforme avanza el tr
 | Monedas Yoli: +1 por anuncio, +1 diaria, 3 = escena para siempre | `android/monedas-y-soporte` | Sin commit, probado en Waydroid (18/18) |
 | Regalo de bienvenida: las escenas en uso o en favoritos quedan desbloqueadas | `android/monedas-y-soporte` | Igual |
 | Calificar Yoli (ficha de Play + ventana de Google al tercer día de uso) | `android/monedas-y-soporte` | Igual |
-| Reportar un error por correo (con versión, teléfono y fondo activo) | `android/monedas-y-soporte` | Igual |
+| Reportar un error por correo a `dev@tecnocuache.com` (con versión, teléfono y fondo activo) | `android/monedas-y-soporte` | Igual |
 | Versión 1.6.0 (`versionCode` 10601) | `package/metadata.json` | Igual |
 
 La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
@@ -59,8 +59,8 @@ monedas no tienen qué desbloquear. Para activar el modelo:
 |---|---|---|
 | 1 | Revisar y fusionar el PR #6 | Tú |
 | 2 | Commit y PR de `android/monedas-y-soporte`; revisarlo y fusionarlo | Yo / tú |
-| 3 | Crear la unidad de anuncio **con recompensa** en AdMob y poner su ID en `android/admob.properties` (`admobRewardedId=…`) | Tú (o yo en el navegador, con tu sesión) |
-| 4 | Confirmar que Cloudflare reenvía `contacto@tecnocuache.com` a tu correo (el dominio sí tiene MX de Cloudflare) | Tú |
+| 3 | ~~Crear la unidad de anuncio con recompensa en AdMob~~ Hecho: "Yoli Monedas" (`ca-app-pub-6408811601204377/4892575771`), ya en `android/admob.properties` (2026-12-01) | Yo, con tu sesión |
+| 4 | ~~Confirmar que Cloudflare reenvía `contacto@tecnocuache.com`~~ Hecho: el reenvío de `contacto@` y `dev@` está activo (confirmado el 2026-12-01) | Tú |
 | 5 | Generar el `.aab` firmado: `./android/build.sh` → `dist/yoli-1.6.0.aab` | Yo |
 | 6 | Subirlo a **prueba interna** en Play Console, instalarlo en tu teléfono y probar: monedas, anuncio real, desbloqueo, calificar, reportar | Tú (yo te guío) |
 | 7 | Notas de la versión (sección 5) | Yo las escribo, tú las pegas |
@@ -133,7 +133,7 @@ qué voy a hacer y espero tu sí.
 |---|---|---|---|
 | **AdMob** (`admob.google.com`) | Anuncio con recompensa real | Iniciar sesión | Crear la unidad "Yoli – recompensa" con tu OK y copiar el ID a `admob.properties` |
 | **Play Console** (`play.google.com/console`) | Publicar 1.6.0 | Iniciar sesión; subir el `.aab` si prefieres hacerlo tú | Preparar la versión de prueba interna, pegar notas, revisar productos y Seguridad de datos; tú confirmas cada envío |
-| **Cloudflare** (`dash.cloudflare.com`) | Revisar el reenvío de `contacto@` y, en la fase 2, la ruta `api.tecnocuache.com` del túnel | Iniciar sesión | Revisar la regla de correo; agregar la ruta del túnel con tu OK |
+| **Cloudflare** (`dash.cloudflare.com`), fase 2 | Ruta `api.tecnocuache.com` del túnel (el reenvío de correo ya está listo) | Iniciar sesión | Agregar la ruta del túnel con tu OK |
 | **Google Cloud Console** (`console.cloud.google.com`), fase 2 | Inicio de sesión con Google | Iniciar sesión | Crear el proyecto, la pantalla de consentimiento y los clientes OAuth (Android con paquete + SHA-1, y Web) con tu OK |
 | **Play Console → Integridad de la app**, fase 2 | Huella SHA-1 de la firma de Google Play | (la misma sesión de Play Console) | Copiar la SHA-1 para el cliente OAuth |
 
@@ -141,5 +141,5 @@ Además, sin navegador:
 
 - **MySQL:** ¿en qué servidor corre (el VPS de OVH donde está Promocash u otro)? ¿Qué lenguaje
   prefieres para la API? Con eso creo la base `yoli` con su propio usuario, sin tocar lo de Promocash.
-- **Correo de soporte:** usé `contacto@tecnocuache.com` (es el que aparece en tu sitio). Dime si
-  prefieres otro.
+- **Correo de soporte:** los reportes de error llegan a `dev@tecnocuache.com` (decidido el 2026-12-01);
+  `contacto@tecnocuache.com` queda para lo comercial.
