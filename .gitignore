@@ -13,3 +13,8 @@ android/admob.properties
 r2.properties
 *.keystore
 *.jks
+
+# Locales que no van al repositorio
+__pycache__/
+video/
+escenarios.png
