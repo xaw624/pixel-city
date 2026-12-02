@@ -162,14 +162,16 @@ public class SettingsActivity extends Activity
     private final PixelIcon[] navIcons = new PixelIcon[4];
     private final TextView[] navLabels = new TextView[4];
     private TextView appBarTitle;
-    private TextView appBarSub;
     private int currentPage = PAGE_EXPLORE;
     private int currentSettingsTab = TAB_HOME;
     private boolean previewInDetail = false;
     private boolean resumed = false;
     @Nullable private Object backCallback;   // OnBackInvokedCallback (API 33+)
     private FrameLayout adBannerContainer;
-    private TextView headerProPill;
+    private TextView headerCoinPill;
+    private View headerCoinDot;
+    // Se guarda en un campo: SharedPreferences solo guarda referencias débiles a sus oyentes.
+    private SharedPreferences.OnSharedPreferenceChangeListener coinListener;
     private TextView privacyOptionsBtn;
     // Se abrió el selector de fondos para el bloqueo: al volver se revisa si quedó puesto.
     private static final String STATE_PENDING_LOCK_CHECK = "pending_lock_check";
@@ -185,6 +187,9 @@ public class SettingsActivity extends Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         CoinManager.grantWelcomeUnlocks(this);
+        if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("debug_streak")) {
+            CoinManager.debugSetStreak(this, getIntent().getIntExtra("debug_streak", 0));
+        }
         if (savedInstanceState != null) {
             pendingLockCheck = savedInstanceState.getBoolean(STATE_PENDING_LOCK_CHECK, false);
         }
@@ -284,13 +289,14 @@ public class SettingsActivity extends Activity
         settingsCol.addView(extraTab, matchWrap(0, 0, 0, 0));
 
         TextView footer = new TextView(this);
-        footer.setText(R.string.footer_text);
+        footer.setText(getString(R.string.footer_text) + "\nv" + BuildConfig.VERSION_NAME);
         footer.setTextColor(COL_DIM);
         footer.setTextSize(12);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(18), 0, dp(4));
         settingsCol.addView(footer, matchWrap(0, 0, 0, 0));
-        pages[PAGE_SETTINGS] = makePage(settingsCol);
+        // En tableta, Ajustes no se estira a todo lo ancho: columna centrada de hasta 720 dp.
+        pages[PAGE_SETTINGS] = makePage(new MaxWidthFrame(settingsCol, dp(720)));
 
         for (ScrollView page : pages) {
             pagesHost.addView(page, new FrameLayout.LayoutParams(
@@ -300,6 +306,15 @@ public class SettingsActivity extends Activity
         selectTab(TAB_HOME);
         selectPage(PAGE_EXPLORE);
         setContentView(shell);
+
+        // La píldora de monedas sigue al saldo venga de donde venga (anuncio, canje, regalo).
+        coinListener = new SharedPreferences.OnSharedPreferenceChangeListener() {
+            @Override
+            public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
+                if (CoinManager.KEY_COINS.equals(key)) refreshCoinPill();
+            }
+        };
+        prefs.registerOnSharedPreferenceChangeListener(coinListener);
 
         // Inicializa Play Billing multi-SKU, AdMob + UMP + Rewarded y sincroniza catálogo CDN.
         billingManager = new BillingManager(this, this);
@@ -327,11 +342,11 @@ public class SettingsActivity extends Activity
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
         if (updateManager != null) updateManager.check(catalog);
         refreshWallpaperStatus();
-        if (CoinManager.claimDailyBonus(this)) {
-            Toast.makeText(this, getString(R.string.coins_daily_toast, CoinManager.DAILY_BONUS,
-                CoinManager.getBalance(this)), Toast.LENGTH_LONG).show();
-        }
         refreshAllCatalogUi();
+        // El calendario del regalo se abre solo una vez al día; después queda el punto en las monedas.
+        if ((detailView == null || !detailView.isShowing()) && CoinManager.shouldAutoShowDaily(this)) {
+            showDailyDialog();
+        }
         checkLockAfterPicker();
     }
 
@@ -356,6 +371,7 @@ public class SettingsActivity extends Activity
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (coinListener != null) prefs.unregisterOnSharedPreferenceChangeListener(coinListener);
         if (updateManager != null) {
             updateManager.destroy();
             updateManager = null;
@@ -389,31 +405,8 @@ public class SettingsActivity extends Activity
     @Override
     public void onBillingStateChanged() {
         boolean adsRemoved = EntitlementManager.isAdsRemoved(this);
-        boolean isPro = EntitlementManager.isPro(this, catalog);
         if (adsManager != null) {
             adsManager.setAdsRemoved(adsRemoved);
-        }
-        if (headerProPill != null) {
-            if (isPro) {
-                headerProPill.setText("PRO · v" + BuildConfig.VERSION_NAME);
-                headerProPill.setTextColor(COL_GOLD);
-                headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_GOLD));
-            } else if (adsRemoved) {
-                headerProPill.setText("v" + BuildConfig.VERSION_NAME);
-                headerProPill.setTextColor(COL_GOLD);
-                headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
-            } else {
-                headerProPill.setText(R.string.btn_pro_pill);
-                headerProPill.setTextColor(0xFF0A1024);
-                headerProPill.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
-            }
-            headerProPill.setClickable(true);
-            headerProPill.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    selectPage(PAGE_COLLECTIONS);
-                }
-            });
         }
         refreshAllCatalogUi();
     }
@@ -603,6 +596,7 @@ public class SettingsActivity extends Activity
         if (detailView != null) {
             detailView.refresh();
         }
+        refreshCoinPill();
         updateCurrentCard();
         updateFavRotateCard();
         updateHomeGalleryHint();
@@ -627,40 +621,257 @@ public class SettingsActivity extends Activity
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
         icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        clipRounded(icon, dp(11));
-        row.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(dp(12), 0, dp(8), 0);
+        clipRounded(icon, dp(10));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
 
         TextView t = new TextView(this);
         appBarTitle = t;
         t.setText(R.string.app_name);
         t.setTextColor(COL_TEXT);
-        t.setTextSize(20);
+        t.setTextSize(19);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        titles.addView(t);
+        t.setPadding(dp(12), 0, dp(8), 0);
+        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView sub = new TextView(this);
-        appBarSub = sub;
-        sub.setText(R.string.app_subtitle);
-        sub.setTextColor(COL_MUTED);
-        sub.setTextSize(12);
-        titles.addView(sub);
-
-        row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        headerProPill = new TextView(this);
-        headerProPill.setText("v" + BuildConfig.VERSION_NAME);
-        headerProPill.setTextColor(COL_GOLD);
-        headerProPill.setTextSize(11.5f);
-        headerProPill.setTypeface(Typeface.DEFAULT_BOLD);
-        headerProPill.setPadding(dp(11), dp(6), dp(11), dp(6));
-        headerProPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), COL_BORDER));
-        row.addView(headerProPill);
+        // Monedas siempre a la vista: solo la cantidad. Toca para abrir el regalo diario.
+        // El punto rojo avisa que el regalo de hoy sigue pendiente.
+        FrameLayout coinHost = new FrameLayout(this);
+        headerCoinPill = new TextView(this);
+        headerCoinPill.setTextColor(COL_GOLD);
+        headerCoinPill.setTextSize(14);
+        headerCoinPill.setTypeface(Typeface.DEFAULT_BOLD);
+        headerCoinPill.setGravity(Gravity.CENTER);
+        headerCoinPill.setMinWidth(dp(64));
+        headerCoinPill.setPadding(dp(12), dp(7), dp(12), dp(7));
+        headerCoinPill.setBackground(roundedRect(0xFF222B4E, dp(99), dp(1), 0x99FFD97A));
+        headerCoinPill.setClickable(true);
+        headerCoinPill.setFocusable(true);
+        headerCoinPill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDailyDialog();
+            }
+        });
+        FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        pillLp.setMargins(0, dp(3), dp(3), 0);
+        coinHost.addView(headerCoinPill, pillLp);
+        headerCoinDot = new View(this);
+        headerCoinDot.setBackground(roundedRect(0xFFFF5A6E, dp(99), dp(2), COL_BG));
+        headerCoinDot.setVisibility(View.GONE);
+        coinHost.addView(headerCoinDot, new FrameLayout.LayoutParams(dp(12), dp(12), Gravity.TOP | Gravity.END));
+        row.addView(coinHost);
+        refreshCoinPill();
 
         return row;
+    }
+
+    private void refreshCoinPill() {
+        if (headerCoinPill == null) return;
+        int coins = CoinManager.getBalance(this);
+        headerCoinPill.setText(getString(R.string.coins_balance, coins));
+        headerCoinPill.setContentDescription(getString(R.string.coins_pill_desc, coins));
+        headerCoinDot.setVisibility(CoinManager.getDailyState(this).canClaim ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------- Regalo diario: calendario de la semana ----------
+
+    private void showDailyDialog() {
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(20), dp(18), dp(16));
+        box.setBackground(roundedRect(COL_CARD, dp(22), dp(1), COL_BORDER));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.daily_title);
+        title.setTextColor(COL_TEXT);
+        title.setTextSize(19);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(title);
+
+        // El cofre del día 7 se abre viendo un anuncio, salvo con Pro o sin anuncios comprados.
+        final boolean chestNeedsAd = adsManager != null && !EntitlementManager.isPro(this, catalog)
+            && !EntitlementManager.isAdsRemoved(this);
+
+        TextView sub = new TextView(this);
+        sub.setText(chestNeedsAd ? R.string.daily_sub_ad : R.string.daily_sub);
+        sub.setTextColor(COL_MUTED);
+        sub.setTextSize(12.5f);
+        box.addView(sub, matchWrap(0, dp(4), 0, dp(14)));
+
+        CoinManager.DailyState st = CoinManager.getDailyState(this);
+        int n = CoinManager.DAILY_REWARDS.length;
+        // Dos filas: días 1 a 4 y días 5 a 7; el 7 (el cofre) ocupa dos lugares.
+        LinearLayout row1 = new LinearLayout(this);
+        LinearLayout row2 = new LinearLayout(this);
+        for (int i = 0; i < n; i++) {
+            boolean done = i < st.dayIndex || (i == st.dayIndex && st.claimedToday);
+            boolean today = i == st.dayIndex && !st.claimedToday;
+            boolean chest = i == n - 1;
+            View cell = buildDailyCell(i, CoinManager.DAILY_REWARDS[i], done, today, chest);
+            // El cofre parte del ancho de un hueco: así las dos filas reparten el mismo espacio
+            // (4 casillas y 3 huecos) y los días 5 y 6 miden lo mismo que los de arriba.
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(chest ? dp(6) : 0, dp(78), chest ? 2f : 1f);
+            boolean last = (i == 3) || (i == n - 1);
+            lp.setMargins(0, 0, last ? 0 : dp(6), 0);
+            (i < 4 ? row1 : row2).addView(cell, lp);
+        }
+        box.addView(row1, matchWrap(0, 0, 0, dp(6)));
+        box.addView(row2, matchWrap(0, 0, 0, dp(14)));
+
+        TextView balance = new TextView(this);
+        balance.setText(getString(R.string.daily_balance, CoinManager.getBalance(this), CoinManager.SCENE_COST));
+        balance.setTextColor(COL_MUTED);
+        balance.setTextSize(12.5f);
+        balance.setGravity(Gravity.CENTER);
+        box.addView(balance, matchWrap(0, 0, 0, dp(12)));
+
+        TextView main;
+        if (st.canClaim && chestNeedsAd && st.dayIndex == n - 1) {
+            final TextView chestBtn = makePrimaryButton(getString(R.string.daily_chest_ad, st.reward));
+            main = chestBtn;
+            chestBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    chestBtn.setEnabled(false);
+                    chestBtn.setText(R.string.daily_chest_loading);
+                    adsManager.showRewardedAd(new AdsManager.RewardCallback() {
+                        @Override
+                        public void onRewardEarned() {
+                            dialog.dismiss();
+                            claimDailyNow();
+                        }
+
+                        // Sin anuncio disponible (sin internet, sin inventario): el cofre se da igual.
+                        @Override
+                        public void onRewardUnavailable(String message) {
+                            dialog.dismiss();
+                            claimDailyNow();
+                        }
+
+                        // Lo cerró antes de terminar: no hay cofre, pero puede volver a intentarlo.
+                        @Override
+                        public void onAdClosed() {
+                            if (dialog.isShowing()) {
+                                chestBtn.setEnabled(true);
+                                chestBtn.setText(getString(R.string.daily_chest_ad,
+                                    CoinManager.DAILY_REWARDS[CoinManager.DAILY_REWARDS.length - 1]));
+                            }
+                        }
+                    });
+                }
+            });
+        } else if (st.canClaim) {
+            main = makePrimaryButton(getString(R.string.daily_claim, st.reward));
+            main.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    claimDailyNow();
+                }
+            });
+        } else {
+            int next = CoinManager.DAILY_REWARDS[(st.dayIndex + 1) % n];
+            main = makeSmallButton(st.claimedToday ? getString(R.string.daily_claimed, next)
+                : getString(R.string.daily_clock), false);
+            main.setClickable(false);
+        }
+        box.addView(main, matchWrap(0, 0, 0, dp(8)));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        if (adsManager != null && !EntitlementManager.isPro(this, catalog)) {
+            TextView earn = makeSmallButton(getString(R.string.coins_btn_earn, CoinManager.COINS_PER_AD), false);
+            earn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                    onRequestEarnCoins();
+                }
+            });
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            elp.setMargins(0, 0, dp(8), 0);
+            actions.addView(earn, elp);
+        }
+        TextView close = makeSmallButton(getString(R.string.daily_close), false);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        });
+        actions.addView(close, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(actions, matchWrap(0, 0, 0, 0));
+
+        dialog.setContentView(box);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            int w = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(400));
+            dialog.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.show();
+    }
+
+    // Cobra el regalo de hoy (si toca) y avisa cuánto dio.
+    private void claimDailyNow() {
+        int day = CoinManager.getDailyState(this).dayIndex + 1;
+        int got = CoinManager.claimDaily(this);
+        if (got > 0) {
+            Toast.makeText(this, getString(R.string.coins_daily_toast, day, got, CoinManager.getBalance(this)),
+                Toast.LENGTH_LONG).show();
+        }
+        refreshAllCatalogUi();
+    }
+
+    private View buildDailyCell(int index, int reward, boolean done, boolean today, boolean chest) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER);
+        int fill = today ? 0xFF3A311C : (done ? 0xFF1B2A2A : COL_CARD_ALT);
+        int stroke = today ? COL_GOLD : (done ? 0xFF3F7F68 : COL_BORDER);
+        cell.setBackground(roundedRect(fill, dp(14), dp(today ? 2 : 1), stroke));
+
+        TextView day = new TextView(this);
+        day.setText(getString(R.string.daily_day, index + 1));
+        day.setTextColor(today ? COL_GOLD : COL_MUTED);
+        day.setTextSize(11);
+        day.setTypeface(today ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        day.setGravity(Gravity.CENTER);
+        cell.addView(day);
+
+        TextView icon = new TextView(this);
+        icon.setText(done ? "✓" : (chest ? "🎁" : "🪙"));
+        icon.setTextColor(done ? 0xFF7FE0A8 : COL_GOLD);
+        icon.setTextSize(chest ? 22 : 18);
+        icon.setGravity(Gravity.CENTER);
+        cell.addView(icon);
+
+        TextView amount = new TextView(this);
+        amount.setText("+" + reward);
+        amount.setTextColor(done ? COL_DIM : COL_TEXT);
+        amount.setTextSize(13);
+        amount.setTypeface(Typeface.DEFAULT_BOLD);
+        amount.setGravity(Gravity.CENTER);
+        cell.addView(amount);
+        if (done) cell.setAlpha(0.75f);
+        return cell;
+    }
+
+    private TextView makePrimaryButton(String text) {
+        TextView btn = new TextView(this);
+        btn.setText(text);
+        btn.setTextColor(0xFF0A1024);
+        btn.setTextSize(15);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(16), dp(12), dp(16), dp(12));
+        btn.setBackground(roundedRect(COL_GOLD, dp(99), 0, 0));
+        btn.setClickable(true);
+        btn.setFocusable(true);
+        return btn;
     }
 
     // ---------- Vista previa viva interactiva ----------
@@ -718,13 +929,56 @@ public class SettingsActivity extends Activity
                 return true;
             }
         });
+        // Un toque corto juega con la escena (onTap). Arrastrar de lado mueve el marco dorado: es el
+        // encuadre de la pantalla que se está viendo (Inicio o Bloqueo), sin una segunda imagen aparte.
+        final int touchSlop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
         previewWeb.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private boolean dragging, moved;
+
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                if (event.getAction() == MotionEvent.ACTION_DOWN && v.getWidth() > 0 && v.getHeight() > 0) {
-                    float nx = Math.max(0f, Math.min(1f, event.getX() / v.getWidth()));
-                    float ny = Math.max(0f, Math.min(1f, event.getY() / v.getHeight()));
-                    evalPreviewJs(String.format(Locale.US, "window.onTap && onTap(%.4f,%.4f)", nx, ny));
+                if (v.getWidth() <= 0 || v.getHeight() <= 0) return true;
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getX();
+                        downY = event.getY();
+                        dragging = false;
+                        moved = false;
+                        break;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getX() - downX;
+                        float dy = event.getY() - downY;
+                        if (!dragging && !moved && Math.hypot(dx, dy) > touchSlop) {
+                            moved = true;
+                            if (!previewInDetail && Math.abs(dx) > Math.abs(dy)) {
+                                dragging = true;
+                                if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                                evalPreviewJs("window.cropDragBegin && cropDragBegin()");
+                            }
+                        }
+                        if (dragging) {
+                            evalPreviewJs(String.format(Locale.US,
+                                "window.cropDragMove && cropDragMove(%.4f)", dx / v.getWidth()));
+                        }
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP:
+                        if (dragging) {
+                            finishCropDrag();
+                        } else if (!moved) {
+                            float nx = Math.max(0f, Math.min(1f, downX / v.getWidth()));
+                            float ny = Math.max(0f, Math.min(1f, downY / v.getHeight()));
+                            evalPreviewJs(String.format(Locale.US, "window.onTap && onTap(%.4f,%.4f)", nx, ny));
+                        }
+                        dragging = false;
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                        if (dragging) finishCropDrag();
+                        dragging = false;
+                        break;
+                    default:
+                        break;
                 }
                 return true;
             }
@@ -757,6 +1011,34 @@ public class SettingsActivity extends Activity
 
         updatePreviewLabels();
         return frame;
+    }
+
+    // Al soltar el marco dorado: lee la posición final y la guarda como encuadre personalizado de la
+    // pantalla que muestra la vista previa (Bloqueo solo si tiene su propio fondo; si no, Inicio).
+    private void finishCropDrag() {
+        if (previewWeb == null) return;
+        previewWeb.evaluateJavascript("window.cropDragEnd ? cropDragEnd() : -1", new android.webkit.ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                float pos;
+                try {
+                    pos = Float.parseFloat(value);
+                } catch (Exception e) {
+                    return;
+                }
+                if (pos < 0f || pos > 1f) return;
+                boolean lockOwn = previewLockMode && prefs.getBoolean(Prefs.KEY_LOCK_CUSTOM, false);
+                CropPicker picker = lockOwn ? lockCropPicker : homeCropPicker;
+                if (picker != null) {
+                    picker.setCustom(pos);
+                } else {
+                    prefs.edit()
+                        .putString(lockOwn ? Prefs.KEY_LOCK_CROP_MODE : Prefs.KEY_CROP_MODE, "custom")
+                        .putFloat(lockOwn ? Prefs.KEY_LOCK_CROP_POS : Prefs.KEY_CROP_POS, pos)
+                        .apply();
+                }
+            }
+        });
     }
 
     private View buildApplyButton() {
@@ -799,6 +1081,37 @@ public class SettingsActivity extends Activity
     }
 
     // ---------- Páginas y navegación inferior ----------
+
+    // Contenedor que no pasa de maxWidth y se centra en su fila.
+    private final class MaxWidthFrame extends FrameLayout {
+        private final int maxWidth;
+
+        MaxWidthFrame(View child, int maxWidth) {
+            super(SettingsActivity.this);
+            this.maxWidth = maxWidth;
+            addView(child, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int w = MeasureSpec.getSize(widthMeasureSpec);
+            int childW = Math.min(w, maxWidth);
+            View c = getChildAt(0);
+            if (c != null) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) c.getLayoutParams();
+                lp.width = childW;
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    // La actividad maneja los giros por su cuenta: al cambiar el ancho se rearman las cuadrículas.
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        refreshAllCatalogUi();
+    }
 
     private ScrollView makePage(View content) {
         ScrollView sv = new ScrollView(this);
@@ -859,6 +1172,9 @@ public class SettingsActivity extends Activity
     }
 
     private void selectPage(int page) {
+        if (page == PAGE_COLLECTIONS && currentPage == PAGE_COLLECTIONS && storeTabView != null) {
+            storeTabView.closeCollection();
+        }
         currentPage = page;
         for (int i = 0; i < pages.length; i++) {
             if (pages[i] != null) pages[i].setVisibility(i == page ? View.VISIBLE : View.GONE);
@@ -871,7 +1187,6 @@ public class SettingsActivity extends Activity
         if (appBarTitle != null) {
             int[] titles = { R.string.app_name, R.string.nav_collections, R.string.nav_favorites, R.string.nav_settings };
             appBarTitle.setText(titles[page]);
-            appBarSub.setVisibility(page == PAGE_EXPLORE ? View.VISIBLE : View.GONE);
         }
         if (page != PAGE_EXPLORE && exploreTabView != null) exploreTabView.hideKeyboard();
         if (page == PAGE_COLLECTIONS && storeTabView != null) storeTabView.refresh();
@@ -893,6 +1208,9 @@ public class SettingsActivity extends Activity
             detailView.close();
             return true;
         }
+        if (currentPage == PAGE_COLLECTIONS && storeTabView != null && storeTabView.closeCollection()) {
+            return true;
+        }
         if (currentPage != PAGE_EXPLORE) {
             selectPage(PAGE_EXPLORE);
             return true;
@@ -906,7 +1224,8 @@ public class SettingsActivity extends Activity
 
     @RequiresApi(33)
     private void updateBackCallback33() {
-        boolean intercept = (detailView != null && detailView.isShowing()) || currentPage != PAGE_EXPLORE;
+        boolean intercept = (detailView != null && detailView.isShowing()) || currentPage != PAGE_EXPLORE
+            || (storeTabView != null && storeTabView.isCollectionOpen());
         OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
         if (intercept && backCallback == null) {
             OnBackInvokedCallback cb = new OnBackInvokedCallback() {
@@ -1029,7 +1348,6 @@ public class SettingsActivity extends Activity
         if (homeChanged) {
             browsingHomeColId = col.id;
             if (homeRotateChips != null) homeRotateChips.setSelected(0);
-            if (homeCropPicker != null) homeCropPicker.setScene(col, scene);
         }
         if (lockChanged) {
             if (target == DetailView.TARGET_LOCK) browsingLockColId = col.id;
@@ -1148,9 +1466,18 @@ public class SettingsActivity extends Activity
         refreshAllCatalogUi();
     }
 
-    // Ver un anuncio solo para ganar monedas (desde la tarjeta de monedas de la tienda).
     @Override
-    public void onRequestEarnCoins() {
+    public void onRequestOpenScene(CatalogModels.CollectionInfo col, CatalogModels.SceneInfo scene) {
+        openDetail(col, scene);
+    }
+
+    @Override
+    public void onCollectionPageChanged() {
+        updateBackHandling();
+    }
+
+    // Ver un anuncio solo para ganar monedas (desde el calendario del regalo diario).
+    private void onRequestEarnCoins() {
         if (adsManager == null) return;
         adsManager.showRewardedAd(new AdsManager.RewardCallback() {
             @Override
@@ -1176,7 +1503,12 @@ public class SettingsActivity extends Activity
     @Override
     public void onDetailOpenPro() {
         if (detailView != null) detailView.close();
+        openProPlans();
+    }
+
+    private void openProPlans() {
         selectPage(PAGE_COLLECTIONS);
+        if (storeTabView != null) storeTabView.showProPlans();
     }
 
     @Override
@@ -1436,11 +1768,7 @@ public class SettingsActivity extends Activity
         // Card 1.5: Encuadre vertical (recorte rectangular del 16:9).
         LinearLayout cropCard = makeCard();
         addCardTitle(cropCard, getString(R.string.card_crop_home_title), getString(R.string.card_crop_home_sub));
-        CatalogModels.CollectionInfo initHomeCol = catalog.findCollection(Prefs.getCollection(this));
-        CatalogModels.SceneInfo initHomeScene = initHomeCol != null
-            ? initHomeCol.findScene(prefs.getString(Prefs.KEY_SCENE, "city")) : null;
         homeCropPicker = new CropPicker(
-            initHomeCol, initHomeScene,
             prefs.getString(Prefs.KEY_CROP_MODE, "auto"),
             prefs.getFloat(Prefs.KEY_CROP_POS, 0.5f),
             new OnCropChange() {
@@ -1459,6 +1787,8 @@ public class SettingsActivity extends Activity
                 }
             });
         cropCard.addView(homeCropPicker.view);
+        cropCard.addView(makeDivider(), matchWrap(0, dp(14), 0, dp(4)));
+        addBoolPrefRow(cropCard, getString(R.string.scroll_title), getString(R.string.scroll_sub), Prefs.KEY_SCROLL, true);
         col.addView(cropCard, matchWrap(0, 0, 0, dp(14)));
 
         // Card 2: Rotación y movimiento.
@@ -1682,11 +2012,7 @@ public class SettingsActivity extends Activity
 
         LinearLayout lockCropCard = makeCard();
         addCardTitle(lockCropCard, getString(R.string.card_crop_lock_title), getString(R.string.card_crop_lock_sub));
-        CatalogModels.CollectionInfo initLockCol = catalog.findCollection(Prefs.getLockCollection(this));
-        CatalogModels.SceneInfo initLockScene = initLockCol != null
-            ? initLockCol.findScene(prefs.getString(Prefs.KEY_LOCK_SCENE, "mountain")) : null;
         lockCropPicker = new CropPicker(
-            initLockCol, initLockScene,
             prefs.getString(Prefs.KEY_LOCK_CROP_MODE, "auto"),
             prefs.getFloat(Prefs.KEY_LOCK_CROP_POS, 0.5f),
             new OnCropChange() {
@@ -1776,7 +2102,6 @@ public class SettingsActivity extends Activity
                 .putString(Prefs.KEY_LOCK_ROTATE, "off")
                 .apply();
             if (lockRotateChips != null) lockRotateChips.setSelected(0);
-            if (lockCropPicker != null) lockCropPicker.setScene(col, scene);
         } else {
             prefs.edit()
                 .putString(Prefs.KEY_COLLECTION, col.id)
@@ -1784,7 +2109,6 @@ public class SettingsActivity extends Activity
                 .putString(Prefs.KEY_ROTATE, "off")
                 .apply();
             if (homeRotateChips != null) homeRotateChips.setSelected(0);
-            if (homeCropPicker != null) homeCropPicker.setScene(col, scene);
         }
         refreshAllCatalogUi();
         pushPreviewConfig();
@@ -1860,7 +2184,7 @@ public class SettingsActivity extends Activity
         actions.add(new Runnable() {
             @Override
             public void run() {
-                selectPage(PAGE_COLLECTIONS);
+                openProPlans();
             }
         });
 
@@ -2603,22 +2927,18 @@ public class SettingsActivity extends Activity
     private interface OnBoolChange { void onChange(boolean value); }
     private interface OnCropChange { void onChange(String mode, float pos, boolean commit); }
 
-    // Selector visual interactivo del recorte vertical sobre la panorámica 16:9.
+    // Modo del recorte vertical (predefinido o personalizado). El marco se arrastra en la vista
+    // previa de arriba (finishCropDrag llama a setCustom); aquí solo quedan los modos y el estado.
     private final class CropPicker {
         final LinearLayout view;
         private final ChipGroup modeChips;
-        private final ImageView bgImg;
-        private final View dimLeft;
-        private final View dimRight;
-        private final View cropFrame;
         private final TextView caption;
+        private final OnCropChange onChange;
         private String mode;
         private float pos;
-        private int boxW = 0;
 
-        @SuppressLint("ClickableViewAccessibility")
-        CropPicker(@Nullable CatalogModels.CollectionInfo col, @Nullable CatalogModels.SceneInfo scene,
-                   String initialMode, float initialPos, final OnCropChange onChange) {
+        CropPicker(String initialMode, float initialPos, final OnCropChange onChange) {
+            this.onChange = onChange;
             mode = "custom".equals(initialMode) ? "custom" : "auto";
             pos = Math.max(0f, Math.min(1f, initialPos));
 
@@ -2636,118 +2956,25 @@ public class SettingsActivity extends Activity
                         onChange.onChange(mode, pos, true);
                     }
                 });
-            view.addView(modeChips.view, matchWrap(0, 0, 0, dp(10)));
-
-            final FrameLayout stage = new FrameLayout(SettingsActivity.this) {
-                @Override
-                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                    int w = MeasureSpec.getSize(widthMeasureSpec);
-                    int h = Math.round(w * 9f / 16f);
-                    super.onMeasure(
-                        MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-                }
-
-                @Override
-                protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-                    super.onSizeChanged(w, h, oldw, oldh);
-                    boxW = w;
-                    refreshVisual();
-                }
-            };
-            stage.setBackground(roundedRect(0xFF0B1030, dp(12), dp(1), COL_BORDER));
-            clipRounded(stage, dp(12));
-
-            bgImg = new ImageView(SettingsActivity.this);
-            bgImg.setScaleType(ImageView.ScaleType.FIT_XY);
-            setScene(col, scene);
-            stage.addView(bgImg, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-            dimLeft = new View(SettingsActivity.this);
-            dimLeft.setBackgroundColor(0x99080B18);
-            stage.addView(dimLeft, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
-
-            dimRight = new View(SettingsActivity.this);
-            dimRight.setBackgroundColor(0x99080B18);
-            stage.addView(dimRight, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
-
-            cropFrame = new View(SettingsActivity.this);
-            cropFrame.setBackground(roundedRect(0x18FFD97A, dp(6), dp(2), COL_GOLD));
-            stage.addView(cropFrame, new FrameLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
-
-            stage.setOnTouchListener(new View.OnTouchListener() {
-                @Override
-                public boolean onTouch(View v, MotionEvent ev) {
-                    if (boxW <= 0) return false;
-                    int act = ev.getAction();
-                    if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_MOVE || act == MotionEvent.ACTION_UP) {
-                        if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-                        int sliceW = sliceWidthPx();
-                        int maxLeft = Math.max(1, boxW - sliceW);
-                        float left = ev.getX() - sliceW / 2f;
-                        pos = Math.max(0f, Math.min(1f, left / maxLeft));
-                        if (!"custom".equals(mode)) {
-                            mode = "custom";
-                            modeChips.setSelected(1);
-                        }
-                        refreshVisual();
-                        onChange.onChange(mode, pos, act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_DOWN);
-                        return true;
-                    }
-                    return false;
-                }
-            });
-            view.addView(stage, matchWrap(0, 0, 0, dp(8)));
+            view.addView(modeChips.view, matchWrap(0, 0, 0, dp(8)));
 
             caption = new TextView(SettingsActivity.this);
-            caption.setTextColor(COL_MUTED);
             caption.setTextSize(12);
             view.addView(caption);
 
             refreshVisual();
         }
 
-        void setScene(@Nullable CatalogModels.CollectionInfo col, @Nullable CatalogModels.SceneInfo scene) {
-            if (col != null && scene != null) {
-                CatalogRepository.loadSceneThumbInto(SettingsActivity.this, bgImg, col, scene);
-            } else {
-                bgImg.setImageResource(R.drawable.scene_city);
-            }
-        }
-
-        private int sliceWidthPx() {
-            float frac = Math.max(0.22f, Math.min(0.45f, phoneAspect / 1.778f));
-            return Math.max(dp(36), Math.round(boxW * frac));
+        void setCustom(float newPos) {
+            mode = "custom";
+            pos = Math.max(0f, Math.min(1f, newPos));
+            modeChips.setSelected(1);
+            refreshVisual();
+            onChange.onChange(mode, pos, true);
         }
 
         private void refreshVisual() {
-            boolean custom = "custom".equals(mode);
-            if (boxW > 0) {
-                int sliceW = sliceWidthPx();
-                int maxLeft = Math.max(0, boxW - sliceW);
-                float effectivePos = custom ? pos : 0.5f;
-                int left = Math.round(effectivePos * maxLeft);
-                int rightStart = left + sliceW;
-
-                FrameLayout.LayoutParams lpL = (FrameLayout.LayoutParams) dimLeft.getLayoutParams();
-                lpL.width = Math.max(0, left);
-                dimLeft.setLayoutParams(lpL);
-                dimLeft.setVisibility(custom ? View.VISIBLE : View.GONE);
-
-                FrameLayout.LayoutParams lpR = (FrameLayout.LayoutParams) dimRight.getLayoutParams();
-                lpR.leftMargin = rightStart;
-                lpR.width = Math.max(0, boxW - rightStart);
-                dimRight.setLayoutParams(lpR);
-                dimRight.setVisibility(custom ? View.VISIBLE : View.GONE);
-
-                FrameLayout.LayoutParams lpC = (FrameLayout.LayoutParams) cropFrame.getLayoutParams();
-                lpC.leftMargin = left;
-                lpC.width = sliceW;
-                cropFrame.setLayoutParams(lpC);
-                cropFrame.setVisibility(custom ? View.VISIBLE : View.GONE);
-            }
-            if (custom) {
+            if ("custom".equals(mode)) {
                 int pct = Math.round(pos * 100);
                 String side = getString(pct < 33 ? R.string.crop_side_left : (pct > 66 ? R.string.crop_side_right : R.string.crop_side_center));
                 caption.setTextColor(COL_GOLD);

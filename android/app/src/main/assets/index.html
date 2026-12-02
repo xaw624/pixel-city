@@ -48,14 +48,15 @@ var cfg = {
   flyers: q.get("flyers") !== "0",
   jets: q.get("jets") !== "0",
   oddities: q.get("oddities") !== "0",
-  seasons: q.get("seasons") !== "0"
+  seasons: q.get("seasons") !== "0",
+  scroll: q.get("scroll") !== "0"
 };
 
 var out = document.getElementById("out"), octx = out.getContext("2d");
 var builtScene = "";
 var world = null, P = null, lw = 0, lh = 0, vw = 0;
 var cloudOff = 0, lastStep = 0, paused = false;
-var scrollX = 0.5, targetScrollX = 0.5, userScrolled = false, firstScrollVal = null;
+var scrollX = 0.5, targetScrollX = 0.5, userScrolled = false, firstScrollVal = null, lastPageX = 0.5;
 var realWeatherData = null;
 var sky, clouds, city, ambient, life, front;
 var parallaxEngine = null;
@@ -114,7 +115,7 @@ function mergeConfig(d, trigger) {
   var oldReal = cfg.realweather;
   var oldStatic = cfg.staticMode;
   var oldLock = cfg.isLock;
-  var oldCrop = cfg.cropMode + "|" + cfg.cropPos;
+  var oldCrop = cfg.cropMode + "|" + cfg.cropPos + "|" + cfg.scroll;
 
   if (typeof d.collection === "string" && d.collection) cfg.collection = d.collection;
   if (typeof d.engine === "string" && d.engine) cfg.engine = d.engine;
@@ -137,6 +138,7 @@ function mergeConfig(d, trigger) {
   if (d.jets !== undefined) cfg.jets = !!d.jets;
   if (d.oddities !== undefined) cfg.oddities = !!d.oddities;
   if (d.seasons !== undefined) cfg.seasons = !!d.seasons;
+  if (d.scroll !== undefined) cfg.scroll = !!d.scroll;
 
   if (!trigger) return;
   if (cfg.fps !== oldFps) setFps(cfg.fps);
@@ -160,13 +162,14 @@ function mergeConfig(d, trigger) {
     if (world) { clearRealWeather(world); repaintStatic(); compose(); }
   }
   var newKey = cfg.engine + "|" + cfg.collection + "|" + cfg.packBaseUrl + "|" + cfg.scene + "|" + cfg.lines + "|" + cfg.rotate + "|" + cfg.city;
-  var newCrop = cfg.cropMode + "|" + cfg.cropPos;
+  var newCrop = cfg.cropMode + "|" + cfg.cropPos + "|" + cfg.scroll;
   if (newKey !== oldKey || !world) {
     clearTimeout(rebuildTimer);
     rebuild();
   } else if (cfg.isLock !== oldLock || cfg.staticMode !== oldStatic || newCrop !== oldCrop) {
     if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
-    else if (cfg.isLock || !userScrolled) scrollX = targetScrollX = focusNorm();
+    else if (cfg.isLock || !userScrolled || !cfg.scroll) scrollX = targetScrollX = focusNorm();
+    else scrollX = targetScrollX = autoScroll(lastPageX);
     if (world) {
       lastStep = now();
       repaintStatic();
@@ -187,6 +190,14 @@ function heroX(w) {
   if (w.holo) return w.holo.x;
   if (w.bigAds && w.bigAds.length) return w.bigAds[0].x + Math.round(w.bigAds[0].w / 2);
   return lw / 2;
+}
+
+// Posición de cámara en automático para la pantalla de inicio x (0 = primera, 1 = última).
+function autoScroll(x) {
+  var span = Math.max(1, lw - vw);
+  var win = Math.min(1, 0.8 * vw / span);
+  var start = Math.max(0, Math.min(1 - win, focusNorm() - win / 2));
+  return start + x * win;
 }
 
 function focusNorm() {
@@ -264,8 +275,10 @@ function rebuild() {
   warmup(world, P.hour, P);
   if (cfg.cropMode === "custom") {
     scrollX = targetScrollX = cfg.cropPos;
-  } else if (cfg.isLock || !userScrolled) {
+  } else if (cfg.isLock || !userScrolled || !cfg.scroll) {
     scrollX = targetScrollX = focusNorm();
+  } else {
+    scrollX = targetScrollX = autoScroll(lastPageX);
   }
   cloudOff = 0;
   lastStep = now();
@@ -396,28 +409,33 @@ window.setScroll = function (xOffset, hasScroll) {
     }
     return;
   }
+  var pages = cfg.scroll && !cfg.isLock && hasScroll && typeof xOffset === "number" && !isNaN(xOffset);
   if (cfg.cropMode === "custom") {
-    scrollX = targetScrollX = cfg.cropPos;
-    if (cfg.staticMode && world) compose();
+    // Encuadre propio: el marco elegido queda donde se puso el fondo y al deslizar se mece un poco
+    // a cada lado (como mucho ~60 % del ancho de la pantalla de punta a punta).
+    var target = cfg.cropPos;
+    if (pages) {
+      var xc = Math.max(0, Math.min(1, xOffset));
+      if (firstScrollVal === null) firstScrollVal = xc;
+      var maxPan = Math.max(1, lw - vw);
+      target = Math.max(0, Math.min(1, cfg.cropPos + (xc - firstScrollVal) * Math.min(1, 0.6 * vw / maxPan)));
+    }
+    targetScrollX = target;
+    if (!pages || (cfg.staticMode && world)) { scrollX = targetScrollX; if (world) compose(); }
     return;
   }
-  if (cfg.isLock || !hasScroll || typeof xOffset !== "number" || isNaN(xOffset)) {
+  if (!pages) {
     targetScrollX = focusNorm();
     if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
     return;
   }
-  var x = Math.max(0, Math.min(1, xOffset));
-  if (firstScrollVal === null) {
-    firstScrollVal = x;
-    targetScrollX = focusNorm();
-    return;
-  }
-  if (!userScrolled && Math.abs(x - firstScrollVal) < 0.01) {
-    targetScrollX = focusNorm();
-    return;
-  }
+  // Automático: de la primera a la última pantalla de inicio la cámara recorre una ventana de ~80 %
+  // del ancho de la pantalla alrededor del motivo principal, no la ciudad entera. Así el fondo
+  // siempre se mueve más lento que los íconos (con 2 pantallas, recorrer todo eran casi 3 pantallas
+  // por deslizada) y el motivo no sale de la vista.
+  lastPageX = Math.max(0, Math.min(1, xOffset));
   userScrolled = true;
-  targetScrollX = x;
+  targetScrollX = autoScroll(lastPageX);
   if (cfg.staticMode && world) { scrollX = targetScrollX; compose(); }
 };
 // Ajustes usa un marco 16:9 con el recorte del teléfono; el detalle a pantalla completa, ninguno (0).
@@ -436,6 +454,33 @@ window.setCropPreview = function (mode, pos) {
   if (cfg.cropMode === "custom") scrollX = targetScrollX = cfg.cropPos;
   else scrollX = targetScrollX = focusNorm();
   if (world) compose();
+};
+// Arrastre del marco dorado en la vista previa de Ajustes: lo mueve en vivo y lo deja en
+// "personalizado". Android llama begin al empezar, move con el desplazamiento del dedo (fracción
+// del ancho de la vista) y end al soltar, que devuelve la posición para guardarla.
+var cropDrag = null;
+window.cropDragBegin = function () {
+  var info = null;
+  if (!isPixelEngine()) {
+    if (parallaxEngine && parallaxEngine.cropInfo) info = parallaxEngine.cropInfo();
+  } else if (world && previewAspect > 0) {
+    var sliceW = Math.max(40, Math.round(lh * previewAspect));
+    var maxPan = Math.max(1, lw - sliceW);
+    var norm = cfg.cropMode === "custom" ? cfg.cropPos
+      : Math.max(0, Math.min(1, (heroX(world) - sliceW / 2) / maxPan));
+    // En personalizado la cámara sigue al marco: en pantalla el marco avanza (vw - sliceW) por unidad.
+    info = { norm: norm, factor: vw / Math.max(1, vw - sliceW) };
+  }
+  cropDrag = info;
+};
+window.cropDragMove = function (dxFrac) {
+  if (!cropDrag) return;
+  setCropPreview("custom", Math.max(0, Math.min(1, cropDrag.norm + dxFrac * cropDrag.factor)));
+};
+window.cropDragEnd = function () {
+  var ok = !!cropDrag;
+  cropDrag = null;
+  return ok ? cfg.cropPos : -1;
 };
 window.onTap = function (normX, normY) {
   if (!cfg.touch || isFrozen()) return;

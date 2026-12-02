@@ -15,8 +15,8 @@
     <string name="preview_lock">Vista previa · Bloqueo</string>
     <string name="preview_lock_same">Vista previa · Bloqueo (igual a inicio)</string>
     <string name="preview_home">Vista previa · Inicio</string>
-    <string name="preview_hint_static">Modo estático</string>
-    <string name="preview_hint_touch">Toca para interactuar</string>
+    <string name="preview_hint_static">Modo estático · arrastra el marco</string>
+    <string name="preview_hint_touch">Toca para jugar · arrastra el marco</string>
 
     <string name="scene_city">Ciudad</string>
     <string name="scene_beach">Playa</string>
@@ -45,17 +45,17 @@
     <string name="card_home_scene_sub">Toca un paisaje para verlo al instante</string>
     <string name="home_rotate_hint">Rotación automática activa · toca un paisaje para dejarlo fijo</string>
 
-    <string name="card_crop_home_title">Encuadre vertical (del 16:9)</string>
-    <string name="card_crop_home_sub">Usa el corte predefinido o arrastra el recuadro dorado para elegir tu zona del panorama</string>
-    <string name="card_crop_lock_title">Encuadre vertical en bloqueo</string>
-    <string name="card_crop_lock_sub">Predefinido centra el punto clave; personalizado fija el recorte que elijas</string>
-    <string name="crop_mode_auto">Predefinido (auto)</string>
-    <string name="crop_mode_custom">Personalizado</string>
+    <string name="card_crop_home_title">Qué parte se ve</string>
+    <string name="card_crop_home_sub">Arrastra el marco dorado en la vista previa de arriba</string>
+    <string name="card_crop_lock_title">Qué parte se ve en bloqueo</string>
+    <string name="card_crop_lock_sub">Arrastra el marco dorado en la vista previa de arriba</string>
+    <string name="crop_mode_auto">Automático</string>
+    <string name="crop_mode_custom">Elegida por mí</string>
     <string name="crop_side_left">izquierda</string>
     <string name="crop_side_center">centro</string>
     <string name="crop_side_right">derecha</string>
-    <string name="crop_caption_custom">Recorte personalizado · %1$d%% (%2$s) · arrastra para ajustar</string>
-    <string name="crop_caption_auto">Predefinido: centra automáticamente cabaña, faro, granero… Arrastra sobre la imagen para personalizar.</string>
+    <string name="crop_caption_custom">Elegida por mí · %1$d%% (%2$s)</string>
+    <string name="crop_caption_auto">Automático: centra solo la cabaña, el faro, el granero…</string>
 
     <string name="card_motion_title">Cambio y movimiento</string>
     <string name="card_motion_sub">Por omisión la pantalla principal queda fija</string>
@@ -309,7 +309,7 @@
     <string name="coins_unlock_btn">🪙 Desbloquear para siempre · %1$d monedas (tienes %2$d)</string>
     <string name="coins_unlock_missing">🪙 Desbloquear para siempre con %1$d monedas · tienes %2$d</string>
     <string name="coins_earned_toast">+%1$d moneda · Tienes %2$d</string>
-    <string name="coins_daily_toast">Regalo de hoy: +%1$d moneda · Tienes %2$d</string>
+    <string name="coins_daily_toast">Regalo del día %1$d: +%2$d 🪙 · Tienes %3$d</string>
     <string name="coins_unlocked_toast">¡«%1$s» es tuyo para siempre! Te quedan %2$d monedas</string>
     <!-- Calificar y reportar -->
     <string name="btn_rate_app">Calificar Yoli</string>
@@ -331,4 +331,31 @@
     <string name="update_ready_msg">Ya se descargó la nueva versión de Yoli. Reinicia para instalarla.</string>
     <string name="update_ready_restart">Reiniciar</string>
     <string name="update_ready_later">Después</string>
+    <!-- Regalo diario, encuadre arrastrable, desplazamiento y colecciones -->
+    <string name="daily_title">Regalo diario</string>
+    <string name="daily_sub">Entra días seguidos y cada día ganas más. Si faltas un día, vuelves al día 1.</string>
+    <string name="daily_day">Día %1$d</string>
+    <string name="daily_claim">Reclamar +%1$d 🪙</string>
+    <string name="daily_claimed">Ya cobraste hoy · mañana: +%1$d 🪙</string>
+    <string name="daily_clock">La fecha del teléfono va hacia atrás; el regalo vuelve cuando se corrija.</string>
+    <string name="daily_balance">Tienes %1$d 🪙 · un fondo para siempre cuesta %2$d</string>
+    <string name="daily_close">Cerrar</string>
+    <string name="coins_pill_desc">Tienes %1$d monedas. Toca para ver el regalo diario.</string>
+    <string name="crop_hint_drag">Arrastra el marco dorado de la vista previa para elegir qué parte se ve.</string>
+    <string name="scroll_title">Mover el fondo al cambiar de pantalla</string>
+    <string name="scroll_sub">Al deslizar entre tus pantallas de inicio, la escena se recorre. Con encuadre personalizado se mueve un poco alrededor de tu marco. Depende del lanzador: Pixel, Nova o Lawnchair lo hacen; Samsung y otros, no.</string>
+    <string name="store_filter_all">Todas</string>
+    <string name="store_filter_free">Gratis</string>
+    <string name="store_filter_mine">Mías</string>
+    <string name="store_filter_installed">Descargadas</string>
+    <string name="store_filter_new">Nuevas</string>
+    <string name="store_back">Colecciones</string>
+    <string name="store_scenes_title">Paisajes</string>
+    <string name="store_empty_filter">No hay colecciones con este filtro.</string>
+    <string name="store_pro_banner_sub">Todo incluido y sin anuncios</string>
+    <string name="store_pro_banner_cta">Ver planes</string>
+    <string name="store_pro_banner_hide">Ocultar</string>
+    <string name="daily_sub_ad">Entra días seguidos y cada día ganas más; el cofre del día 7 se abre viendo un anuncio. Si faltas un día, vuelves al día 1.</string>
+    <string name="daily_chest_ad">Abrir el cofre con un anuncio · +%1$d 🪙</string>
+    <string name="daily_chest_loading">Cargando anuncio…</string>
 </resources>

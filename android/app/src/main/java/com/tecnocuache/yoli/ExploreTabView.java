@@ -543,14 +543,15 @@ public final class ExploreTabView {
         countLabel.setVisibility(View.VISIBLE);
 
         String activeKey = host.getActiveHomeSceneKey();
-        int rows = (hits.size() + 1) / 2;
+        int cols = gridColumns(act, 170);
+        int rows = (hits.size() + cols - 1) / cols;
         for (int r = 0; r < rows; r++) {
             LinearLayout row = new LinearLayout(act);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = 0; c < 2; c++) {
-                int idx = r * 2 + c;
+            for (int c = 0; c < cols; c++) {
+                int idx = r * cols + c;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                lp.setMargins(c == 0 ? 0 : dp(5), 0, c == 0 ? dp(5) : 0, dp(10));
+                lp.setMargins(c == 0 ? 0 : dp(5), 0, c == cols - 1 ? 0 : dp(5), dp(10));
                 if (idx >= hits.size()) {
                     row.addView(new View(act), lp);
                     continue;
@@ -649,7 +650,7 @@ public final class ExploreTabView {
     }
 
     private View buildHero(final Entry e) {
-        RatioFrame card = new RatioFrame(act, 0.5625f);
+        RatioFrame card = new RatioFrame(act, 0.5625f, dp(300));
         card.setBackgroundColor(0xFF0B1030);
         clipRounded(card, dp(18));
         card.setClickable(true);
@@ -812,8 +813,14 @@ public final class ExploreTabView {
             trFg = COL_INK;
             trBg = COL_GOLD;
         } else if (!unlocked) {
-            trText = "🔒";
-            trFg = COL_GOLD;
+            // Precio en monedas: dorado lleno si ya alcanzan para desbloquearlo.
+            trText = "🔒 " + CoinManager.SCENE_COST + " 🪙";
+            if (CoinManager.canAffordScene(act)) {
+                trFg = COL_INK;
+                trBg = COL_GOLD;
+            } else {
+                trFg = COL_GOLD;
+            }
         } else if (!installed) {
             trText = "↓";
         } else if (!owns && !free && remMs > 0L) {
@@ -874,19 +881,33 @@ public final class ExploreTabView {
 
     // ---------- Vistas auxiliares ----------
 
-    // FrameLayout cuyo alto es ancho × ratio.
+    // Columnas de una cuadrícula según el ancho disponible: 2 en teléfono, más en tableta u horizontal
+    // (cada tarjeta mide al menos minCardDp de ancho).
+    static int gridColumns(Context ctx, int minCardDp) {
+        int widthDp = ctx.getResources().getConfiguration().screenWidthDp - 32;   // menos los márgenes
+        return Math.max(2, Math.min(6, widthDp / Math.max(1, minCardDp)));
+    }
+
+    // FrameLayout cuyo alto es ancho × ratio (con tope opcional, para que en tableta no ocupe todo).
     static final class RatioFrame extends FrameLayout {
         private final float ratio;
+        private final int maxHeightPx;
 
         RatioFrame(Context ctx, float ratio) {
+            this(ctx, ratio, 0);
+        }
+
+        RatioFrame(Context ctx, float ratio, int maxHeightPx) {
             super(ctx);
             this.ratio = ratio;
+            this.maxHeightPx = maxHeightPx;
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int w = MeasureSpec.getSize(widthMeasureSpec);
             int h = Math.round(w * ratio);
+            if (maxHeightPx > 0) h = Math.min(h, maxHeightPx);
             super.onMeasure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         }

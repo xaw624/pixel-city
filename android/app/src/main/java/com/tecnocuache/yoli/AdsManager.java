@@ -42,6 +42,8 @@ public final class AdsManager {
     public interface RewardCallback {
         void onRewardEarned();
         void onRewardUnavailable(String message);
+        // Se cerró el anuncio (con o sin recompensa). Opcional.
+        default void onAdClosed() { }
     }
 
     private final Activity activity;
@@ -204,6 +206,11 @@ public final class AdsManager {
     private void presentRewarded(RewardedAd ad, @Nullable final RewardCallback callback) {
         final AtomicBoolean earned = new AtomicBoolean(false);
         ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override
+            public void onAdDismissedFullScreenContent() {
+                if (!destroyed && callback != null) callback.onAdClosed();
+            }
+
             @Override
             public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
                 Log.w(TAG, "Rewarded failed to show: " + adError.getMessage());
