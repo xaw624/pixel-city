@@ -277,7 +277,11 @@
         var top = 1e9;
         for (x = cx - 24; x <= cx + 24; x++) if (x >= 0 && x < W) top = Math.min(top, hill[x]);
         top = Math.max(top, Math.round(H * 0.22));
-        for (x = cx - 30; x <= cx + 30; x++) if (x >= 0 && x < W) hill[x] = x >= cx - 22 && x <= cx + 22 ? top : Math.max(top, Math.round(top + (Math.abs(x - cx) - 22) * 1.2));
+        // Las laderas bajan suave desde la explanada hasta juntarse con el cerro (sin escalón al aire).
+        for (x = cx - 110; x <= cx + 110; x++) if (x >= 0 && x < W) {
+            var dd = Math.abs(x - cx) - 24;
+            hill[x] = dd <= 0 ? top : Math.min(hill[x], Math.round(top + 2 + Math.pow(dd, 1.25) * 0.45));
+        }
         w.cath = { x: cx, y: top };
         w.casitas = [];
         for (i = 0; i < Math.round(W / 9); i++) {
@@ -458,7 +462,12 @@
             rect(ctx, tx + 3, y - 31, 1, 3, gold); rect(ctx, tx + 2, y - 30, 3, 1, gold);
             rect(ctx, tx + 1, y - 10, 2, 3, hole); rect(ctx, tx + 4, y - 10, 2, 3, hole);
         }
-        rect(ctx, x - 22, y, 45, 2, D);   // atrio
+        // Atrio: terraza de cantera asentada en el cerro, con muro de contención y escalinata al frente.
+        rect(ctx, x - 24, y, 49, 1, D);
+        rect(ctx, x - 24, y + 1, 49, 3, S);
+        for (i = x - 23; i < x + 24; i += 4) rect(ctx, i + (i % 8 === 0 ? 2 : 0), y + 2, 1, 1, DD);
+        rect(ctx, x - 24, y + 4, 49, 1, DD);
+        for (r = 0; r < 6; r++) rect(ctx, x - 3 - (r >> 1), y + 4 + r, 7 + (r >> 1) * 2, 1, r % 2 ? D : S);
     }
 
     function drawPortal(ctx, w, b, P, hour) {

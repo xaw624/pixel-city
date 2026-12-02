@@ -2052,4 +2052,168 @@
     // Tamaños variados (ver sizedCritter).
     CRITTERS.eg_wolf = sizedCritter(CRITTERS.eg_wolf, 0.85, 1.15, 0);
     CRITTERS.eg_hare = sizedCritter(CRITTERS.eg_hare, 0.8, 1.2, 0);
+    // ---------- El yeti: cruza el lago helado en las noches de aurora ----------
+    // Muy de vez en cuando, de noche, un yeti enorme cruza el hielo dejando huellas. Se detiene a mirar,
+    // a veces se golpea el pecho y ruge (los lobos le contestan aullando) y echa vaho por el frío.
+    // Tocarlo lo hace rugir y salir corriendo.
+
+    function egDrawYeti(ctx, c, P, t) {
+        var sc = c.sc || 1, d = c.dir, x = Math.round(c.x), y = Math.round(c.y);
+        var fL = css(lit([238, 242, 250], P)), fM = css(lit([198, 208, 224], P)), fS = css(lit([140, 152, 176], P));
+        var skin = css(lit([84, 98, 132], P));
+        var walk = c.state === "walk" || c.state === "run";
+        var ph = walk ? Math.sin(c.dist * (c.state === "run" ? 0.5 : 0.32)) : 0;
+        var bob = walk ? Math.round(Math.abs(ph) * sc) : 0;
+        var roar = c.roar > 0 ? Math.sin(clamp(c.roar / 2, 0, 1) * Math.PI) : 0;
+        function px(o) { return Math.round(x + o * sc * d); }
+        function py(o) { return Math.round(y + o * sc) - bob; }
+        var k;
+        ctx.globalAlpha = 0.22;
+        ell(ctx, x, y, Math.round(9 * sc), Math.max(1, Math.round(1.6 * sc)), "#283850");
+        ctx.globalAlpha = 1;
+        // Piernas cortas y gruesas.
+        var lw = Math.max(3, Math.round(4 * sc)), lh = Math.round(7 * sc), st = Math.round(ph * 2 * sc);
+        rect(ctx, px(-2) - (lw >> 1) - st, py(-7), lw, lh + bob, fS);
+        rect(ctx, px(2) - (lw >> 1) + st, py(-7), lw, lh + bob, fM);
+        // Brazo trasero largo.
+        var armSw = roar > 0.1 ? 0 : Math.round(-ph * 2 * sc);
+        rect(ctx, px(-4) + armSw, py(-19), Math.max(2, Math.round(3 * sc)), Math.round(13 * sc), fS);
+        // Torso peludo y encorvado.
+        ell(ctx, px(0), py(-14), Math.round(7 * sc), Math.round(8 * sc), fM);
+        ell(ctx, px(-1), py(-16), Math.round(5 * sc), Math.round(5 * sc), fL);
+        for (k = 0; k < 7; k++) {
+            var hx = px(-6 + k * 2), hy = py(-6) + (k % 2);
+            rect(ctx, hx, hy, 1, 2, fM);
+        }
+        rect(ctx, px(-7), py(-17), 1, 3, fM);
+        // Cabeza con cara azulada, ceja y ojos (brillan de noche).
+        var hx2 = px(4), hy2 = py(-23) - Math.round(roar * sc);
+        ell(ctx, hx2, hy2, Math.round(4 * sc), Math.round(4 * sc), fL);
+        rect(ctx, hx2 + (d > 0 ? 0 : -Math.round(3 * sc) + 1), hy2 - Math.round(sc), Math.round(3 * sc), Math.round(4 * sc), skin);
+        rect(ctx, hx2 + (d > 0 ? 0 : -Math.round(3 * sc) + 1), hy2 - Math.round(2 * sc), Math.round(3 * sc), 1, fM);
+        var ex = hx2 + d * Math.round(sc), ey = hy2;
+        if (P.night > 0.5) {
+            ctx.globalAlpha = 0.35;
+            rect(ctx, ex - 1, ey - 1, 3, 3, "#8ae8ff");
+            ctx.globalAlpha = 1;
+            rect(ctx, ex, ey, 1, 1, "#d8f8ff");
+        } else rect(ctx, ex, ey, 1, 1, "#141822");
+        if (roar > 0.2) {
+            rect(ctx, hx2 + d * Math.round(sc), hy2 + Math.round(1.5 * sc), Math.max(2, Math.round(2 * sc)), Math.max(1, Math.round(1.5 * sc)), "#4a1e2a");
+            rect(ctx, hx2 + d * Math.round(sc), hy2 + Math.round(1.5 * sc), Math.max(2, Math.round(2 * sc)), 1, "#f4f4f0");
+        }
+        // Brazo delantero: cuelga y se balancea, o golpea el pecho al rugir.
+        var aw = Math.max(2, Math.round(3 * sc));
+        if (roar > 0.1) {
+            var beat = Math.floor(t * 8) % 2;
+            rect(ctx, px(1 + beat * 2), py(-18), aw, Math.round(6 * sc), fL);
+            rect(ctx, px(-1 + (1 - beat) * 2), py(-17), aw, Math.round(5 * sc), fM);
+        } else {
+            rect(ctx, px(3) - armSw, py(-19), aw, Math.round(13 * sc), fL);
+            rect(ctx, px(3) - armSw, py(-7), aw, Math.max(1, Math.round(sc)), skin);
+        }
+        if (c.roar > 0) {
+            var u = 1 - clamp(c.roar / 2, 0, 1);
+            for (k = 0; k < 2; k++) {
+                var rr = Math.round(u * 16 - k * 5);
+                if (rr < 2) continue;
+                ctx.globalAlpha = clamp(1 - rr / 18, 0, 0.8);
+                rect(ctx, hx2 + d * (rr + 3), hy2 - 3, 1, 6, "#e8f6ff");
+            }
+            ctx.globalAlpha = 1;
+        }
+    }
+    CRITTERS.eg_yeti = egDrawYeti;
+
+    function egStepYeti(w, dt, hour, P) {
+        var R = Math.random, c = w.egYeti, i;
+        w.egYetiT -= dt;
+        if (!c && P.night > 0.6 && w.egYetiT <= 0) {
+            w.egYetiT = 80 + R() * 120;
+            if (R() < 0.7) {
+                var dir = R() < 0.5 ? 1 : -1;
+                c = w.egYeti = {
+                    kind: "eg_yeti", x: dir > 0 ? -16 : w.W + 16, y: Math.round(w.yIce + (w.yShore - w.yIce) * 0.62),
+                    dir: dir, sc: clamp(w.H / 270, 0.85, 1.35), state: "walk", tm: 6 + R() * 6, dist: 0, roar: 0, lastPrint: 0
+                };
+                w.critters.push(c);
+            }
+        }
+        if (!c) return;
+        c.tm -= dt;
+        if (c.roar > 0) c.roar = Math.max(0, c.roar - dt);
+        if (c.state === "walk" || c.state === "run") {
+            var sp = c.state === "run" ? 16 : 4.5;
+            c.x += c.dir * sp * dt;
+            c.dist += sp * dt;
+            if (Math.abs(c.dist - c.lastPrint) > 5 * c.sc) {
+                c.lastPrint = c.dist;
+                w.egPrints.push({ x: Math.round(c.x), y: c.y + ((w.egPrints.length % 2) ? 1 : -1), age: 0 });
+                if (w.egPrints.length > 80) w.egPrints.shift();
+            }
+            if (c.state === "walk" && c.tm <= 0) {
+                c.state = "look"; c.tm = 2.5 + R() * 2;
+                if (R() < 0.45) egYetiRoar(w, c);
+            }
+        } else if (c.tm <= 0) {
+            c.state = "walk"; c.tm = 7 + R() * 8;
+        }
+        if (R() < dt * 0.5) addBreath(w, c.x + c.dir * 6 * c.sc, c.y - 22 * c.sc, c.dir, false);
+        if (c.x < -24 || c.x > w.W + 24) {
+            if ((c.dir > 0 && c.x > 0) || (c.dir < 0 && c.x < w.W)) {
+                w.critters.splice(w.critters.indexOf(c), 1);
+                w.egYeti = null;
+            }
+        }
+    }
+
+    function egYetiRoar(w, c) {
+        c.roar = 2;
+        for (var i = 0; i < 3; i++) addBreath(w, c.x + c.dir * 7 * c.sc, c.y - 21 * c.sc, c.dir, true);
+        for (i = 0; i < w.critters.length; i++) {
+            var o = w.critters[i];
+            if (o.kind === "eg_wolf") { o.state = "howl"; o.tm = 2.6 + Math.random() * 1.5; }
+        }
+    }
+
+    function egDrawPrints(ctx, w, P) {
+        if (!w.egPrints || !w.egPrints.length) return;
+        var col = css(lit([128, 146, 182], P));
+        for (var i = 0; i < w.egPrints.length; i++) {
+            var p = w.egPrints[i];
+            ctx.globalAlpha = 0.55 * (1 - p.age / 90);
+            rect(ctx, p.x, p.y, 2, 1, col);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    (function () {
+        var S = SCENES.aurora_glaciar;
+        var c0 = S.create, s0 = S.step, l0 = S.life, p0 = S.poke;
+        S.create = function (W, H, seed, opts) {
+            var w = c0(W, H, seed, opts);
+            w.egYeti = null;
+            w.egYetiT = 10 + Math.random() * 15;
+            w.egPrints = [];
+            return w;
+        };
+        S.step = function (w, dt, hour, P) {
+            s0(w, dt, hour, P);
+            egStepYeti(w, dt, hour, P);
+            for (var i = w.egPrints.length - 1; i >= 0; i--) {
+                w.egPrints[i].age += dt;
+                if (w.egPrints[i].age > 90) w.egPrints.splice(i, 1);
+            }
+        };
+        S.life = function (ctx, w, P, t) { egDrawPrints(ctx, w, P); l0(ctx, w, P, t); };
+        S.poke = function (w, x, y) {
+            var c = w.egYeti;
+            if (c && Math.abs(x - c.x) < 10 * c.sc && y > c.y - 28 * c.sc && y < c.y + 3) {
+                egYetiRoar(w, c);
+                c.state = "run"; c.tm = 10;
+                return "yeti";
+            }
+            return p0(w, x, y);
+        };
+    })();
 })();

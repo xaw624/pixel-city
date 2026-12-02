@@ -2,7 +2,7 @@
   "id": "lofi_nocturno",
   "engine": "pixel-city",
   "minEngineVersion": 2,
-  "packVersion": 4,
+  "packVersion": 5,
   "access": "free",
   "sku": "pack_lofi_nocturno",
   "rewardHours": 24,
