@@ -1,0 +1,48 @@
+{
+  "id": "deportes",
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 1,
+  "access": "free",
+  "sku": "pack_deportes",
+  "rewardHours": 24,
+  "title": {
+    "es": "Deportes",
+    "en": "Sports"
+  },
+  "subtitle": {
+    "es": "Estadios vibrantes, canchas urbanas y olas al atardecer bajo reflectores",
+    "en": "Vibrant stadiums, urban courts & sunset waves under floodlights"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "estadio_futbol",
+      "title": {
+        "es": "Estadio bajo Reflectores",
+        "en": "Floodlit Stadium"
+      },
+      "freeSample": true
+    },
+    {
+      "id": "cancha_urbana",
+      "title": {
+        "es": "Cancha Urbana",
+        "en": "Street Court"
+      },
+      "freeSample": false
+    },
+    {
+      "id": "playa_surf",
+      "title": {
+        "es": "Olas y Surf",
+        "en": "Sunset Surf"
+      },
+      "freeSample": false
+    }
+  ],
+  "script": "escenas.js"
+}
