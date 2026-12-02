@@ -168,7 +168,16 @@ con `forceOddity`: `cat`, `opossum`, `nessie`, `whale`, `sat`, `starlink`, `ball
 
 ## Colecciones descargables (app Android Yoli)
 
-- Las colecciones viven en `collections/<id>/` (`pack.json` + capas en `layers/`) y las dibuja el
+- **Oferta de valor: los fondos son código, no imágenes.** Cada colección es un mundo generado al
+  vuelo como Pixel City (para la pantalla real, con semilla, gente, clima, hora y toque). Es lo
+  que distingue a Yoli de otras apps de fondos, que muestran imágenes o videos. No agregues
+  colecciones hechas de imágenes.
+- Colecciones en código (formato actual): `collections/<id>/escenas.js` registra escenarios en
+  `SCENES` y se carga después de `scene.js` (`pack.json`: `"engine": "pixel-city"`,
+  `"script": "escenas.js"`, `"minEngineVersion": 2`). Guía para agentes:
+  [`docs/COLECCIONES_EN_CODIGO.md`](docs/COLECCIONES_EN_CODIGO.md). Probar:
+  `preview.html?pack=<id>&scene=<escena>&hour=21&sim=30`. Un escenario puede tener `poke` propio.
+- Formato viejo (se está reemplazando): `pack.json` + capas en `layers/` dibujadas por el
   motor `parallax-live` (`android/app/src/main/assets/engines/parallax.js`). Cómo empaquetarlas y
   publicarlas: `collections/README.md`.
 - **Antes de dibujar o cambiar capas, lee [`docs/GUIA_ESTILO_COLECCIONES.md`](docs/GUIA_ESTILO_COLECCIONES.md)**

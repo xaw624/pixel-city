@@ -1,8 +1,8 @@
 {
   "id": "horizontes_zen",
-  "engine": "parallax-live",
-  "minEngineVersion": 1,
-  "packVersion": 1,
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 4,
   "access": "free",
   "sku": "pack_horizontes_zen",
   "rewardHours": 24,
@@ -11,8 +11,8 @@
     "en": "Zen Horizons"
   },
   "subtitle": {
-    "es": "3 paisajes atmosféricos por capas con paralaje 2.5D y clima real",
-    "en": "3 atmospheric layered landscapes with 2.5D parallax & real weather"
+    "es": "Santuario en el lago, valle del templo y dunas estrelladas en pixel art",
+    "en": "Lake shrine, temple valley & starlit dunes in pixel art"
   },
   "badge": {
     "es": "Nuevo",
@@ -25,102 +25,15 @@
         "es": "Santuario de Niebla",
         "en": "Misty Shrine"
       },
-      "heroX": 0.5,
-      "freeSample": true,
-      "sky": {
-        "night": [
-          "#090e24",
-          "#1b2852"
-        ],
-        "dawn": [
-          "#3b2f66",
-          "#f2a488"
-        ],
-        "day": [
-          "#4a90d8",
-          "#c2e0f5"
-        ],
-        "dusk": [
-          "#322458",
-          "#e87e68"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "petals",
-        "count": 26,
-        "color": "#ffc6da",
-        "nightOnly": false
-      },
-      "layers": [
-        {
-          "src": "layers/torii_far.png",
-          "depth": 0.15
-        },
-        {
-          "src": "layers/torii_mid.png",
-          "nightSrc": "layers/torii_mid_night.png",
-          "depth": 0.52
-        },
-        {
-          "src": "layers/torii_near.png",
-          "depth": 0.95,
-          "sway": 1.0
-        }
-      ]
+      "freeSample": true
     },
     {
       "id": "valle",
       "title": {
-        "es": "Valle de Luciérnagas",
-        "en": "Firefly Valley"
+        "es": "Valle del Templo",
+        "en": "Temple Valley"
       },
-      "heroX": 0.46,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#071224",
-          "#142c44"
-        ],
-        "dawn": [
-          "#2d3b66",
-          "#eca37d"
-        ],
-        "day": [
-          "#3c88cc",
-          "#b4dff4"
-        ],
-        "dusk": [
-          "#242a56",
-          "#df7d5e"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 34,
-        "color": "#ffe88a",
-        "nightOnly": true
-      },
-      "layers": [
-        {
-          "src": "layers/valle_far.png",
-          "depth": 0.18
-        },
-        {
-          "src": "layers/valle_mid.png",
-          "nightSrc": "layers/valle_mid_night.png",
-          "depth": 0.55
-        },
-        {
-          "src": "layers/valle_near.png",
-          "depth": 0.95
-        }
-      ]
+      "freeSample": false
     },
     {
       "id": "dunas",
@@ -128,50 +41,8 @@
         "es": "Dunas Estrelladas",
         "en": "Starlit Dunes"
       },
-      "heroX": 0.52,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#0e0a24",
-          "#281b4a"
-        ],
-        "dawn": [
-          "#5a3366",
-          "#f5a470"
-        ],
-        "day": [
-          "#528fd4",
-          "#f0cfa8"
-        ],
-        "dusk": [
-          "#4a2458",
-          "#f08256"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "dust",
-        "count": 24,
-        "color": "#ffd89c",
-        "nightOnly": false
-      },
-      "layers": [
-        {
-          "src": "layers/dunas_far.png",
-          "depth": 0.15
-        },
-        {
-          "src": "layers/dunas_mid.png",
-          "nightSrc": "layers/dunas_mid_night.png",
-          "depth": 0.52
-        },
-        {
-          "src": "layers/dunas_near.png",
-          "depth": 0.95
-        }
-      ]
+      "freeSample": false
     }
-  ]
+  ],
+  "script": "escenas.js"
 }

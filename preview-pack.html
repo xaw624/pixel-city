@@ -26,6 +26,14 @@
 <div id="hud">
   <strong id="packTitle">Yoli Pack Preview</strong>
   <label>Escena <select id="sceneSel"></select></label>
+  <label>Definición
+    <select id="linesSel">
+      <option value="216">Baja · 1×</option>
+      <option value="270" selected>Normal · 2×</option>
+      <option value="360">Alta · 3×</option>
+      <option value="540">Muy alta · 4×</option>
+    </select>
+  </label>
   <label>Hora <input id="hourRange" type="range" min="0" max="24" step="0.25" value="20.5"><span id="hourVal">20:30</span></label>
   <label>Clima
     <select id="weatherSel">
@@ -40,7 +48,10 @@
   <label>Paralaje <input id="scrollRange" type="range" min="0" max="1" step="0.01" value="0.5"></label>
   <label><input id="phoneCrop" type="checkbox"> Marco 9:20</label>
 </div>
-<script src="android/app/src/main/assets/engines/parallax.js"></script>
+<script>
+  // Carga el motor sin caché para ver siempre la última versión.
+  document.write('<script src="android/app/src/main/assets/engines/parallax.js?v=' + Date.now() + '"><\/script>');
+</script>
 <script>
   var q = new URLSearchParams(location.search);
   var packBase = (q.get("pack") || "collections/horizontes_zen").replace(/\/?$/, "/");
@@ -51,10 +62,16 @@
   var weatherSel = document.getElementById("weatherSel");
   var scrollRange = document.getElementById("scrollRange");
   var phoneCrop = document.getElementById("phoneCrop");
+  var linesSel = document.getElementById("linesSel");
+  if (["216", "270", "360", "540"].indexOf(q.get("lines")) >= 0) linesSel.value = q.get("lines");
+  if (q.get("hour")) { hourRange.value = q.get("hour"); hourVal.textContent = q.get("hour"); }
+  if (q.get("weather")) weatherSel.value = q.get("weather");
+  if (q.get("hud") === "0") document.getElementById("hud").style.display = "none";
   var engine = null;
   var cfg = {
     packBaseUrl: packBase, scene: "", touch: true, noflash: false,
-    realweather: false, cropMode: "custom", cropPos: 0.5, isLock: false
+    realweather: false, cropMode: "custom", cropPos: 0.5, isLock: false,
+    lines: +linesSel.value
   };
 
   function getHour() { return parseFloat(hourRange.value); }
@@ -85,11 +102,16 @@
       o.textContent = (s.title && s.title.es) || s.id;
       sceneSel.appendChild(o);
     });
-    cfg.scene = pack.scenes[0].id;
+    cfg.scene = q.get("scene") || pack.scenes[0].id;
+    sceneSel.value = cfg.scene;
+    cfg.realweather = !!weatherSel.value;
     createEng();
+    // ?sim=30 adelanta la vida 30 s (para capturas sin esperar).
+    if (q.get("sim")) setTimeout(function () { engine.simulate(+q.get("sim")); }, 400);
   });
 
   sceneSel.onchange = function () { cfg.scene = sceneSel.value; engine.configure(cfg, currentWeather()); };
+  linesSel.onchange = function () { cfg.lines = +linesSel.value; engine.configure(cfg, currentWeather()); };
   hourRange.oninput = function () { hourVal.textContent = fmtHour(getHour()); engine.renderStatic(); };
   weatherSel.onchange = function () {
     cfg.realweather = !!weatherSel.value;

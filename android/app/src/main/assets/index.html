@@ -16,7 +16,9 @@
 <script src="engines/parallax.js"></script>
 <script>
 // Host multimotor de Yoli para Android (Live Wallpaper y Vista Previa).
-// - Motor "pixel-city": usa scene.js intacto (6 escenarios pixel art).
+// - Motor "pixel-city": usa scene.js intacto (6 escenarios pixel art). Un paquete descargado con
+//   ese motor trae su propio código (pack.json → "script", p. ej. escenas.js) que agrega sus
+//   escenarios a SCENES: son fondos generados por código igual que la ciudad, no imágenes.
 // - Motor "parallax-live": usa engines/parallax.js con paquetes descargados offline desde CDN.
 var PIXEL_SCENES = ["city", "beach", "mountain", "village", "farm", "cyber"];
 var LEVELS = [216, 270, 360, 540];
@@ -140,7 +142,7 @@ function mergeConfig(d, trigger) {
   if (cfg.fps !== oldFps) setFps(cfg.fps);
 
   if (!isPixelEngine()) {
-    out.className = "";
+    out.className = "pixelated";  // las colecciones también son pixel art
     var eng = ensureParallax();
     if (!cfg.realweather && oldReal) realWeatherData = null;
     if (eng) {
@@ -177,6 +179,7 @@ function mergeConfig(d, trigger) {
 
 function heroX(w) {
   if (!w) return lw / 2;
+  if (typeof w.hero === "number") return w.hero;     // escenarios de paquete: su motivo principal
   if (w.cabin) return w.cabin.x - w.cabin.side * 12;
   if (w.lighthouse) return w.lighthouse.x + (w.cape && w.cape.side < 0 ? 34 : -34);
   if (w.barn) return w.barn.x + Math.round(w.barn.w / 2);
@@ -200,6 +203,21 @@ function applyOptions() {
 }
 function layer(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 
+// Código de un paquete "pixel-city": lee pack.json, carga su script (registra escenarios en
+// SCENES) y vuelve a llamar a `done`. Si falla, el paquete queda marcado y se usa la ciudad.
+var packScriptFor = "";
+function loadPackScript(base, done) {
+  var finish = function () { packScriptFor = base; done(); };
+  fetch(base + "pack.json").then(function (r) { return r.json(); }).then(function (pack) {
+    if (!pack || !pack.script) { finish(); return; }
+    var el = document.createElement("script");
+    el.src = base + pack.script;
+    el.onload = finish;
+    el.onerror = finish;
+    document.head.appendChild(el);
+  }).catch(finish);
+}
+
 function cameraX() {
   var maxPan = Math.max(0, lw - vw);
   return Math.round(scrollX * maxPan);
@@ -210,7 +228,7 @@ function rebuild() {
   if (W < 32 || H < 32) return;
 
   if (!isPixelEngine()) {
-    out.className = "";
+    out.className = "pixelated";  // las colecciones también son pixel art
     var eng = ensureParallax();
     if (eng) {
       var activeCfg = Object.assign({}, cfg, { scene: pickRotatingScene() });
@@ -221,6 +239,10 @@ function rebuild() {
   }
 
   out.className = "pixelated";
+  if (cfg.packBaseUrl && packScriptFor !== cfg.packBaseUrl) {
+    loadPackScript(cfg.packBaseUrl, rebuild);
+    return;
+  }
   lh = cfg.lines;
   vw = Math.max(64, Math.ceil(W / H * lh));
   lw = Math.max(vw, Math.round(lh * 1.78));
@@ -229,7 +251,7 @@ function rebuild() {
   out.width = vw; out.height = lh;
   octx.imageSmoothingEnabled = false;
   builtScene = pickRotatingScene();
-  if (PIXEL_SCENES.indexOf(builtScene) < 0) builtScene = "city";
+  if (PIXEL_SCENES.indexOf(builtScene) < 0 && !SCENES[builtScene]) builtScene = "city";
   world = create(lw, lh, 20251115 + cfg.city, { scene: builtScene });
   applyOptions();
   if (q.has("wmo")) {

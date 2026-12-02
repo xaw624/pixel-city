@@ -38,6 +38,11 @@ public final class Prefs {
     public static final String KEY_ODDITIES = "oddities";
     public static final String KEY_SEASONS = "seasons";
     public static final String KEY_ADS_REMOVED = "ads_removed";
+    // De dónde salen las escenas al rotar: "collection" (la colección elegida) o "favorites" (los ♥).
+    public static final String KEY_ROTATE_SOURCE = "rotate_source";
+    public static final String KEY_LOCK_ROTATE_SOURCE = "lock_rotate_source";
+    public static final String SOURCE_COLLECTION = "collection";
+    public static final String SOURCE_FAVORITES = "favorites";
 
     public static SharedPreferences get(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
@@ -86,12 +91,64 @@ public final class Prefs {
         CatalogModels.CollectionInfo col = cat.findCollection(getLockCollection(ctx));
         List<CatalogModels.SceneInfo> unlocked = EntitlementManager.getUnlockedReadyScenes(ctx, col, cat);
         int count = unlocked.isEmpty() ? SCENES.length : unlocked.size();
+        if (SOURCE_FAVORITES.equals(sp.getString(KEY_LOCK_ROTATE_SOURCE, SOURCE_COLLECTION))) {
+            int favs = readyFavoriteKeys(ctx).size();
+            if (favs > 0) count = favs;
+        }
         int next = (sp.getInt(KEY_LOCK_INDEX, 0) + 1) % Math.max(1, count);
         sp.edit().putInt(KEY_LOCK_INDEX, next).apply();
     }
 
     public static String toJson(Context ctx) {
         return toJson(ctx, false, null, null);
+    }
+
+    // ---------- Rotación entre favoritos ----------
+
+    // Favoritos que se pueden mostrar ya: paquete en el teléfono y escena desbloqueada.
+    public static List<String> readyFavoriteKeys(Context ctx) {
+        CatalogModels.CatalogData cat = CatalogRepository.getCached(ctx);
+        List<String> out = new java.util.ArrayList<String>();
+        for (String key : Favorites.list(ctx)) {
+            int sep = key.indexOf(':');
+            if (sep <= 0) continue;
+            CatalogModels.CollectionInfo c = cat.findCollection(key.substring(0, sep));
+            CatalogModels.SceneInfo s = c != null ? c.findScene(key.substring(sep + 1)) : null;
+            if (c == null || s == null) continue;
+            if (!c.bundled && !PackManager.isInstalled(ctx, c)) continue;
+            if (!EntitlementManager.isSceneUnlocked(ctx, c, s, cat)) continue;
+            out.add(key);
+        }
+        return out;
+    }
+
+    public static boolean rotatesFavorites(Context ctx, boolean useLock) {
+        SharedPreferences sp = get(ctx);
+        String src = sp.getString(useLock ? KEY_LOCK_ROTATE_SOURCE : KEY_ROTATE_SOURCE, SOURCE_COLLECTION);
+        String rot = useLock ? getLockRotate(ctx) : sp.getString(KEY_ROTATE, "off");
+        return SOURCE_FAVORITES.equals(src) && !"off".equals(rot);
+    }
+
+    // "colección:escena" del favorito que toca ahora, o null si no se está rotando entre favoritos.
+    // La decide Java (no el motor web) porque los favoritos pueden ser de colecciones y motores distintos;
+    // el servicio vuelve a preguntar cada minuto y empuja la configuración si cambió.
+    @Nullable
+    public static String favoritePickKey(Context ctx, boolean useLock) {
+        if (!rotatesFavorites(ctx, useLock)) return null;
+        List<String> favs = readyFavoriteKeys(ctx);
+        if (favs.isEmpty()) return null;
+        SharedPreferences sp = get(ctx);
+        String rot = useLock ? getLockRotate(ctx) : sp.getString(KEY_ROTATE, "off");
+        long now = System.currentTimeMillis();
+        long local = now + java.util.TimeZone.getDefault().getOffset(now);
+        long idx;
+        if ("15min".equals(rot)) idx = local / 900000L;
+        else if ("hour".equals(rot)) idx = local / 3600000L;
+        else if ("day".equals(rot)) idx = local / 86400000L;
+        else if ("season".equals(rot)) idx = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) / 3;
+        else if ("unlock".equals(rot)) idx = sp.getInt(KEY_LOCK_INDEX, 0);
+        else idx = 0;
+        return favs.get((int) (Math.abs(idx) % favs.size()));
     }
 
     public static String toJson(Context ctx, boolean isLock) {
@@ -112,9 +169,17 @@ public final class Prefs {
         String sceneId;
         String rotate;
 
+        String favKey = (overrideCollectionId == null || overrideSceneId == null)
+            ? favoritePickKey(ctx, useLock) : null;
+
         if (overrideCollectionId != null && overrideSceneId != null) {
             colId = overrideCollectionId;
             sceneId = overrideSceneId;
+            rotate = "off";
+        } else if (favKey != null) {
+            int sep = favKey.indexOf(':');
+            colId = favKey.substring(0, sep);
+            sceneId = favKey.substring(sep + 1);
             rotate = "off";
         } else if (useLock) {
             colId = getLockCollection(ctx);

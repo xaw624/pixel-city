@@ -24,6 +24,12 @@ empezar:
 
 Si algo de esta guía no queda claro, mandan esas escenas.
 
+**La meta es que se vea como Pixel City** (el fondo de la ciudad, `package/contents/ui/scene.js`,
+o `preview.html?hour=12` en el navegador): nítido, "definido", con colores sólidos, siluetas
+limpias y mucho contraste entre las cosas, nunca un fondo lavado o borroso. Si al ver tu escena
+en el teléfono algo parece desenfocado, empañado o pastel sin querer, está mal aunque técnicamente
+sea pixel art.
+
 ## Cómo se trabaja
 
 - Cada colección nueva va en un módulo `scripts/escenas_<tema>.py` con una función por capa
@@ -58,9 +64,12 @@ Si algo de esta guía no queda claro, mandan esas escenas.
    letreros sin texto real, gente de 3–6 pixeles, vehículos, rocas, flores, olas. Aun así, cada
    escena tiene **un motivo principal claro** (la iglesia, el faro, el volcán, Saturno) que se
    reconoce en un segundo y queda dentro de la franja de `heroX`.
-7. **Perspectiva atmosférica.** `far` más claro, menos saturado y mezclado hacia el color del
-   cielo o de una bruma (`mix(col, bruma, t)`); `mid` con el color pleno; `near` más oscuro y
-   contrastado, enmarcando.
+7. **Perspectiva atmosférica, con medida.** `far` algo más claro y menos saturado, mezclado hacia
+   el color del cielo o de una bruma (`mix(col, bruma, t)`) con **t ≤ 0.35**; `mid` con el color
+   pleno y **sin bruma** sobre el motivo; `near` más oscuro y contrastado, enmarcando. La bruma va
+   en franjas acotadas (al pie de las montañas, sobre el agua), nunca como velo sobre toda la capa:
+   si todo el fondo queda pastel y sin contraste, se ve difuminado en el teléfono. Cada forma
+   lejana conserva su silueta (borde de luz de 1 pixel o cambio claro de tono contra lo de atrás).
 8. **Cielo transparente.** El motor pinta el degradado del cielo, sol, luna, estrellas, nubes,
    lluvia, nieve y neblina según la hora y el clima reales. Deja libre el cielo salvo cuando el
    motivo **es** algo del cielo (Saturno, el eclipse, la nebulosa) o algo físico de la escena
@@ -91,9 +100,39 @@ Copia el formato de `collections/lofi_nocturno/pack.json`:
   es vegetación).
 - `sky` con `night`, `dawn`, `day`, `dusk` (dos colores cada uno, arriba y abajo) que combinen con
   la paleta; `stars`, `sun`, `moon` en `false` si estorban al motivo.
-- `particles`: `fireflies`, `petals`, `leaves` o `dust`, `count` 20–38, color de la paleta.
+- **Nada de `particles`** (el motor ya no pinta partículas de brillo). La vida va en `life`: una
+  lista de actores en pixeles de arte 640×360 con su capa (`sky`, `far`, `mid`, `near`). Tipos:
+  `flock` (pájaros, gaviotas, murciélagos, pterosaurios), `flyer` (dragón, avión, nave, grulla,
+  manta, trineo `sleigh`; `when: "night"|"day"` y `prio` para ganarle el toque al cielo), `walkers` (gente, monjes, caballeros, astronautas, conejos, camellos; `size: 2` para
+  gente grande), `boats` (góndola, barca, velero, canoa, cisne, nadador), `fish`, `smoke`,
+  `flame`, `embers`, `meteors`, `fireworks`, `aurora`, `beam` (faro), `train`, `butterflies`,
+  `petals`, `geyser`, `drips` y `floaters`. Cada uno responde al toque. Ejemplos en
+  `collections/lofi_nocturno/pack.json` y la implementación en `parallax.js` (`ACTORS`).
+  `sky.clouds: false` quita las nubes (escenas del espacio) y `sky.snow: 0.3` deja nevando siempre (invierno).
 - `heroX` sobre el motivo principal. Si cambias el arte de una colección ya publicada, sube su
   `packVersion`.
+
+## La vida (como en Pixel City)
+
+Lo fijo va en las capas; **todo lo que se mueve lo pinta el motor** desde `life`. No dibujes en
+las capas pájaros, humo o gente que "deberían" moverse si el motor puede animarlos.
+
+- Cada escena lleva de 3 a 7 actores: algo en el cielo (`flock` o `flyer`), algo en el suelo o el
+  agua (`walkers`, `boats`, `fish`), algo del lugar (humo de chimenea, fogata, tren, faro) y algo
+  de noche (`meteors`, `fireworks`, `aurora`, faroles con `lantern`). Que nunca quede quieta.
+- **Ningún ser vivo fijo** y los animales de varios tamaños; plantas fijas con brisa, montañas
+  fijas, planetas lentos. Las reglas completas están en «Qué se mueve y qué no» de
+  `docs/COLECCIONES_EN_CODIGO.md` y valen para los dos formatos.
+- **Escala:** la gente debe cuadrar con lo pintado. Personas de 8 pixeles (por omisión) para
+  escenas abiertas y lejanas; `size: 2` (13 pixeles, como en Pixel City) junto a puertas de
+  15–25 pixeles. Si las puertas son enormes, pon la gente al fondo, donde la escala cuadre.
+- **Capa:** un actor se dibuja encima de su capa y debajo de las siguientes. Pon la gente en la
+  capa de su suelo (si el suelo está en `near`, `layer: "near"`) y lo que pasa detrás de un marco,
+  en la capa de atrás. Busca las coordenadas sobre la hoja con cuadrícula (pixeles de arte 640×360).
+- **Toque:** todo actor responde; revisa que tocar el agua, la gente, el humo y el cielo haga algo.
+- Revisa la vida corriendo, de día y de noche:
+  `preview-pack.html?pack=collections/<id>&scene=<escena>&hour=22&sim=30&hud=0`
+  (`sim` adelanta la simulación esos segundos).
 
 ## Cómo comprobar antes de entregar
 
@@ -116,6 +155,13 @@ Copia el formato de `collections/lofi_nocturno/pack.json`:
   intermedios. Eso no es pixel art.
 - Siluetas planas y oscuras de un color, con poco detalle, dentro de una colección de pixel art.
 - Desenfoques, nubes de humo difuminadas o halos suaves en vez de `glow` en escalones.
+- Fondos lavados: capas enteras mezcladas con bruma o pastel, sin contraste, que en el teléfono
+  se ven empañadas junto a una escena de Pixel City.
+- Partículas de brillo flotando por toda la escena (polvo, destellos sin dueño): la vida va
+  en actores concretos de `life`. Las luciérnagas sí se quieren, como bichos concretos que
+  vuelan y se apagan en el pasto, el agua o el bosque.
+- Animales, gente o figuras mitológicas pintados en las capas fijas: todo ser vivo se mueve
+  (ver «Qué se mueve y qué no» en `docs/COLECCIONES_EN_CODIGO.md`).
 - Solo la capa `mid` con versión nocturna, o una versión nocturna redibujada que no coincide.
 - Cielo pintado de adorno (degradados, nubes, auroras) cuando no es el motivo de la escena.
 - Texto real en letreros, marcas o personajes de otras obras.

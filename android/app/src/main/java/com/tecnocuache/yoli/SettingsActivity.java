@@ -126,6 +126,18 @@ public class SettingsActivity extends Activity
     private SceneGallery lockGallery;
     private ChipGroup homeRotateChips;
     private ChipGroup lockRotateChips;
+    private ChipGroup homeSourceChips;
+    private ChipGroup lockSourceChips;
+    private ChipGroup favRotateChips;
+    private LinearLayout favRotateCard;
+    private ExploreTabView.HeroImageView currentThumb;
+    private TextView currentTitle;
+    private TextView currentSub;
+    @Nullable private CatalogModels.CollectionInfo currentCol;
+    @Nullable private CatalogModels.SceneInfo currentScene;
+    @Nullable private String currentThumbKey;
+    private static final String[] FAV_ROTATE_IDS = { "off", "15min", "hour", "day" };
+    private static final int[] FAV_ROTATE_LABEL_RES = { R.string.rot_off, R.string.rot_15min, R.string.rot_hour, R.string.rot_day };
     private TextView homeRotateHint;
     private TextView lockRotateHint;
     private CropPicker homeCropPicker;
@@ -235,7 +247,11 @@ public class SettingsActivity extends Activity
 
         // Página 3: Favoritos.
         favoritesView = new ExploreTabView(this, this, true);
-        pages[PAGE_FAVORITES] = makePage(favoritesView.root);
+        LinearLayout favCol = new LinearLayout(this);
+        favCol.setOrientation(LinearLayout.VERTICAL);
+        favCol.addView(buildFavRotateCard(), matchWrap(0, 0, 0, dp(14)));
+        favCol.addView(favoritesView.root, matchWrap(0, 0, 0, 0));
+        pages[PAGE_FAVORITES] = makePage(favCol);
 
         // Página 4: Ajustes (vista previa, Inicio, Bloqueo y General).
         settingsCol = new LinearLayout(this);
@@ -526,6 +542,8 @@ public class SettingsActivity extends Activity
         if (detailView != null) {
             detailView.refresh();
         }
+        updateCurrentCard();
+        updateFavRotateCard();
         updateHomeGalleryHint();
         updateLockGalleryHint();
     }
@@ -983,6 +1001,172 @@ public class SettingsActivity extends Activity
     public void onFavoritesChanged() {
         if (exploreTabView != null) exploreTabView.refresh();
         if (favoritesView != null) favoritesView.refresh();
+        updateFavRotateCard();
+        updateCurrentCard();
+        pushPreviewConfig();
+    }
+
+    @Override
+    public void onRequestFavorites() {
+        selectPage(PAGE_FAVORITES);
+    }
+
+    // ---------- Tu fondo actual y rotación entre favoritos ----------
+
+    private View buildCurrentWallpaperCard() {
+        LinearLayout card = makeCard();
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+
+        FrameLayout thumbHost = new FrameLayout(this);
+        thumbHost.setBackground(roundedRect(0xFF0B1030, dp(12), dp(1), COL_BORDER));
+        clipRounded(thumbHost, dp(12));
+        currentThumb = new ExploreTabView.HeroImageView(this, 0.5f);
+        thumbHost.addView(currentThumb, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        thumbHost.setClickable(true);
+        thumbHost.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (currentCol != null && currentScene != null) openDetail(currentCol, currentScene);
+            }
+        });
+        card.addView(thumbHost, new LinearLayout.LayoutParams(dp(78), dp(104)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(14), 0, 0, 0);
+
+        TextView label = new TextView(this);
+        label.setText(R.string.current_wallpaper_label);
+        label.setTextColor(COL_MUTED);
+        label.setTextSize(11);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        texts.addView(label);
+
+        currentTitle = new TextView(this);
+        currentTitle.setTextColor(COL_TEXT);
+        currentTitle.setTextSize(16);
+        currentTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        texts.addView(currentTitle, matchWrap(0, dp(2), 0, 0));
+
+        currentSub = new TextView(this);
+        currentSub.setTextColor(COL_MUTED);
+        currentSub.setTextSize(12.5f);
+        texts.addView(currentSub, matchWrap(0, dp(2), 0, dp(10)));
+
+        TextView change = makeSmallButton(getString(R.string.btn_change_wallpaper), true);
+        change.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                selectPage(PAGE_EXPLORE);
+            }
+        });
+        texts.addView(change, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        card.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        updateCurrentCard();
+        return card;
+    }
+
+    private void updateCurrentCard() {
+        if (currentTitle == null || catalog == null) return;
+        String rot = prefs.getString(Prefs.KEY_ROTATE, "off");
+        String rotLabel = getString(ROTATE_LABEL_RES[indexOf(ROTATE_IDS, rot)]);
+        String favKey = Prefs.favoritePickKey(this, false);
+        CatalogModels.CollectionInfo c = null;
+        CatalogModels.SceneInfo sc = null;
+        if (favKey != null) {
+            int sep = favKey.indexOf(':');
+            c = catalog.findCollection(favKey.substring(0, sep));
+            sc = c != null ? c.findScene(favKey.substring(sep + 1)) : null;
+        }
+        if (c == null || sc == null) {
+            c = catalog.findCollection(Prefs.getCollection(this));
+            if (c == null) c = catalog.findCollection(CatalogModels.COLLECTION_PIXEL_CITY);
+            if (c == null || c.scenes.isEmpty()) return;
+            sc = c.findScene(prefs.getString(Prefs.KEY_SCENE, "city"));
+            if (sc == null) sc = c.scenes.get(0);
+        }
+        currentCol = c;
+        currentScene = sc;
+        if ("off".equals(rot)) {
+            currentTitle.setText(sc.getTitle(this));
+            currentSub.setText(c.getTitle(this));
+        } else if (favKey != null) {
+            currentTitle.setText(sc.getTitle(this));
+            currentSub.setText(getString(R.string.current_rotating, rotLabel, getString(R.string.rot_source_favorites)));
+        } else {
+            currentTitle.setText(c.getTitle(this));
+            currentSub.setText(getString(R.string.current_rotating, rotLabel, getString(R.string.rot_source_collection)));
+        }
+        // Solo recarga la miniatura si cambió la escena (o si su paquete se acaba de instalar).
+        String thumbKey = sc.getFullKey() + "|" + (c.bundled || PackManager.isInstalled(this, c));
+        if (!thumbKey.equals(currentThumbKey)) {
+            currentThumbKey = thumbKey;
+            currentThumb.setHeroX(sc.heroX);
+            CatalogRepository.loadSceneThumbInto(this, currentThumb, c, sc);
+        }
+    }
+
+    private View buildFavRotateCard() {
+        favRotateCard = makeCard();
+        addCardTitle(favRotateCard, getString(R.string.fav_rotate_title), getString(R.string.fav_rotate_sub));
+        favRotateChips = new ChipGroup(resolveStrings(FAV_ROTATE_LABEL_RES), 0, 4, new OnIndexPick() {
+            @Override
+            public void pick(int i) {
+                SharedPreferences.Editor e = prefs.edit();
+                if (i == 0) {
+                    if (Prefs.SOURCE_FAVORITES.equals(prefs.getString(Prefs.KEY_ROTATE_SOURCE, Prefs.SOURCE_COLLECTION))) {
+                        e.putString(Prefs.KEY_ROTATE, "off");
+                    }
+                } else {
+                    e.putString(Prefs.KEY_ROTATE, FAV_ROTATE_IDS[i])
+                        .putString(Prefs.KEY_ROTATE_SOURCE, Prefs.SOURCE_FAVORITES);
+                }
+                e.apply();
+                if (homeRotateChips != null) {
+                    homeRotateChips.setSelected(indexOf(ROTATE_IDS, prefs.getString(Prefs.KEY_ROTATE, "off")));
+                }
+                if (homeSourceChips != null) {
+                    homeSourceChips.setSelected(Prefs.SOURCE_FAVORITES.equals(
+                        prefs.getString(Prefs.KEY_ROTATE_SOURCE, Prefs.SOURCE_COLLECTION)) ? 1 : 0);
+                }
+                if (i > 0) {
+                    Toast.makeText(SettingsActivity.this,
+                        getString(R.string.toast_fav_rotate_on, getString(FAV_ROTATE_LABEL_RES[i])),
+                        Toast.LENGTH_SHORT).show();
+                }
+                updateCurrentCard();
+                updateFavRotateCard();
+                pushPreviewConfig();
+            }
+        });
+        favRotateCard.addView(favRotateChips.view, matchWrap(0, dp(2), 0, 0));
+        updateFavRotateCard();
+        return favRotateCard;
+    }
+
+    // Solo tiene sentido con 2 o más favoritos listos para usar.
+    private void updateFavRotateCard() {
+        if (favRotateCard == null) return;
+        favRotateCard.setVisibility(Prefs.readyFavoriteKeys(this).size() >= 2 ? View.VISIBLE : View.GONE);
+        boolean favSource = Prefs.SOURCE_FAVORITES.equals(prefs.getString(Prefs.KEY_ROTATE_SOURCE, Prefs.SOURCE_COLLECTION));
+        int idx = favSource ? indexOf(FAV_ROTATE_IDS, prefs.getString(Prefs.KEY_ROTATE, "off")) : 0;
+        favRotateChips.setSelected(idx);
+    }
+
+    private void setRotateSource(boolean lock, boolean favorites) {
+        prefs.edit().putString(lock ? Prefs.KEY_LOCK_ROTATE_SOURCE : Prefs.KEY_ROTATE_SOURCE,
+            favorites ? Prefs.SOURCE_FAVORITES : Prefs.SOURCE_COLLECTION).apply();
+        if (favorites && Prefs.readyFavoriteKeys(this).size() < 2) {
+            Toast.makeText(this, R.string.toast_fav_rotate_need, Toast.LENGTH_LONG).show();
+        }
+        clearPreviewOverride();
+        updateCurrentCard();
+        updateFavRotateCard();
+        pushPreviewConfig();
     }
 
     @Override
@@ -1068,34 +1252,8 @@ public class SettingsActivity extends Activity
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        // Card 1: Selector de colección + galería dinámica de escenarios.
-        LinearLayout sceneCard = makeCard();
-        homeCollectionBar = new CollectionBar(browsingHomeColId, new OnCollectionPick() {
-            @Override
-            public void pick(CatalogModels.CollectionInfo picked) {
-                browsingHomeColId = picked.id;
-                refreshAllCatalogUi();
-            }
-        });
-        sceneCard.addView(homeCollectionBar.view, matchWrap(0, 0, 0, dp(10)));
-
-        addCardTitle(sceneCard, getString(R.string.card_home_scene_title), getString(R.string.card_home_scene_sub));
-
-        homeRotateHint = new TextView(this);
-        homeRotateHint.setText(R.string.home_rotate_hint);
-        homeRotateHint.setTextColor(COL_GOLD);
-        homeRotateHint.setTextSize(12);
-        homeRotateHint.setPadding(0, 0, 0, dp(10));
-        sceneCard.addView(homeRotateHint);
-
-        homeGallery = new SceneGallery(new OnScenePick() {
-            @Override
-            public void pick(CatalogModels.CollectionInfo c, CatalogModels.SceneInfo s) {
-                handleSceneClick(c, s, false);
-            }
-        });
-        sceneCard.addView(homeGallery.view);
-        col.addView(sceneCard, matchWrap(0, 0, 0, dp(14)));
+        // Card 1: Tu fondo actual (para cambiarlo se usa Explorar).
+        col.addView(buildCurrentWallpaperCard(), matchWrap(0, 0, 0, dp(14)));
 
         // Card 1.5: Encuadre vertical (recorte rectangular del 16:9).
         LinearLayout cropCard = makeCard();
@@ -1138,10 +1296,24 @@ public class SettingsActivity extends Activity
                     prefs.edit().putString(Prefs.KEY_ROTATE, ROTATE_IDS[i]).apply();
                     clearPreviewOverride();
                     updateHomeGalleryHint();
+                    updateCurrentCard();
+                    updateFavRotateCard();
                     pushPreviewConfig();
                 }
             });
         rotCard.addView(homeRotateChips.view, matchWrap(0, dp(6), 0, dp(12)));
+
+        addSubLabel(rotCard, getString(R.string.label_rotate_source));
+        homeSourceChips = new ChipGroup(
+            new String[] { getString(R.string.rot_source_collection), getString(R.string.rot_source_favorites) },
+            Prefs.SOURCE_FAVORITES.equals(prefs.getString(Prefs.KEY_ROTATE_SOURCE, Prefs.SOURCE_COLLECTION)) ? 1 : 0, 2,
+            new OnIndexPick() {
+                @Override
+                public void pick(int i) {
+                    setRotateSource(false, i == 1);
+                }
+            });
+        rotCard.addView(homeSourceChips.view, matchWrap(0, dp(6), 0, dp(12)));
 
         rotCard.addView(makeDivider(), matchWrap(0, 0, 0, dp(10)));
         addSwitchRow(rotCard, getString(R.string.switch_static_home_title),
@@ -1258,6 +1430,18 @@ public class SettingsActivity extends Activity
                 }
             });
         rotCard.addView(lockRotateChips.view, matchWrap(0, dp(6), 0, dp(8)));
+
+        addSubLabel(rotCard, getString(R.string.label_rotate_source));
+        lockSourceChips = new ChipGroup(
+            new String[] { getString(R.string.rot_source_collection), getString(R.string.rot_source_favorites) },
+            Prefs.SOURCE_FAVORITES.equals(prefs.getString(Prefs.KEY_LOCK_ROTATE_SOURCE, Prefs.SOURCE_COLLECTION)) ? 1 : 0, 2,
+            new OnIndexPick() {
+                @Override
+                public void pick(int i) {
+                    setRotateSource(true, i == 1);
+                }
+            });
+        rotCard.addView(lockSourceChips.view, matchWrap(0, dp(6), 0, dp(8)));
 
         lockRotateHint = new TextView(this);
         lockRotateHint.setTextColor(COL_GOLD);

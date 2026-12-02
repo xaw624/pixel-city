@@ -264,4 +264,23 @@
     <string name="toast_applied_home">«%1$s» puesto en la pantalla de inicio</string>
     <string name="toast_applied_lock">«%1$s» puesto en la pantalla de bloqueo</string>
     <string name="toast_applied_both">«%1$s» puesto en inicio y bloqueo</string>
+    <!-- Secciones de Explorar, fondo actual y rotación entre favoritos -->
+    <string name="explore_featured">DESTACADO</string>
+    <string name="explore_row_night">Para esta noche</string>
+    <string name="explore_row_day">Para hoy</string>
+    <string name="explore_row_favorites">Tus favoritos</string>
+    <string name="explore_row_new">Nuevos</string>
+    <string name="explore_row_free">Gratis</string>
+    <string name="explore_see_all">Ver todo ›</string>
+    <string name="explore_all_title">Todos los fondos · %1$d</string>
+    <string name="current_wallpaper_label">TU FONDO</string>
+    <string name="btn_change_wallpaper">Cambiar fondo</string>
+    <string name="current_rotating">Cambia: %1$s · %2$s</string>
+    <string name="label_rotate_source">Rotar entre</string>
+    <string name="rot_source_collection">Esta colección</string>
+    <string name="rot_source_favorites">Mis favoritos</string>
+    <string name="fav_rotate_title">Rota tus favoritos</string>
+    <string name="fav_rotate_sub">Tu pantalla de inicio cambia sola entre tus ♥</string>
+    <string name="toast_fav_rotate_on">Tu fondo rotará entre tus favoritos (%1$s)</string>
+    <string name="toast_fav_rotate_need">Marca con ♥ al menos 2 fondos descargados para rotarlos</string>
 </resources>

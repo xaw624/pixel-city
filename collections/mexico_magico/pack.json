@@ -1,8 +1,8 @@
 {
   "id": "mexico_magico",
-  "engine": "parallax-live",
-  "minEngineVersion": 1,
-  "packVersion": 2,
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 5,
   "access": "free",
   "sku": "pack_mexico_magico",
   "rewardHours": 24,
@@ -25,52 +25,7 @@
         "es": "Volcanes al Alba",
         "en": "Dawn Volcanoes"
       },
-      "heroX": 0.62,
-      "freeSample": true,
-      "sky": {
-        "night": [
-          "#090c24",
-          "#1b204d"
-        ],
-        "dawn": [
-          "#462e6b",
-          "#f49876"
-        ],
-        "day": [
-          "#3c86d8",
-          "#b8e0f8"
-        ],
-        "dusk": [
-          "#382258",
-          "#ec7b5e"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 26,
-        "color": "#ffdf8c",
-        "nightOnly": true
-      },
-      "layers": [
-        {
-          "src": "layers/volcanes_far.png",
-          "depth": 0.14,
-          "nightSrc": "layers/volcanes_far_night.png"
-        },
-        {
-          "src": "layers/volcanes_mid.png",
-          "nightSrc": "layers/volcanes_mid_night.png",
-          "depth": 0.52
-        },
-        {
-          "src": "layers/volcanes_near.png",
-          "depth": 0.95,
-          "nightSrc": "layers/volcanes_near_night.png"
-        }
-      ]
+      "freeSample": true
     },
     {
       "id": "callejon",
@@ -78,52 +33,7 @@
         "es": "Callejón Colonial",
         "en": "Colonial Alley"
       },
-      "heroX": 0.5,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#0d0a24",
-          "#241848"
-        ],
-        "dawn": [
-          "#543068",
-          "#f6a478"
-        ],
-        "day": [
-          "#448cd6",
-          "#cde4f8"
-        ],
-        "dusk": [
-          "#46225a",
-          "#f07e5c"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "petals",
-        "count": 24,
-        "color": "#ffbe6b",
-        "nightOnly": false
-      },
-      "layers": [
-        {
-          "src": "layers/callejon_far.png",
-          "depth": 0.16,
-          "nightSrc": "layers/callejon_far_night.png"
-        },
-        {
-          "src": "layers/callejon_mid.png",
-          "nightSrc": "layers/callejon_mid_night.png",
-          "depth": 0.55
-        },
-        {
-          "src": "layers/callejon_near.png",
-          "depth": 0.96,
-          "nightSrc": "layers/callejon_near_night.png"
-        }
-      ]
+      "freeSample": false
     },
     {
       "id": "cenote",
@@ -131,53 +41,8 @@
         "es": "Noche de Cenote",
         "en": "Cenote Night"
       },
-      "heroX": 0.5,
-      "freeSample": false,
-      "sky": {
-        "night": [
-          "#061422",
-          "#103248"
-        ],
-        "dawn": [
-          "#223f5c",
-          "#d89a84"
-        ],
-        "day": [
-          "#2e82b8",
-          "#a8e0e8"
-        ],
-        "dusk": [
-          "#1c3252",
-          "#c8766a"
-        ],
-        "stars": true,
-        "sun": true,
-        "moon": true
-      },
-      "particles": {
-        "type": "fireflies",
-        "count": 36,
-        "color": "#7cf5e6",
-        "nightOnly": false
-      },
-      "layers": [
-        {
-          "src": "layers/cenote_far.png",
-          "depth": 0.18,
-          "nightSrc": "layers/cenote_far_night.png"
-        },
-        {
-          "src": "layers/cenote_mid.png",
-          "nightSrc": "layers/cenote_mid_night.png",
-          "depth": 0.55
-        },
-        {
-          "src": "layers/cenote_near.png",
-          "depth": 0.94,
-          "sway": 1.6,
-          "nightSrc": "layers/cenote_near_night.png"
-        }
-      ]
+      "freeSample": false
     }
-  ]
+  ],
+  "script": "escenas.js"
 }

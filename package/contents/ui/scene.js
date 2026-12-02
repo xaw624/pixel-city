@@ -6539,6 +6539,9 @@ function hover(w, x, y) {
 // el ovni, el agua y el cielo.
 function poke(w, x, y) {
     var R = Math.random, i;
+    // Escenarios de paquete: primero su propio manejo (devuelve algo si lo tomó).
+    var S = SCENES[w.scene];
+    if (S && S.poke) { var took = S.poke(w, x, y); if (took) return took; }
     function hit(cx, top, bot, half) { return Math.abs(x - cx) <= half && y >= top - 1 && y <= bot + 1; }
     for (i = 0; i < w.odd.length; i++) {
         var o = w.odd[i];
