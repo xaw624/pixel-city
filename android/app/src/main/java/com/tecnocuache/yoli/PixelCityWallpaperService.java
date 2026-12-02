@@ -433,8 +433,39 @@ public class PixelCityWallpaperService extends WallpaperService {
                         pushWeatherToJs(lastWeather);
                     }
                 }
+
+                // Si el proceso de dibujo del WebView muere (falta de memoria, actualización de WebView),
+                // sin esto Android cierra la app; si el fondo animado se cae varias veces, el sistema
+                // lo quita y pone el fondo por omisión. Aquí se suelta el WebView y se vuelve a crear.
+                @Override
+                public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                    Log.w(TAG, "El WebView del fondo se cayó; se vuelve a crear");
+                    if (view == webView) scheduleRendererRebuild();
+                    return true;
+                }
             });
             return wv;
+        }
+
+        private long lastRebuildAt = 0;
+        private final Runnable rebuildRenderer = new Runnable() {
+            @Override
+            public void run() {
+                lastRebuildAt = System.currentTimeMillis();
+                teardownRenderer();
+                SurfaceHolder holder = getSurfaceHolder();
+                if (holder != null && holder.getSurface() != null && holder.getSurface().isValid()
+                        && surfaceW > 0 && surfaceH > 0) {
+                    setupRenderer(holder, surfaceW, surfaceH);
+                }
+            }
+        };
+
+        // Rearma el WebView; si se cae seguido, espera un poco para no entrar en un ciclo.
+        private void scheduleRendererRebuild() {
+            mainHandler.removeCallbacks(rebuildRenderer);
+            long since = System.currentTimeMillis() - lastRebuildAt;
+            mainHandler.postDelayed(rebuildRenderer, since < 10_000L ? 5_000L : 0L);
         }
 
         private void teardownRenderer() {

@@ -5,17 +5,24 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
 
-// Pantalla de detalle de un fondo, a pantalla completa sobre todo lo demás:
-// vista previa en vivo (el mismo WebView de Ajustes, que se mueve aquí), ♥ favoritos,
+// Detalle de un fondo como hoja inferior: sube desde abajo sobre la página (que se sigue viendo
+// arriba, oscurecida) y se cierra deslizándola hacia abajo, tocando arriba o con Atrás.
+// Antes ocupaba toda la pantalla y sustituía a la tarjeta que se había tocado, lo que confundía.
+// Tiene la vista previa en vivo (el mismo WebView de Ajustes, que se mueve aquí), ♥ favoritos,
 // y abajo las acciones según el estado: descargar, desbloquear o aplicar en Inicio / Bloqueo / Ambos.
 // También muestra "Más de esta colección".
 public final class DetailView {
@@ -55,6 +62,9 @@ public final class DetailView {
     private final Host host;
     public final FrameLayout root;
 
+    private final View scrim;           // franja oscura arriba: deja ver la página y cierra al tocarla
+    private final FrameLayout sheet;    // la hoja con todo el detalle
+    private final View handle;          // asa para arrastrar la hoja
     private final FrameLayout stage;
     private final ExploreTabView.HeroImageView poster;
     private final LinearLayout topBar;
@@ -80,13 +90,39 @@ public final class DetailView {
         this.host = host;
 
         root = new FrameLayout(act);
-        root.setBackgroundColor(COL_BG);
         root.setClickable(true);   // que los toques no pasen a la página de abajo
         root.setVisibility(View.GONE);
 
+        scrim = new View(act);
+        scrim.setBackgroundColor(0xB3000000);
+        scrim.setClickable(true);
+        scrim.setContentDescription(act.getString(R.string.detail_close));
+        scrim.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { close(); }
+        });
+        root.addView(scrim, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        sheet = new FrameLayout(act);
+        GradientDrawable sheetBg = new GradientDrawable();
+        sheetBg.setColor(COL_BG);
+        sheetBg.setCornerRadii(new float[] { dp(22), dp(22), dp(22), dp(22), 0, 0, 0, 0 });
+        sheet.setBackground(sheetBg);
+        sheet.setClickable(true);
+        sheet.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                // Esquinas redondeadas solo arriba: el rectángulo se alarga hacia abajo fuera de la vista.
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(22), dp(22));
+            }
+        });
+        sheet.setClipToOutline(true);
+        root.addView(sheet, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         // Escenario: WebView en vivo (cuando está) y encima el póster mientras carga o si falta descargar.
         stage = new FrameLayout(act);
-        root.addView(stage, new FrameLayout.LayoutParams(
+        sheet.addView(stage, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         poster = new ExploreTabView.HeroImageView(act, 0.5f);
         poster.setBackgroundColor(COL_BG);
@@ -98,7 +134,7 @@ public final class DetailView {
         topScrim.setBackground(new GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0x99070A18, 0x00070A18 }));
         topScrim.setClickable(false);
-        root.addView(topScrim, new FrameLayout.LayoutParams(
+        sheet.addView(topScrim, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(120), Gravity.TOP));
 
         topBar = new LinearLayout(act);
@@ -129,8 +165,19 @@ public final class DetailView {
             }
         });
         topBar.addView(heartBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        root.addView(topBar, new FrameLayout.LayoutParams(
+        sheet.addView(topBar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // Asa: indica que la hoja se puede deslizar hacia abajo para cerrarla.
+        handle = new View(act);
+        handle.setBackground(roundedRect(0xCCF4F6FC, dp(99), 0, 0));
+        handle.setClickable(false);
+        FrameLayout.LayoutParams handleLp = new FrameLayout.LayoutParams(dp(40), dp(4), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        handleLp.setMargins(0, dp(8), 0, 0);
+        sheet.addView(handle, handleLp);
+
+        // Arrastrar desde la barra de arriba (fuera de los botones) mueve la hoja; soltarla abajo la cierra.
+        topBar.setOnTouchListener(new SheetDragListener());
 
         // Panel inferior.
         panel = new LinearLayout(act);
@@ -173,7 +220,7 @@ public final class DetailView {
         moreScroll.addView(moreRow);
         panel.addView(moreScroll, matchWrap(0, 0, 0, 0));
 
-        root.addView(panel, new FrameLayout.LayoutParams(
+        sheet.addView(panel, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         applyInsets();
     }
@@ -189,8 +236,90 @@ public final class DetailView {
     }
 
     private void applyInsets() {
-        topBar.setPadding(dp(12), insetTop + dp(8), dp(12), dp(8));
+        // La hoja empieza debajo de la barra de estado y deja ver un poco de la página de arriba.
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) sheet.getLayoutParams();
+        // En pantallas bajas (celular en horizontal) casi no se deja franja: el panel no cabría.
+        float hDp = act.getResources().getConfiguration().screenHeightDp;
+        lp.topMargin = insetTop + dp(hDp > 0 && hDp < 560 ? 12 : SHEET_GAP_DP);
+        sheet.setLayoutParams(lp);
+        topBar.setPadding(dp(12), dp(16), dp(12), dp(8));
         panel.setPadding(dp(18), dp(56), dp(18), insetBottom + dp(16));
+    }
+
+    // Altura de la franja de la página que queda visible arriba de la hoja.
+    private static final int SHEET_GAP_DP = 64;
+
+    private float sheetOffscreen() {
+        float h = sheet.getHeight();
+        if (h <= 0f) h = act.getResources().getDisplayMetrics().heightPixels;
+        return h;
+    }
+
+    // Lleva la hoja de regreso a su lugar (si se soltó sin llegar a cerrarla).
+    private void settleSheet() {
+        sheet.animate().cancel();
+        sheet.animate().translationY(0f).setDuration(180)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        scrim.animate().cancel();
+        scrim.animate().alpha(1f).setDuration(180).start();
+    }
+
+    // Deslizar la hoja hacia abajo desde la barra superior: la sigue con el dedo y, si se suelta
+    // pasada una cuarta parte o con un movimiento rápido hacia abajo, se cierra.
+    private final class SheetDragListener implements View.OnTouchListener {
+        private final int slop = ViewConfiguration.get(act).getScaledTouchSlop();
+        private float startY;
+        private boolean dragging;
+        @Nullable private VelocityTracker vt;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startY = e.getRawY();
+                    dragging = false;
+                    if (vt != null) vt.recycle();
+                    vt = VelocityTracker.obtain();
+                    vt.addMovement(e);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    if (vt != null) vt.addMovement(e);
+                    float dy = e.getRawY() - startY;
+                    if (!dragging && dy > slop) {
+                        dragging = true;
+                        sheet.animate().cancel();
+                        scrim.animate().cancel();
+                    }
+                    if (dragging) {
+                        float ty = Math.max(0f, dy - slop);
+                        sheet.setTranslationY(ty);
+                        scrim.setAlpha(Math.max(0f, 1f - ty / sheetOffscreen()));
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    float vy = 0f;
+                    if (vt != null) {
+                        vt.addMovement(e);
+                        vt.computeCurrentVelocity(1000);
+                        vy = vt.getYVelocity();
+                        vt.recycle();
+                        vt = null;
+                    }
+                    if (dragging) {
+                        boolean far = sheet.getTranslationY() > sheetOffscreen() * 0.25f;
+                        boolean fling = vy > dp(900);
+                        if (far || fling) close();
+                        else settleSheet();
+                    }
+                    dragging = false;
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
     }
 
     public void show(CatalogModels.CollectionInfo c, CatalogModels.SceneInfo s) {
@@ -201,9 +330,18 @@ public final class DetailView {
             showing = true;
             host.attachPreview(stage);
             poster.bringToFront();
-            root.setAlpha(0f);
+            // Sube desde abajo (si se estaba cerrando, sigue desde donde iba).
+            boolean wasHidden = root.getVisibility() != View.VISIBLE;
             root.setVisibility(View.VISIBLE);
-            root.animate().alpha(1f).setDuration(160).start();
+            sheet.animate().cancel();
+            scrim.animate().cancel();
+            if (wasHidden) {
+                sheet.setTranslationY(sheetOffscreen());
+                scrim.setAlpha(0f);
+            }
+            sheet.animate().translationY(0f).setDuration(260)
+                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            scrim.animate().alpha(1f).setDuration(220).start();
         }
         if (changed) {
             poster.setHeroX(s.heroX);
@@ -233,7 +371,12 @@ public final class DetailView {
         showing = false;
         live = false;
         downloadPct = null;
-        root.animate().alpha(0f).setDuration(140).withEndAction(new Runnable() {
+        // Baja la hoja hasta salir de la pantalla y luego regresa la vista previa a Ajustes.
+        scrim.animate().cancel();
+        scrim.animate().alpha(0f).setDuration(200).start();
+        sheet.animate().cancel();
+        sheet.animate().translationY(sheetOffscreen()).setDuration(200)
+            .setInterpolator(new AccelerateInterpolator()).withEndAction(new Runnable() {
             @Override
             public void run() {
                 if (showing) return;   // se volvió a abrir mientras se cerraba
