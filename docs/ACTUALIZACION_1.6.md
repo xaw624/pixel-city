@@ -136,7 +136,7 @@ Revisión del VPS (solo lectura): `/home/ubuntu/yoli-api-revision.md` en el VPS 
 | Yoli API | Web | `serverClientId` en la app; la API valida que el token venga para este ID | `1009137526260-62sup2pulk5lqpuf518vh5em3p7hn3pq.apps.googleusercontent.com` |
 | Yoli (subida) | Android, SHA-1 `B7:13:AD:AD:7A:2E:E2:16:29:3B:7A:C2:3D:CE:3F:FB:5D:7D:F7:AA` | `.apk` firmados con tu llave | `1009137526260-f5gaghi1i70fgtp509kaq5m5q43i1rfg.apps.googleusercontent.com` |
 | Yoli (depuración) | Android, SHA-1 `6F:29:26:49:7C:85:11:42:B9:ED:19:AD:A9:85:1F:D4:1A:E5:09:8A` | pruebas en Waydroid | `1009137526260-j3c3j1ge5cq8ug4cmb2019g89j75qc0a.apps.googleusercontent.com` |
-| Yoli (Play) | Android, SHA-1 de la firma de Google Play | instalaciones desde la tienda | **Pendiente:** falta la SHA-1 ("Clave clásica" en Play Console → Firma de apps) |
+| Yoli (Play) | Android, SHA-1 `8E:A0:EB:D3:40:78:5E:AF:9A:47:83:95:ED:78:4E:95:66:16:A5:F4` (firma de Google Play, "Clave clásica") | instalaciones desde la tienda | `1009137526260-nd9869ve8i413ngnbkgufs5frqbvtbto.apps.googleusercontent.com` |
 
 - Información de la marca: página principal `https://tecnocuache.com`, política de privacidad
   `https://tecnocuache.com/yoli/privacidad` y dominio autorizado `tecnocuache.com` (guardado).
@@ -173,9 +173,12 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
   - Bucket privado `yoli-respaldos` y token de R2 "Yoli respaldos VPS" (lectura y escritura de
     objetos solo en ese bucket).
   - Hay otro token, "R2 Account Token" (30 nov), con permisos de administrador sobre todos los
-    buckets; revocarlo si no se usa.
-- **Pendiente:** llenar `GOOGLE_AZP_PERMITIDOS` cuando exista el cliente de Play, y pasar
-  `MONEDAS_MODO_ANUNCIO` a `ssv` cuando AdMob avise al servidor.
+    buckets. **No revocarlo todavía:** es el de `r2.properties` que usa `scripts/deploy-r2.py`
+    para publicar en `yoli-cdn`. Para quitarlo, primero crear uno limitado a `yoli-cdn`,
+    cambiarlo en `r2.properties` y después revocar este.
+- **Inicio de sesión:** `GOOGLE_AZP_PERMITIDOS` tiene los tres clientes Android (Play, subida y
+  depuración); otro cliente recibe `401 cliente_no_permitido`.
+- **Pendiente:** pasar `MONEDAS_MODO_ANUNCIO` a `ssv` cuando AdMob avise al servidor.
 
 ## 5. Notas de la versión (borrador, máximo 500 caracteres)
 
