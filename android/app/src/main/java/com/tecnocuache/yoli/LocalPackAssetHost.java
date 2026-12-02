@@ -39,9 +39,10 @@ public final class LocalPackAssetHost {
         return String.format(Locale.US, "%s?previewAspect=%.3f", INDEX_URL, aspect);
     }
 
-    public static String packBaseUrl(CatalogModels.CollectionInfo col) {
+    // Ruta de la versión descargada que se está usando (puede ser la anterior mientras baja la nueva).
+    public static String packBaseUrl(Context ctx, CatalogModels.CollectionInfo col) {
         if (col == null || col.bundled) return "";
-        return "/packs/" + col.id + "/v" + col.packVersion + "/";
+        return "/packs/" + col.id + "/" + PackManager.getPackDir(ctx, col).getName() + "/";
     }
 
     @Nullable

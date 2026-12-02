@@ -50,15 +50,82 @@ public final class PackManager {
         return new File(getPacksRoot(ctx), sanitizeId(collectionId));
     }
 
-    public static File getPackDir(Context ctx, CatalogModels.CollectionInfo col) {
+    // Carpeta de la versión exacta que pide el catálogo (destino de las descargas).
+    public static File getVersionDir(Context ctx, CatalogModels.CollectionInfo col) {
         return new File(getCollectionDir(ctx, col.id), "v" + col.packVersion);
     }
 
+    // Versión descargada que hay que mostrar: la del catálogo si ya está completa; si no, la anterior
+    // más nueva que siga completa, que se usa mientras baja la nueva (así publicar una versión en el
+    // CDN no deja a nadie sin su colección). null si no hay ninguna descargada.
+    @Nullable
+    public static File getInstalledDir(Context ctx, @Nullable CatalogModels.CollectionInfo col) {
+        if (col == null || col.bundled) return null;
+        File current = getVersionDir(ctx, col);
+        if (isComplete(current)) return current;
+        File best = null;
+        int bestVer = -1;
+        File[] children = getCollectionDir(ctx, col.id).listFiles();
+        if (children != null) {
+            for (File child : children) {
+                int ver = parseVersionDir(child.getName());
+                if (ver > bestVer && isComplete(child)) {
+                    best = child;
+                    bestVer = ver;
+                }
+            }
+        }
+        return best;
+    }
+
+    // Para leer archivos del paquete (miniaturas, escenas): la versión instalada o, si no hay, la del catálogo.
+    public static File getPackDir(Context ctx, CatalogModels.CollectionInfo col) {
+        File installed = getInstalledDir(ctx, col);
+        return installed != null ? installed : getVersionDir(ctx, col);
+    }
+
+    // Hay alguna versión descargada y completa (aunque no sea la última del catálogo).
     public static boolean isInstalled(Context ctx, @Nullable CatalogModels.CollectionInfo col) {
         if (col == null) return false;
         if (col.bundled) return true;
-        File dir = getPackDir(ctx, col);
+        return getInstalledDir(ctx, col) != null;
+    }
+
+    // Ya está descargada justo la versión que pide el catálogo.
+    public static boolean isUpToDate(Context ctx, @Nullable CatalogModels.CollectionInfo col) {
+        if (col == null) return false;
+        if (col.bundled) return true;
+        return isComplete(getVersionDir(ctx, col));
+    }
+
+    // Mantiene al día las colecciones ya descargadas: si el catálogo trae una versión nueva, la baja en
+    // segundo plano (se sigue mostrando la anterior mientras tanto) y al terminar avisa al fondo para que
+    // cargue la nueva. No descarga colecciones que la persona no haya bajado antes.
+    public static void updateInstalledPacks(Context ctx, @Nullable CatalogModels.CatalogData cat) {
+        if (cat == null || cat.collections == null) return;
+        final Context appCtx = ctx.getApplicationContext();
+        for (CatalogModels.CollectionInfo col : cat.collections) {
+            if (col == null || col.bundled || col.packUrl.isEmpty()) continue;
+            if (isDownloading(col.id) || getInstalledDir(appCtx, col) == null || isUpToDate(appCtx, col)) continue;
+            Log.i(TAG, "Actualizando " + col.id + " a v" + col.packVersion + " en segundo plano");
+            downloadPackAsync(appCtx, col, new DownloadListener() {
+                @Override public void onProgress(String collectionId, int percent) { }
+                @Override public void onCompleted(String collectionId) { Prefs.notifyPacksUpdated(appCtx); }
+                @Override public void onFailed(String collectionId, String errorMessage) {
+                    Log.w(TAG, "No se pudo actualizar " + collectionId + "; se sigue usando la versión anterior");
+                }
+            });
+        }
+    }
+
+    private static boolean isComplete(File dir) {
         return new File(dir, COMPLETE_MARKER).exists() && new File(dir, "pack.json").exists();
+    }
+
+    // "v6" -> 6; cualquier otro nombre (por ejemplo "v6.tmp" a medio descomprimir) -> -1.
+    private static int parseVersionDir(String name) {
+        if (name == null || !name.matches("v\\d{1,6}")) return -1;
+        return Integer.parseInt(name.substring(1));
     }
 
     public static boolean isDownloading(String collectionId) {
@@ -92,7 +159,7 @@ public final class PackManager {
             notifyFailed(listener, col != null ? col.id : "", appCtx.getString(R.string.store_download_error));
             return;
         }
-        if (isInstalled(appCtx, col)) {
+        if (isUpToDate(appCtx, col)) {
             notifyCompleted(listener, col.id);
             return;
         }
@@ -108,7 +175,7 @@ public final class PackManager {
                 File tmpZip = new File(appCtx.getCacheDir(), "pack_" + sanitizeId(col.id) + "_v" + col.packVersion + ".zip.part");
                 File colDir = getCollectionDir(appCtx, col.id);
                 File tmpExtract = new File(colDir, "v" + col.packVersion + ".tmp");
-                File finalDir = getPackDir(appCtx, col);
+                File finalDir = getVersionDir(appCtx, col);
 
                 HttpURLConnection conn = null;
                 try {
