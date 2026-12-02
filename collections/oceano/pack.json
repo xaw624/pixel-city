@@ -1,0 +1,48 @@
+{
+  "id": "oceano",
+  "engine": "pixel-city",
+  "minEngineVersion": 2,
+  "packVersion": 1,
+  "access": "free",
+  "sku": "pack_oceano",
+  "rewardHours": 24,
+  "title": {
+    "es": "Océano",
+    "en": "Ocean"
+  },
+  "subtitle": {
+    "es": "Arrecife de coral, ballenas y un galeón hundido con su tesoro",
+    "en": "Coral reef, whales and a sunken galleon with its treasure"
+  },
+  "badge": {
+    "es": "Nuevo",
+    "en": "New"
+  },
+  "scenes": [
+    {
+      "id": "arrecife",
+      "title": {
+        "es": "Arrecife de Coral",
+        "en": "Coral Reef"
+      },
+      "freeSample": true
+    },
+    {
+      "id": "mar_abierto",
+      "title": {
+        "es": "Mar Abierto",
+        "en": "Open Ocean"
+      },
+      "freeSample": false
+    },
+    {
+      "id": "naufragio",
+      "title": {
+        "es": "Barco Hundido",
+        "en": "Sunken Ship"
+      },
+      "freeSample": false
+    }
+  ],
+  "script": "escenas.js"
+}
