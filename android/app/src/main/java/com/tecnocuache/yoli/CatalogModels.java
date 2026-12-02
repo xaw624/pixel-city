@@ -30,10 +30,19 @@ public final class CatalogModels {
         public final String proMonthlySku;
         public final String proYearlySku;
         public final List<CollectionInfo> collections;
+        // versionCode mínimo de la app: las versiones menores deben actualizarse (0 = no obliga).
+        public final int minVersionCode;
 
         public CatalogData(int schemaVersion, String updatedAt,
                            String proLifetimeSku, String proMonthlySku, String proYearlySku,
                            List<CollectionInfo> collections) {
+            this(schemaVersion, updatedAt, proLifetimeSku, proMonthlySku, proYearlySku, collections, 0);
+        }
+
+        public CatalogData(int schemaVersion, String updatedAt,
+                           String proLifetimeSku, String proMonthlySku, String proYearlySku,
+                           List<CollectionInfo> collections, int minVersionCode) {
+            this.minVersionCode = Math.max(0, minVersionCode);
             this.schemaVersion = schemaVersion;
             this.updatedAt = updatedAt == null ? "" : updatedAt;
             this.proLifetimeSku = nonEmptyOr(proLifetimeSku, BuildConfig.IAP_PRO_LIFETIME_ID);
@@ -354,7 +363,9 @@ public final class CatalogModels {
                 }
             }
 
-            return new CatalogData(schema, updatedAt, proLife, proMon, proYear, list);
+            JSONObject app = root.optJSONObject("app");
+            int minVersionCode = app != null ? app.optInt("minVersionCode", 0) : 0;
+            return new CatalogData(schema, updatedAt, proLife, proMon, proYear, list, minVersionCode);
         } catch (Throwable ignored) {
             return null;
         }

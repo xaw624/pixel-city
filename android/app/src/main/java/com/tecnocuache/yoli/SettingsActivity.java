@@ -151,6 +151,7 @@ public class SettingsActivity extends Activity
     // Tienda, monetización (AdMob + UMP + Rewarded + Play Billing multi-SKU).
     private BillingManager billingManager;
     private AdsManager adsManager;
+    private UpdateManager updateManager;
     private StoreTabView storeTabView;
     private ExploreTabView exploreTabView;
     private ExploreTabView favoritesView;
@@ -306,6 +307,7 @@ public class SettingsActivity extends Activity
         adsManager = new AdsManager(this, adBannerContainer, this);
         billingManager.start();
         adsManager.start();
+        updateManager = new UpdateManager(this);
 
         refreshAllCatalogUi();
         syncCatalogFromCdn(false);
@@ -323,6 +325,7 @@ public class SettingsActivity extends Activity
         }
         if (adsManager != null && (detailView == null || !detailView.isShowing())) adsManager.onResume();
         if (billingManager != null) billingManager.queryProductAndPurchases(false);
+        if (updateManager != null) updateManager.check(catalog);
         refreshWallpaperStatus();
         if (CoinManager.claimDailyBonus(this)) {
             Toast.makeText(this, getString(R.string.coins_daily_toast, CoinManager.DAILY_BONUS,
@@ -353,6 +356,10 @@ public class SettingsActivity extends Activity
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (updateManager != null) {
+            updateManager.destroy();
+            updateManager = null;
+        }
         if (adsManager != null) {
             adsManager.destroy();
             adsManager = null;
@@ -541,6 +548,12 @@ public class SettingsActivity extends Activity
         }
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (updateManager != null && updateManager.onActivityResult(requestCode, resultCode)) return;
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
     private void syncCatalogFromCdn(final boolean userTriggered) {
         CatalogRepository.syncAsync(this, userTriggered, new CatalogRepository.SyncCallback() {
             @Override
@@ -549,6 +562,7 @@ public class SettingsActivity extends Activity
                 if (billingManager != null) {
                     billingManager.setCatalogSkus(catalog.getAllInAppSkus(), catalog.getAllSubSkus());
                 }
+                if (updatedFromNetwork && updateManager != null) updateManager.check(catalog);
                 refreshAllCatalogUi();
                 if (userTriggered) {
                     Toast.makeText(SettingsActivity.this,

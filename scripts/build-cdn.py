@@ -266,6 +266,13 @@ def main() -> int:
             pk = col_meta["pack"]
             print(f"  -> {pk['url']} ({pk['sizeBytes'] / 1024:.1f} KB, sha256={pk['sha256'][:12]}...)")
 
+    # Ajustes de la app que se publican con el catálogo (collections/app.json):
+    #   minVersionCode: las versiones con versionCode menor deben actualizarse (0 = no obliga).
+    app_cfg = {"minVersionCode": 0}
+    app_json = COLLECTIONS_DIR / "app.json"
+    if app_json.is_file():
+        app_cfg.update(json.loads(app_json.read_text(encoding="utf-8")))
+
     catalog = {
         "schemaVersion": 1,
         "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -274,6 +281,7 @@ def main() -> int:
             "monthlySku": "yoli_pro_monthly",
             "yearlySku": "yoli_pro_yearly",
         },
+        "app": {"minVersionCode": int(app_cfg.get("minVersionCode", 0))},
         "collections": collections,
     }
     catalog_path = OUT_DIR / "catalog.json"

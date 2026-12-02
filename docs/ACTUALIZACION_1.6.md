@@ -26,6 +26,7 @@ Documento vivo para lanzar la actualización. Se actualiza conforme avanza el tr
 | Calificar Yoli (ficha de Play + ventana de Google al tercer día de uso) | `android/monedas-y-soporte` | Igual |
 | Reportar un error por correo a `dev@tecnocuache.com` (con versión, teléfono y fondo activo) | `android/monedas-y-soporte` | Igual |
 | Versión 1.6.0 (`versionCode` 10601) | `package/metadata.json` | Igual |
+| Actualización obligatoria y sugerida con Google Play (`UpdateManager`, `app.minVersionCode` del catálogo) | `android/reportes-a-dev` | Compila; prueba en Waydroid pendiente |
 
 La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
 
@@ -39,12 +40,26 @@ La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
 - El saldo vive en el teléfono (`CoinManager`). Cuando exista la cuenta de Yoli se respalda en el
   servidor (sección 4).
 
+### Cómo obligar a actualizar
+
+- La app (desde la 1.6.0) lee `app.minVersionCode` del catálogo. Se edita en
+  `collections/app.json` y se publica con `scripts/deploy-r2.py`; empieza en `0` (no obliga).
+- Si el `versionCode` instalado es menor que `minVersionCode` **y** Google Play confirma que hay
+  una versión nueva, se abre la pantalla de actualización de Google y la app no se puede usar
+  hasta actualizar. Si la persona la cierra, queda un aviso fijo con "Actualizar" o "Salir".
+- Si hay versión nueva pero no es obligatoria, se ofrece bajarla en segundo plano (como mucho una
+  vez al día) y al terminar se pide reiniciar.
+- Si Play no confirma versión nueva (retraso de Play, instalación fuera de Play), no bloquea.
+- Límites: las versiones anteriores a la 1.6.0 no tienen este código; el fondo de pantalla no se
+  bloquea. Orden sugerido: publicar 1.6.0 → `minVersionCode: 10601` → colecciones a "paid".
+
 ## 2. Decisión pendiente: activar "1 escena gratis + monedas"
 
 Hoy las 9 colecciones dicen `"access": "free"` en su `pack.json`, así que todo está abierto y las
 monedas no tienen qué desbloquear. Para activar el modelo:
 
-1. Esperar a que la mayoría tenga la 1.6.0 (ver "Estadísticas → Versiones" en Play Console).
+1. Esperar a que la mayoría tenga la 1.6.0 (ver "Estadísticas → Versiones" en Play Console) y
+   subir `minVersionCode` a `10601` en `collections/app.json` para obligar a actualizar al resto.
    Las versiones viejas también leen el catálogo: con la colección de pago verían la prueba de
    24 h por anuncio y la compra, pero no las monedas.
 2. Cambiar `"access": "free"` → `"paid"` en los `pack.json` (cada colección ya marca 1 escena con
@@ -65,7 +80,7 @@ monedas no tienen qué desbloquear. Para activar el modelo:
 | 6 | Subirlo a **prueba interna** en Play Console, instalarlo en tu teléfono y probar: monedas, anuncio real, desbloqueo, calificar, reportar | Tú (yo te guío) |
 | 7 | Notas de la versión (sección 5) | Yo las escribo, tú las pegas |
 | 8 | Seguridad de datos: sin cambios (ver sección 6) | Revisar juntos |
-| 9 | Producción escalonada (20 % → 100 %) | Tú |
+| 9 | Producción: tu cuenta es personal y Google pide una prueba cerrada con **12 verificadores durante 14 días** (hoy hay 9). Subir la 1.6.0 a la prueba cerrada **Alpha**, conseguir 3 verificadores más y luego solicitar acceso a producción | Tú |
 | 10 | Pasar colecciones a "paid" (sección 2) | Yo, cuando lo digas |
 
 ## 4. Siguiente fase: cuenta de Yoli con tu servidor MySQL

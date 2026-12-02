@@ -320,4 +320,13 @@
     <string name="report_home">Home wallpaper</string>
     <string name="report_lock">Lock screen</string>
     <string name="report_not_active">Yoli not active</string>
+    <!-- Actualizaciones -->
+    <string name="update_required_title">Update Yoli</string>
+    <string name="update_required_msg">This version is no longer supported. Update to keep using Yoli and your wallpapers.</string>
+    <string name="update_required_btn">Update</string>
+    <string name="update_required_exit">Exit</string>
+    <string name="update_ready_title">Update ready</string>
+    <string name="update_ready_msg">The new version of Yoli has been downloaded. Restart to install it.</string>
+    <string name="update_ready_restart">Restart</string>
+    <string name="update_ready_later">Later</string>
 </resources>
