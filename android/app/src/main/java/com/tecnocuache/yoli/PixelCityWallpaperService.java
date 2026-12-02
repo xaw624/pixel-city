@@ -279,6 +279,7 @@ public class PixelCityWallpaperService extends WallpaperService {
         public void onVisibilityChanged(boolean vis) {
             super.onVisibilityChanged(vis);
             this.visible = vis;
+            if (vis) CatalogRepository.syncInBackground(PixelCityWallpaperService.this);
             boolean lockedNow = detectLockState();
             if (webView != null) {
                 if (vis) {

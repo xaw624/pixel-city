@@ -44,6 +44,14 @@ public final class Prefs {
     public static final String SOURCE_COLLECTION = "collection";
     public static final String SOURCE_FAVORITES = "favorites";
 
+    // Marca de tiempo que cambia cuando termina de bajar una versión nueva de una colección: el fondo
+    // escucha las preferencias y, al cambiar, vuelve a leer la configuración y carga el paquete nuevo.
+    public static final String KEY_PACKS_UPDATED = "packs_updated_at";
+
+    public static void notifyPacksUpdated(Context ctx) {
+        get(ctx).edit().putLong(KEY_PACKS_UPDATED, System.currentTimeMillis()).apply();
+    }
+
     public static SharedPreferences get(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
@@ -242,7 +250,7 @@ public final class Prefs {
         }
 
         String engine = (col != null) ? col.engine : CatalogModels.ENGINE_PIXEL_CITY;
-        String packBaseUrl = (col != null && !col.bundled) ? LocalPackAssetHost.packBaseUrl(col) : "";
+        String packBaseUrl = (col != null && !col.bundled) ? LocalPackAssetHost.packBaseUrl(ctx, col) : "";
 
         JSONObject o = new JSONObject();
         try {

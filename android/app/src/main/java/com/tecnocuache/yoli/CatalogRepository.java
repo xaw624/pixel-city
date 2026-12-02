@@ -29,6 +29,7 @@ public final class CatalogRepository {
     private static final String KEY_CATALOG_ETAG = "catalog_etag";
     private static final String KEY_CATALOG_SYNCED_AT = "catalog_synced_at";
     private static final long MIN_AUTO_SYNC_INTERVAL_MS = 15L * 60L * 1000L; // 15 min
+    private static final long BACKGROUND_SYNC_INTERVAL_MS = 6L * 60L * 60L * 1000L; // 6 h desde el fondo
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO_EXEC = Executors.newFixedThreadPool(3);
@@ -70,6 +71,7 @@ public final class CatalogRepository {
         long lastAt = Prefs.get(appCtx).getLong(KEY_CATALOG_SYNCED_AT, 0L);
         if (!force && (System.currentTimeMillis() - lastAt) < MIN_AUTO_SYNC_INTERVAL_MS) {
             final CatalogModels.CatalogData cur = getCached(appCtx);
+            PackManager.updateInstalledPacks(appCtx, cur);
             if (cb != null) {
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.onCatalogReady(cur, false, null); }
@@ -98,6 +100,7 @@ public final class CatalogRepository {
                     int code = conn.getResponseCode();
                     if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
                         Prefs.get(appCtx).edit().putLong(KEY_CATALOG_SYNCED_AT, System.currentTimeMillis()).apply();
+                        PackManager.updateInstalledPacks(appCtx, current);
                         deliver(cb, current, false, null);
                         return;
                     }
@@ -113,6 +116,7 @@ public final class CatalogRepository {
                                 .putLong(KEY_CATALOG_SYNCED_AT, System.currentTimeMillis())
                                 .apply();
                             cachedCatalog = parsed;
+                            PackManager.updateInstalledPacks(appCtx, parsed);
                             deliver(cb, parsed, true, null);
                             return;
                         }
@@ -130,6 +134,18 @@ public final class CatalogRepository {
                 }
             }
         });
+    }
+
+    // Revisión desde el fondo de pantalla (aunque nunca se abra la app): como mucho cada 6 h pide el
+    // catálogo; si no toca, solo revisa que las colecciones descargadas estén al día.
+    public static void syncInBackground(Context ctx) {
+        Context appCtx = ctx.getApplicationContext();
+        long lastAt = Prefs.get(appCtx).getLong(KEY_CATALOG_SYNCED_AT, 0L);
+        if (System.currentTimeMillis() - lastAt < BACKGROUND_SYNC_INTERVAL_MS) {
+            PackManager.updateInstalledPacks(appCtx, getCached(appCtx));
+            return;
+        }
+        syncAsync(appCtx, false, null);
     }
 
     // Carga una imagen remota (portada o miniatura) con caché en memoria + disco.
