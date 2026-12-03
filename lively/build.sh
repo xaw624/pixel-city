@@ -10,7 +10,10 @@ zipfile=dist/pixel-city-lively-$version.zip
 
 rm -rf "$work" "$zipfile"
 mkdir -p "$work"
-cp lively/index.html lively/LivelyInfo.json lively/LivelyProperties.json "$work/"
+cp lively/index.html lively/LivelyProperties.json "$work/"
+# AppVersion sale de package/metadata.json (Lively pide cuatro números: 1.7.0 → 1.7.0.0).
+sed "s/\"AppVersion\": *\"[^\"]*\"/\"AppVersion\": \"$version.0\"/" lively/LivelyInfo.json > "$work/LivelyInfo.json"
+grep -q "\"AppVersion\": \"$version.0\"" "$work/LivelyInfo.json" || { echo "No pude poner AppVersion" >&2; exit 1; }
 cp package/contents/ui/scene.js "$work/"
 cp LICENSE "$work/LICENSE.txt"
 # Miniatura: la captura de noche reducida a un pixel por pixel de arte (1920×1080 → 480×270).
