@@ -12,9 +12,12 @@
 <canvas id="out"></canvas>
 <script src="package/contents/ui/scene.js"></script>
 <script>
-// pack=<id> carga collections/<id>/escenas.js (escenarios en código de una colección descargable).
-var pq = new URLSearchParams(location.search).get("pack");
-if (pq && /^[a-z0-9_-]+$/.test(pq)) document.write('<script src="collections/' + pq + '/escenas.js"><\/script>');
+// pack=<id> carga <packdir>/<id>/escenas.js: escenarios extra registrados en SCENES desde otro
+// archivo. packdir es relativo a esta página (por omisión "collections").
+var pqs = new URLSearchParams(location.search);
+var pq = pqs.get("pack"), pdir = pqs.get("packdir") || "collections";
+if (pq && /^[a-z0-9_-]+$/.test(pq) && /^[a-z0-9_.\/-]+$/i.test(pdir))
+    document.write('<script src="' + pdir.replace(/\/$/, "") + '/' + pq + '/escenas.js"><\/script>');
 </script>
 <script>
 // Arnés de pruebas: compone las mismas capas que main.qml en un solo lienzo.

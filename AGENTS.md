@@ -166,29 +166,16 @@ con `forceOddity`: `cat`, `opossum`, `nessie`, `whale`, `sat`, `starlink`, `ball
 - Montaña: las canoas van en la parte lejana del lago (`w.yW + 1..5`) para no pasar delante de los
   pinos de la orilla ni de la cabaña.
 
-## Colecciones descargables (app Android Yoli)
+## Escenarios externos (el motor como base de otros proyectos)
 
-- **Oferta de valor: los fondos son código, no imágenes.** Cada colección es un mundo generado al
-  vuelo como Pixel City (para la pantalla real, con semilla, gente, clima, hora y toque). Es lo
-  que distingue a Yoli de otras apps de fondos, que muestran imágenes o videos. No agregues
-  colecciones hechas de imágenes.
-- Colecciones en código (formato actual): `collections/<id>/escenas.js` registra escenarios en
-  `SCENES` y se carga después de `scene.js` (`pack.json`: `"engine": "pixel-city"`,
-  `"script": "escenas.js"`, `"minEngineVersion": 2`). Guía para agentes:
-  [`docs/COLECCIONES_EN_CODIGO.md`](docs/COLECCIONES_EN_CODIGO.md). Probar:
-  `preview.html?pack=<id>&scene=<escena>&hour=21&sim=30`. Un escenario puede tener `poke` propio.
-- Formato viejo (se está reemplazando): `pack.json` + capas en `layers/` dibujadas por el
-  motor `parallax-live` (`android/app/src/main/assets/engines/parallax.js`). Cómo empaquetarlas y
-  publicarlas: `collections/README.md`.
-- **Antes de dibujar o cambiar capas, lee [`docs/GUIA_ESTILO_COLECCIONES.md`](docs/GUIA_ESTILO_COLECCIONES.md)**
-  y síguela. Hoy el estilo es pixel art detallado generado por código (más adelante se agregarán
-  otros; cada uno tendrá su sección en esa guía): se pinta a 640×360 con
-  `scripts/arte_lib.py`, cada colección es un `scripts/escenas_<tema>.py` registrado en
-  `scripts/arte-colecciones.py`, se escala ×2 sin suavizado y todas las capas tienen versión `_night`.
-  Las referencias son `mexico_magico`, `cosmos_vivo` y `lofi_nocturno`. No mezcles estilos dentro
-  de una colección.
-- Vista previa (día, tarde, noche y recorte de celular):
-  `python3 scripts/arte-colecciones.py --hoja /tmp/hoja.png <escenas>`.
+`scene.js` también es el motor de otros proyectos (la app de Android Yoli, en un repo aparte), que
+cargan un `escenas.js` propio **después** de `scene.js` y registran escenarios nuevos en `SCENES`.
+Por eso la tabla `SCENES` y las funciones de dibujo comunes son una interfaz pública: si cambias
+o quitas algo que un escenario externo podría usar, dilo en el commit (Yoli sube su
+`ENGINE_VERSION` al adoptar un motor incompatible).
+Probar uno: `preview.html?packdir=<carpeta>&pack=<id>&scene=<escena>` carga
+`<carpeta>/<id>/escenas.js` (`packdir` es relativo a `preview.html`; por omisión `collections`).
+No agregues aquí código de anuncios, compras ni cuentas.
 
 ## Estilo
 

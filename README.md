@@ -136,4 +136,7 @@ Medido en una laptop con i5-8300H a 1920×1080 (proceso `plasmashell` completo, 
 
 ## Licencia
 
-MIT
+[MIT](LICENSE).
+
+La app de Android Yoli y sus colecciones ya no forman parte de este repositorio (desde el 2 de
+diciembre de 2026) y no están bajo esta licencia.

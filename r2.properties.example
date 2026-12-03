@@ -1,8 +1,0 @@
-# Copia este archivo a r2.properties (ignorado por git)
-# y pega las credenciales de un Token API de Cloudflare R2 con permiso
-# "Lectura y escritura de objetos" limitado al bucket yoli-cdn.
-accountId=c1facea5fcfc3a14c8fd910bba821b47
-bucket=yoli-cdn
-prefix=v1
-accessKeyId=PEGA_AQUI_TU_ACCESS_KEY_ID
-secretAccessKey=PEGA_AQUI_TU_SECRET_ACCESS_KEY
