@@ -13,3 +13,9 @@
 -keepclassmembers class com.tecnocuache.yoli.BillingManager { *; }
 -keepclassmembers class com.tecnocuache.yoli.AdsManager { *; }
 -keepclassmembers class com.tecnocuache.yoli.CatalogModels$* { *; }
+
+# Credential Manager: la implementación de Play Services se carga por reflexión.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}

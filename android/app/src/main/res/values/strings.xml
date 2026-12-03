@@ -356,4 +356,25 @@
     <string name="daily_sub_ad">Come back on consecutive days and earn more each day; the day 7 chest opens by watching an ad. Miss a day and you start again at day 1.</string>
     <string name="daily_chest_ad">Open the chest with an ad · +%1$d 🪙</string>
     <string name="daily_chest_loading">Loading ad…</string>
+    <!-- Yoli account (Sign in with Google) -->
+    <string name="account_title">Yoli account</string>
+    <string name="account_sub">Sign in with Google to back up your coins, unlocked wallpapers and favorites, and keep them when you switch phones.</string>
+    <string name="account_sign_in">Sign in with Google</string>
+    <string name="account_signing_in">Connecting…</string>
+    <string name="account_signed_in">Signed in: %1$s</string>
+    <string name="account_synced_note">Your coins, unlocked wallpapers and favorites are saved to your account.</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_out_title">Sign out?</string>
+    <string name="account_sign_out_msg">Your coins stay in your account and come back when you sign in again. Unlocked wallpapers and favorites stay on this phone.</string>
+    <string name="account_delete">Delete account</string>
+    <string name="account_delete_title">Delete your Yoli account?</string>
+    <string name="account_delete_msg">The account %1$s and everything saved in it will be deleted forever: coins, redeemed wallpapers, favorites, ratings and comments. This can\'t be undone. Google Play purchases are not affected.</string>
+    <string name="account_delete_ok">Delete forever</string>
+    <string name="account_deleted_toast">Your account was deleted.</string>
+    <string name="account_migrated_toast">Account ready: %1$d coins from this phone were backed up. You have %2$d 🪙</string>
+    <string name="account_restored_toast">Signed in. You have %1$d 🪙 in your account</string>
+    <string name="account_error_network">Can\'t reach Yoli. Check your internet and try again.</string>
+    <string name="account_error_server">Couldn\'t connect your account (%1$s). Try again later.</string>
+    <string name="account_error_google">Google couldn\'t sign you in (%1$s).</string>
+    <string name="account_error_no_google">There\'s no Google account on this phone. Add one in Android settings.</string>
 </resources>

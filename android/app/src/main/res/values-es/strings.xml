@@ -358,4 +358,25 @@
     <string name="daily_sub_ad">Entra días seguidos y cada día ganas más; el cofre del día 7 se abre viendo un anuncio. Si faltas un día, vuelves al día 1.</string>
     <string name="daily_chest_ad">Abrir el cofre con un anuncio · +%1$d 🪙</string>
     <string name="daily_chest_loading">Cargando anuncio…</string>
+    <!-- Cuenta de Yoli (inicio de sesión con Google) -->
+    <string name="account_title">Cuenta de Yoli</string>
+    <string name="account_sub">Inicia sesión con Google para respaldar tus monedas, fondos desbloqueados y favoritos, y no perderlos al cambiar de teléfono.</string>
+    <string name="account_sign_in">Iniciar sesión con Google</string>
+    <string name="account_signing_in">Conectando…</string>
+    <string name="account_signed_in">Sesión iniciada: %1$s</string>
+    <string name="account_synced_note">Tus monedas, fondos desbloqueados y favoritos se guardan en tu cuenta.</string>
+    <string name="account_sign_out">Cerrar sesión</string>
+    <string name="account_sign_out_title">¿Cerrar sesión?</string>
+    <string name="account_sign_out_msg">Tus monedas se quedan guardadas en tu cuenta y vuelven cuando inicies sesión otra vez. Los fondos desbloqueados y los favoritos se quedan en este teléfono.</string>
+    <string name="account_delete">Borrar cuenta</string>
+    <string name="account_delete_title">¿Borrar tu cuenta de Yoli?</string>
+    <string name="account_delete_msg">Se borran para siempre la cuenta %1$s y todo lo guardado en ella: monedas, fondos canjeados, favoritos, calificaciones y comentarios. No se puede deshacer. Las compras de Google Play no se pierden.</string>
+    <string name="account_delete_ok">Borrar para siempre</string>
+    <string name="account_deleted_toast">Tu cuenta se borró.</string>
+    <string name="account_migrated_toast">Cuenta lista: se respaldaron %1$d monedas de este teléfono. Tienes %2$d 🪙</string>
+    <string name="account_restored_toast">Sesión iniciada. Tienes %1$d 🪙 en tu cuenta</string>
+    <string name="account_error_network">Sin conexión con Yoli. Revisa tu internet e inténtalo de nuevo.</string>
+    <string name="account_error_server">No se pudo conectar tu cuenta (%1$s). Inténtalo más tarde.</string>
+    <string name="account_error_google">Google no pudo iniciar sesión (%1$s).</string>
+    <string name="account_error_no_google">No hay una cuenta de Google en este teléfono. Agrega una en los ajustes de Android.</string>
 </resources>

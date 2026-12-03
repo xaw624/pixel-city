@@ -35,10 +35,38 @@ Lively y Android; `versionCode` 10611), commit y PR de la rama, `./android/build
 `.aab` a la misma pista de prueba. Notas de la versión: navegación nueva, regalo semanal con
 cofre, encuadre arrastrando el marco y fondo que se mueve al cambiar de pantalla.
 
-**Después (1.7.0, cuentas de Yoli):** ver sección 4 y la lista de pendientes: inicio de sesión
-con Google en la app, migración, monedas en el servidor, borrar cuenta; en `yoli-api`, racha
-semanal y cofre en `/v1/monedas/diario` (hoy da 1 fija) y marca de tester por correo. El esquema
-de pago se activa hasta entonces (sección 2).
+**Después (1.7.0, cuentas de Yoli):** ver sección 4. El esquema de pago se activa hasta
+entonces (sección 2).
+
+**Avance de la 1.7.0 (2026-12-02):** la 1.6.1 quedó en commit en `android/navegacion-monedas`
+(sin push) y las cuentas van encima, en `android/cuentas-google`:
+
+- Tarjeta «Cuenta de Yoli» en Ajustes → General: iniciar sesión con Google (Credential Manager,
+  `GoogleSignIn.java`), cerrar sesión y borrar la cuenta (`DELETE /v1/yo`, con confirmación).
+- `YoliAccount.java`: sesión en su propio archivo de preferencias (`cuenta`), migración una sola
+  vez (`POST /v1/migracion`) y cola de cambios (anuncio, regalo diario, canje, favoritos) que se
+  manda en orden; al vaciarse, el saldo de `GET /v1/respaldo` reemplaza al del teléfono. Las
+  escenas se juntan, nunca se quitan. Se sincroniza en cada `onResume` (mínimo cada minuto).
+- Al cerrar sesión las monedas del teléfono vuelven a 0 (se quedan en la cuenta); escenas y
+  favoritos se quedan en el teléfono.
+- Ajustes en la cuenta (`/v1/ajustes`): definición, fps, toque, clima real, sin destellos, reloj
+  de 12 h, relojes voladores, jets, curiosidades, temporadas y mover el fondo
+  (`Prefs.ACCOUNT_*_KEYS`; no van la ubicación ni el fondo elegido). Al iniciar sesión mandan
+  los de la cuenta (la pantalla se rearma y se queda donde estaba); después cada cambio se sube.
+- AdMob SSV: los anuncios que dan monedas llevan el ID público de la cuenta como `userId`
+  (el del cofre no, porque no da moneda). En modo `ssv`, si la API responde `monedas_por_ssv`,
+  la app vuelve a sincronizar a los 8 s.
+- Probado en Waydroid (debug) contra la API de producción: inicio de sesión, migración de 11
+  monedas, cofre por anuncio, cerrar sesión (0) y volver a entrar (regresa el saldo).
+- `yoli-api`, PR #2 `monedas/racha-semanal` (desplegado en el VPS el 2026-12-02, commit
+  `7b3bd87`; volver con `actualizar.sh d2fd358`; falta fusionar a `main`): `/v1/monedas/diario` con
+  racha 1·1·2·2·3·3·5 (`MONEDAS_RACHA`), devuelve `indice` y `cantidad`; `GET /v1/monedas`
+  trae `diario`. 38 pruebas pasan (`npm run test:podman`).
+- PRs: #15 (1.6.1, a `main`) y #16 (cuentas, encima de #15).
+- Falta: activar SSV cuando la app con `userId` ya esté publicada (AdMob → bloque de
+  recompensa → URL `https://api.tecnocuache.com/v1/admob/ssv`; en el VPS
+  `MONEDAS_MODO_ANUNCIO=ssv` y `ADMOB_BLOQUES_PERMITIDOS`; ver `yoli-api/docs/SSV.md`), marca de tester, Seguridad de datos y política de privacidad (correo y nombre), y subir la
+  versión a 1.7.0.
 
 ## 1. Qué trae
 
@@ -230,6 +258,26 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
 
 ## 5. Notas de la versión (borrador, máximo 500 caracteres)
 
+### 1.7.0 (incluye la navegación que iba a ser la 1.6.1)
+
+**Español**
+
+> ¡Cuenta de Yoli! Inicia sesión con Google en Ajustes para respaldar tus monedas, fondos,
+> favoritos y ajustes, y recuperarlos en otro teléfono. Regalo diario con racha: entra días
+> seguidos, gana más y abre el cofre del día 7. Nuevo diseño: tus monedas siempre arriba,
+> colecciones en cuadrícula, elige qué parte del fondo se ve arrastrando el marco y haz que el
+> fondo se mueva al cambiar de pantalla. Mejor en tabletas.
+
+**English**
+
+> Yoli account! Sign in with Google in Settings to back up your coins, wallpapers, favorites and
+> settings, and get them back on another phone. Daily gift streak: come back each day, earn more
+> and open the day-7 chest. New design: coins always on top, collections in a grid, drag the
+> frame to choose which part of the wallpaper shows, and let it scroll with your home screens.
+> Better on tablets.
+
+### 1.6.0
+
 **Español**
 
 > ¡Monedas Yoli! Gana monedas viendo un anuncio o con tu regalo diario y desbloquea fondos para
@@ -250,9 +298,22 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
 - Reporte de error: lo manda la persona desde su propia app de correo; la app no lo envía ni lo
   guarda.
 - Calificación dentro de la app: la maneja Google Play; Yoli no recibe nada.
-- **Cambiará** en la fase de la cuenta (sección 4): correo e identificador de la cuenta de
-  Google, actividad en la app (monedas, favoritos, calificaciones, comentarios). Habrá que
-  actualizar la ficha y la política de privacidad antes de esa versión.
+- **Desde la 1.7.0 (cuenta de Yoli)** hay que actualizar la ficha antes de subir el `.aab`
+  (política nueva: xaw624/tecnocuache#1, publicarla primero):
+  - ¿Recopila datos? Sí. ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar? Sí: desde la app
+    y en `https://api.tecnocuache.com/borrar-cuenta` (URL para eliminar la cuenta).
+  - Información personal → **Nombre** y **Dirección de correo**: recopilados, no compartidos,
+    opcionales (solo con cuenta); fines: *Administración de la cuenta* y *Funcionalidad de la
+    app*.
+  - Información personal → **ID de usuario** (identificador de Google y el ID público de Yoli):
+    recopilado, opcional; fines: *Administración de la cuenta*, *Prevención de fraudes*.
+  - Actividad en la app → **Otras acciones del usuario** (monedas, canjes, favoritos, ajustes):
+    recopilado, opcional; fin: *Funcionalidad de la app*. Calificaciones y comentarios cuando
+    la app los muestre (contenido generado por el usuario).
+  - Información y rendimiento de la app / dispositivo: el modelo del teléfono de cada sesión
+    (*Funcionalidad de la app*).
+  - Se mantienen las respuestas de la 1.6.0 (ubicación aproximada opcional, ID de publicidad
+    de AdMob, compras con Google Play).
 
 ## 7. Lo que necesito de ti (en el navegador integrado)
 

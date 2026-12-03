@@ -11,7 +11,8 @@ import java.util.Set;
 // Monedas de Yoli: se ganan viendo anuncios con recompensa (siempre de uno en uno) y con el regalo
 // diario de la racha semanal (DAILY_REWARDS); con SCENE_COST monedas se desbloquea una escena para siempre.
 // Conviven con la prueba de 24 h por anuncio, la compra de la colección y Yoli Pro.
-// Por ahora viven en el teléfono; cuando exista la cuenta de Yoli se respaldarán en el servidor.
+// Viven en el teléfono; con la cuenta de Yoli iniciada, cada cambio se manda también a la API
+// (YoliAccount) y el saldo del servidor reemplaza al local cuando se sincroniza.
 public final class CoinManager {
     public static final int COINS_PER_AD = 1;
     public static final int SCENE_COST = 3;
@@ -48,10 +49,36 @@ public final class CoinManager {
         return Math.max(0, Prefs.get(ctx).getInt(KEY_COINS, 0));
     }
 
+    // Monedas por un anuncio con recompensa visto completo (con cuenta, la API también lo anota).
     public static synchronized void add(Context ctx, int amount) {
         if (amount <= 0) return;
         SharedPreferences sp = Prefs.get(ctx);
         sp.edit().putInt(KEY_COINS, Math.max(0, sp.getInt(KEY_COINS, 0)) + amount).apply();
+        YoliAccount.recordAdReward(ctx);
+    }
+
+    // Saldo que manda el servidor (o 0 al cerrar sesión). No se anota en la cuenta.
+    static synchronized void setBalanceFromServer(Context ctx, int balance) {
+        SharedPreferences sp = Prefs.get(ctx);
+        int v = Math.max(0, balance);
+        if (sp.getInt(KEY_COINS, 0) != v) sp.edit().putInt(KEY_COINS, v).apply();
+    }
+
+    // Escenas canjeadas o regaladas ("colección:escena").
+    static Set<String> getUnlockedKeys(Context ctx) {
+        Set<String> stored = Prefs.get(ctx).getStringSet(KEY_COIN_UNLOCKS, null);
+        Set<String> out = new HashSet<String>();
+        if (stored != null) out.addAll(stored);
+        return out;
+    }
+
+    // Suma las escenas desbloqueadas en la cuenta a las del teléfono (nunca quita ninguna).
+    static synchronized void mergeUnlocks(Context ctx, Set<String> keys) {
+        if (keys == null || keys.isEmpty()) return;
+        Set<String> set = getUnlockedKeys(ctx);
+        if (set.containsAll(keys)) return;
+        set.addAll(keys);
+        Prefs.get(ctx).edit().putStringSet(KEY_COIN_UNLOCKS, set).apply();
     }
 
     // ---------- Regalo diario con racha semanal ----------
@@ -107,6 +134,18 @@ public final class CoinManager {
         return new DailyState(idx, false, true);
     }
 
+    // La API respondió al regalo de hoy (con su racha): la casilla de hoy queda como cobrada con
+    // el índice del servidor. Así el calendario coincide aunque se haya cobrado en otro teléfono.
+    static synchronized void markDailyFromServer(Context ctx, int dayIndex) {
+        int idx = Math.max(0, Math.min(DAILY_REWARDS.length - 1, dayIndex));
+        String today = todayKey();
+        Prefs.get(ctx).edit()
+            .putString(KEY_DAILY_DAY, today)
+            .putInt(KEY_DAILY_INDEX, idx)
+            .putString(KEY_DAILY_SHOWN, today)
+            .apply();
+    }
+
     // Solo para pruebas (versión debug): finge que ayer se cobró el día lastIndex + 1 de la racha.
     // adb shell am start -n com.tecnocuache.yoli/.SettingsActivity --ei debug_streak 5  → hoy toca el cofre.
     public static synchronized void debugSetStreak(Context ctx, int lastIndex) {
@@ -129,6 +168,7 @@ public final class CoinManager {
             .putString(KEY_DAILY_SHOWN, today)
             .putInt(KEY_COINS, Math.max(0, sp.getInt(KEY_COINS, 0)) + st.reward)
             .apply();
+        YoliAccount.recordDailyClaim(ctx);
         return st.reward;
     }
 
@@ -174,6 +214,7 @@ public final class CoinManager {
             .putInt(KEY_COINS, balance - SCENE_COST)
             .putStringSet(KEY_COIN_UNLOCKS, set)
             .apply();
+        YoliAccount.recordUnlock(ctx, collectionId + ":" + sceneId);
         return true;
     }
 }
