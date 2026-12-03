@@ -54,6 +54,52 @@ public final class Prefs {
         get(ctx).edit().putLong(KEY_PACKS_UPDATED, System.currentTimeMillis()).apply();
     }
 
+    // Ajustes que se respaldan en la cuenta de Yoli (apariencia y rendimiento). No van la ubicación
+    // (privada) ni el fondo elegido (puede ser de una colección que el otro teléfono no ha bajado).
+    static final String[] ACCOUNT_INT_KEYS = { KEY_LINES, KEY_FPS };
+    static final String[] ACCOUNT_BOOL_KEYS = { KEY_TOUCH, KEY_REAL_WEATHER, KEY_NO_FLASH, KEY_CLOCK12,
+        KEY_FLYERS, KEY_JETS, KEY_ODDITIES, KEY_SEASONS, KEY_SCROLL };
+
+    static boolean isAccountSetting(@Nullable String key) {
+        if (key == null) return false;
+        for (String k : ACCOUNT_INT_KEYS) if (k.equals(key)) return true;
+        for (String k : ACCOUNT_BOOL_KEYS) if (k.equals(key)) return true;
+        return false;
+    }
+
+    // Solo los que la persona ya cambió (los demás siguen con su valor por omisión).
+    static JSONObject exportAccountSettings(Context ctx) {
+        SharedPreferences sp = get(ctx);
+        JSONObject o = new JSONObject();
+        try {
+            o.put("v", 1);
+            for (String k : ACCOUNT_INT_KEYS) if (sp.contains(k)) o.put(k, sp.getInt(k, 0));
+            for (String k : ACCOUNT_BOOL_KEYS) if (sp.contains(k)) o.put(k, sp.getBoolean(k, false));
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
+    // Devuelve true si cambió algo.
+    static boolean importAccountSettings(Context ctx, @Nullable JSONObject o) {
+        if (o == null) return false;
+        SharedPreferences sp = get(ctx);
+        SharedPreferences.Editor ed = sp.edit();
+        boolean changed = false;
+        for (String k : ACCOUNT_INT_KEYS) {
+            if (!(o.opt(k) instanceof Number)) continue;
+            int v = o.optInt(k);
+            if (!sp.contains(k) || sp.getInt(k, 0) != v) { ed.putInt(k, v); changed = true; }
+        }
+        for (String k : ACCOUNT_BOOL_KEYS) {
+            if (!(o.opt(k) instanceof Boolean)) continue;
+            boolean v = o.optBoolean(k);
+            if (!sp.contains(k) || sp.getBoolean(k, false) != v) { ed.putBoolean(k, v); changed = true; }
+        }
+        if (changed) ed.apply();
+        return changed;
+    }
+
     public static SharedPreferences get(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }

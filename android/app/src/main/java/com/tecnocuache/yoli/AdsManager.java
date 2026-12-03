@@ -22,6 +22,7 @@ import com.google.android.gms.ads.initialization.OnInitializationCompleteListene
 import com.google.android.gms.ads.rewarded.RewardItem;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions;
 import com.google.android.ump.ConsentForm;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
@@ -156,9 +157,15 @@ public final class AdsManager {
 
     // Muestra un anuncio recompensado solo cuando el usuario elige explícitamente desbloquear 24 h gratis.
     public void showRewardedAd(final RewardCallback callback) {
+        showRewardedAd(callback, true);
+    }
+
+    // givesCoin = false para anuncios que no dan monedas (el cofre del regalo diario): así no
+    // llevan el usuario de la cuenta y la API no acredita nada por ellos cuando esté en modo SSV.
+    public void showRewardedAd(final RewardCallback callback, final boolean givesCoin) {
         if (destroyed) return;
         if (rewardedAd != null) {
-            presentRewarded(rewardedAd, callback);
+            presentRewarded(rewardedAd, callback, givesCoin);
             rewardedAd = null;
             preloadRewarded();
             return;
@@ -175,7 +182,7 @@ public final class AdsManager {
                         @Override
                         public void onAdLoaded(@NonNull RewardedAd ad) {
                             if (destroyed) return;
-                            presentRewarded(ad, callback);
+                            presentRewarded(ad, callback, givesCoin);
                             preloadRewarded();
                         }
 
@@ -203,8 +210,14 @@ public final class AdsManager {
         }
     }
 
-    private void presentRewarded(RewardedAd ad, @Nullable final RewardCallback callback) {
+    private void presentRewarded(RewardedAd ad, @Nullable final RewardCallback callback, boolean givesCoin) {
         final AtomicBoolean earned = new AtomicBoolean(false);
+        // Con cuenta de Yoli, AdMob le avisa a la API (SSV) que el anuncio se vio completo.
+        String ssvUser = givesCoin ? YoliAccount.getSsvUserId(activity) : "";
+        if (!ssvUser.isEmpty()) {
+            ad.setServerSideVerificationOptions(
+                new ServerSideVerificationOptions.Builder().setUserId(ssvUser).build());
+        }
         ad.setFullScreenContentCallback(new FullScreenContentCallback() {
             @Override
             public void onAdDismissedFullScreenContent() {

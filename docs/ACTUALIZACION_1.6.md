@@ -49,15 +49,23 @@ entonces (sección 2).
   escenas se juntan, nunca se quitan. Se sincroniza en cada `onResume` (mínimo cada minuto).
 - Al cerrar sesión las monedas del teléfono vuelven a 0 (se quedan en la cuenta); escenas y
   favoritos se quedan en el teléfono.
+- Ajustes en la cuenta (`/v1/ajustes`): definición, fps, toque, clima real, sin destellos, reloj
+  de 12 h, relojes voladores, jets, curiosidades, temporadas y mover el fondo
+  (`Prefs.ACCOUNT_*_KEYS`; no van la ubicación ni el fondo elegido). Al iniciar sesión mandan
+  los de la cuenta (la pantalla se rearma y se queda donde estaba); después cada cambio se sube.
+- AdMob SSV: los anuncios que dan monedas llevan el ID público de la cuenta como `userId`
+  (el del cofre no, porque no da moneda). En modo `ssv`, si la API responde `monedas_por_ssv`,
+  la app vuelve a sincronizar a los 8 s.
 - Probado en Waydroid (debug) contra la API de producción: inicio de sesión, migración de 11
   monedas, cofre por anuncio, cerrar sesión (0) y volver a entrar (regresa el saldo).
 - `yoli-api`, PR #2 `monedas/racha-semanal` (desplegado en el VPS el 2026-12-02, commit
   `7b3bd87`; volver con `actualizar.sh d2fd358`; falta fusionar a `main`): `/v1/monedas/diario` con
   racha 1·1·2·2·3·3·5 (`MONEDAS_RACHA`), devuelve `indice` y `cantidad`; `GET /v1/monedas`
   trae `diario`. 38 pruebas pasan (`npm run test:podman`).
-- Falta: ajustes en la cuenta
-  (`/v1/ajustes`), anuncios en modo `ssv` (`ServerSideVerificationOptions` con `ssv_user_id`),
-  marca de tester, Seguridad de datos y política de privacidad (correo y nombre), y subir la
+- PRs: #15 (1.6.1, a `main`) y #16 (cuentas, encima de #15).
+- Falta: activar SSV cuando la app con `userId` ya esté publicada (AdMob → bloque de
+  recompensa → URL `https://api.tecnocuache.com/v1/admob/ssv`; en el VPS
+  `MONEDAS_MODO_ANUNCIO=ssv` y `ADMOB_BLOQUES_PERMITIDOS`; ver `yoli-api/docs/SSV.md`), marca de tester, Seguridad de datos y política de privacidad (correo y nombre), y subir la
   versión a 1.7.0.
 
 ## 1. Qué trae

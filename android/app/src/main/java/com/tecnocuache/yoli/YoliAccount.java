@@ -43,6 +43,7 @@ public final class YoliAccount {
     private static final String KEY_NAME = "nombre";
     private static final String KEY_QUEUE = "cola";
     private static final String KEY_LAST_SYNC = "ultima_sync";
+    private static final String KEY_ID = "id";   // ID público de la cuenta (userId de AdMob SSV)
 
     private static final Pattern SCENE_KEY =
         Pattern.compile("^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9][a-z0-9_-]{0,63}$");
@@ -52,6 +53,12 @@ public final class YoliAccount {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Object LOCK = new Object();
     private static final SecureRandom RNG = new SecureRandom();
+    // true mientras se aplican los ajustes del servidor. Los avisos de cambio de la actividad
+    // llegan después, así que a veces se vuelven a subir iguales (no pasa nada).
+    private static volatile boolean applyingSettings;
+    // Se pone en true cuando los ajustes de la cuenta cambiaron los del teléfono (la actividad
+    // se vuelve a armar para mostrarlos).
+    private static volatile boolean settingsChanged;
 
     private YoliAccount() { }
 
@@ -69,6 +76,18 @@ public final class YoliAccount {
 
     public static String getName(Context ctx) {
         return sp(ctx).getString(KEY_NAME, "");
+    }
+
+    // userId para la verificación del lado del servidor de AdMob ("" sin sesión).
+    public static String getSsvUserId(Context ctx) {
+        return isSignedIn(ctx) ? sp(ctx).getString(KEY_ID, "") : "";
+    }
+
+    // true una vez si los ajustes de la cuenta cambiaron los del teléfono.
+    public static boolean consumeSettingsChanged() {
+        boolean v = settingsChanged;
+        settingsChanged = false;
+        return v;
     }
 
     // ---------- Inicio y cierre de sesión ----------
@@ -99,6 +118,7 @@ public final class YoliAccount {
                             .putString(KEY_TOKEN, token)
                             .putString(KEY_EMAIL, u.optString("correo", ""))
                             .putString(KEY_NAME, u.optString("nombre", ""))
+                            .putString(KEY_ID, u.optString("id", ""))
                             .putString(KEY_QUEUE, "[]")
                             .remove(KEY_LAST_SYNC)
                             .apply();
@@ -209,6 +229,12 @@ public final class YoliAccount {
         enqueue(ctx, op("favoritos", null, null));
     }
 
+    // Un ajuste de los que viajan con la cuenta cambió en el teléfono.
+    public static void recordSettings(Context ctx) {
+        if (applyingSettings) return;
+        enqueue(ctx, op("ajustes", null, null));
+    }
+
     private static JSONObject op(String type, @Nullable String key, @Nullable String value) {
         JSONObject o = new JSONObject();
         try {
@@ -224,10 +250,11 @@ public final class YoliAccount {
         Context app = ctx.getApplicationContext();
         synchronized (LOCK) {
             JSONArray q = readQueue(app);
-            // Los favoritos se mandan completos: basta uno pendiente.
-            if ("favoritos".equals(o.optString("t"))) {
+            // Favoritos y ajustes se mandan completos: basta uno pendiente de cada uno.
+            String t = o.optString("t");
+            if ("favoritos".equals(t) || "ajustes".equals(t)) {
                 for (int i = 0; i < q.length(); i++) {
-                    if ("favoritos".equals(q.optJSONObject(i).optString("t"))) return;
+                    if (t.equals(q.optJSONObject(i).optString("t"))) return;
                 }
             }
             q.put(o);
@@ -269,6 +296,12 @@ public final class YoliAccount {
             public void run() {
                 try {
                     boolean empty = flushQueue(app);
+                    // Sesiones de antes de guardar el ID (para AdMob SSV): se pide una vez.
+                    if (isSignedIn(app) && sp(app).getString(KEY_ID, "").isEmpty()) {
+                        ApiClient.Response yo = ApiClient.call("GET", "yo", null, token(app));
+                        JSONObject u = yo.ok() ? yo.json.optJSONObject("usuario") : null;
+                        if (u != null) sp(app).edit().putString(KEY_ID, u.optString("id", "")).apply();
+                    }
                     long last = sp(app).getLong(KEY_LAST_SYNC, 0L);
                     long now = System.currentTimeMillis();
                     if (empty && isSignedIn(app) && (force || now - last > MIN_SYNC_GAP_MS || now < last)) {
@@ -319,6 +352,15 @@ public final class YoliAccount {
             if (r.ok() && "diario".equals(o.optString("t")) && r.json.has("indice")) {
                 CoinManager.markDailyFromServer(app, r.json.optInt("indice", 0));
             }
+            // Modo SSV: la moneda la acredita el aviso de AdMob, que llega unos segundos después.
+            if (r.code == 409 && "monedas_por_ssv".equals(r.error())) {
+                MAIN.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        sync(app, true, null);
+                    }
+                }, 8000L);
+            }
             // 2xx o un rechazo definitivo (saldo insuficiente, tope del día, etc.): se quita.
             dropFirst(app);
         }
@@ -345,6 +387,10 @@ public final class YoliAccount {
                 case "favoritos":
                     return ApiClient.call("PUT", "favoritos",
                         new JSONObject().put("favoritos", new JSONArray(validKeys(Favorites.list(app)))), token);
+                case "ajustes":
+                    // Sin `version`: gana el último que guarda.
+                    return ApiClient.call("PUT", "ajustes",
+                        new JSONObject().put("datos", Prefs.exportAccountSettings(app)), token);
                 default:
                     return null;
             }
@@ -362,7 +408,8 @@ public final class YoliAccount {
         return new JSONObject()
             .put("monedas", CoinManager.getBalance(app))
             .put("desbloqueos", new JSONArray(validKeys(CoinManager.getUnlockedKeys(app))))
-            .put("favoritos", new JSONArray(validKeys(Favorites.list(app))));
+            .put("favoritos", new JSONArray(validKeys(Favorites.list(app))))
+            .put("ajustes", Prefs.exportAccountSettings(app));
     }
 
     private static List<String> validKeys(Iterable<String> keys) {
@@ -391,6 +438,23 @@ public final class YoliAccount {
             Set<String> set = new HashSet<String>();
             for (int i = 0; i < des.length(); i++) set.add(des.optString(i));
             CoinManager.mergeUnlocks(app, set);
+        }
+
+        // Ajustes: al iniciar sesión mandan los de la cuenta (si los hay; si no, se suben los del
+        // teléfono). Después, cada cambio del teléfono se sube (recordSettings).
+        if (firstTime) {
+            JSONObject aj = st.optJSONObject("ajustes");
+            JSONObject datos = aj != null ? aj.optJSONObject("datos") : null;
+            if (datos != null) {
+                applyingSettings = true;
+                try {
+                    if (Prefs.importAccountSettings(app, datos)) settingsChanged = true;
+                } finally {
+                    applyingSettings = false;
+                }
+            } else {
+                recordSettings(app);
+            }
         }
 
         JSONArray fav = st.optJSONArray("favoritos");

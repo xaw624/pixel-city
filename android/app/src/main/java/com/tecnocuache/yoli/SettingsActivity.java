@@ -177,6 +177,13 @@ public class SettingsActivity extends Activity
     private boolean accountBusy;
     // Se abrió el selector de fondos para el bloqueo: al volver se revisa si quedó puesto.
     private static final String STATE_PENDING_LOCK_CHECK = "pending_lock_check";
+    // Página y pestaña abiertas, para volver a ellas si la actividad se rearma (p. ej. al traer
+    // los ajustes de la cuenta de Yoli).
+    private static final String STATE_PAGE = "page";
+    private static final String STATE_TAB = "tab";
+    private int currentTab = TAB_HOME;
+    private int restorePage = -1;
+    private int restoreTab = -1;
     private boolean pendingLockCheck = false;
     private LinearLayout lockStatusCard;
     private TextView lockStatusText;
@@ -194,6 +201,8 @@ public class SettingsActivity extends Activity
         }
         if (savedInstanceState != null) {
             pendingLockCheck = savedInstanceState.getBoolean(STATE_PENDING_LOCK_CHECK, false);
+            restorePage = savedInstanceState.getInt(STATE_PAGE, -1);
+            restoreTab = savedInstanceState.getInt(STATE_TAB, -1);
         }
         prefs = Prefs.get(this);
         catalog = CatalogRepository.getCached(this);
@@ -305,8 +314,8 @@ public class SettingsActivity extends Activity
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
-        selectTab(TAB_HOME);
-        selectPage(PAGE_EXPLORE);
+        selectTab(restoreTab >= 0 && restoreTab < tabButtons.size() ? restoreTab : TAB_HOME);
+        selectPage(restorePage >= 0 && restorePage < pages.length ? restorePage : PAGE_EXPLORE);
         setContentView(shell);
 
         // La píldora de monedas sigue al saldo venga de donde venga (anuncio, canje, regalo).
@@ -314,6 +323,8 @@ public class SettingsActivity extends Activity
             @Override
             public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
                 if (CoinManager.KEY_COINS.equals(key)) refreshCoinPill();
+                // Con cuenta, los ajustes de apariencia y rendimiento se respaldan.
+                if (Prefs.isAccountSetting(key)) YoliAccount.recordSettings(SettingsActivity.this);
             }
         };
         prefs.registerOnSharedPreferenceChangeListener(coinListener);
@@ -358,6 +369,8 @@ public class SettingsActivity extends Activity
         super.onSaveInstanceState(out);
         // Si Android cierra la app mientras el selector de fondos está abierto, la revisión sigue pendiente.
         out.putBoolean(STATE_PENDING_LOCK_CHECK, pendingLockCheck);
+        out.putInt(STATE_PAGE, currentPage);
+        out.putInt(STATE_TAB, currentTab);
     }
 
     @Override
@@ -764,7 +777,7 @@ public class SettingsActivity extends Activity
                                     CoinManager.DAILY_REWARDS[CoinManager.DAILY_REWARDS.length - 1]));
                             }
                         }
-                    });
+                    }, false);
                 }
             });
         } else if (st.canClaim) {
@@ -1741,6 +1754,7 @@ public class SettingsActivity extends Activity
     }
 
     private void selectTab(int idx) {
+        currentTab = idx;
         for (int i = 0; i < tabButtons.size(); i++) {
             TextView tb = tabButtons.get(i);
             boolean active = (i == idx);
@@ -2491,8 +2505,13 @@ public class SettingsActivity extends Activity
                     public void onDone(boolean ok, @Nullable String message) {
                         if (isFinishing()) return;
                         accountBusy = false;
-                        afterAccountChange();
                         if (message != null) Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                        // Los ajustes de la cuenta cambiaron los del teléfono: se rearma la pantalla.
+                        if (YoliAccount.consumeSettingsChanged()) {
+                            recreate();
+                            return;
+                        }
+                        afterAccountChange();
                     }
                 });
             }
