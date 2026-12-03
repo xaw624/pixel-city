@@ -51,11 +51,11 @@ entonces (sección 2).
   favoritos se quedan en el teléfono.
 - Probado en Waydroid (debug) contra la API de producción: inicio de sesión, migración de 11
   monedas, cofre por anuncio, cerrar sesión (0) y volver a entrar (regresa el saldo).
-- `yoli-api`, rama `monedas/racha-semanal` (sin push ni despliegue): `/v1/monedas/diario` con
+- `yoli-api`, PR #2 `monedas/racha-semanal` (desplegado en el VPS el 2026-12-02, commit
+  `7b3bd87`; volver con `actualizar.sh d2fd358`; falta fusionar a `main`): `/v1/monedas/diario` con
   racha 1·1·2·2·3·3·5 (`MONEDAS_RACHA`), devuelve `indice` y `cantidad`; `GET /v1/monedas`
-  trae `diario`. 38 pruebas pasan (`npm run test:podman`). Hasta desplegarla, el servidor da 1
-  por día y el saldo de la app se corrige a eso al sincronizar.
-- Falta: desplegar la API (`/srv/yoli-api/deploy/actualizar.sh`), ajustes en la cuenta
+  trae `diario`. 38 pruebas pasan (`npm run test:podman`).
+- Falta: ajustes en la cuenta
   (`/v1/ajustes`), anuncios en modo `ssv` (`ServerSideVerificationOptions` con `ssv_user_id`),
   marca de tester, Seguridad de datos y política de privacidad (correo y nombre), y subir la
   versión a 1.7.0.
