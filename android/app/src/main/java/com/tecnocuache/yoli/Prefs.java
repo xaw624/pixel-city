@@ -37,6 +37,8 @@ public final class Prefs {
     public static final String KEY_JETS = "jets";
     public static final String KEY_ODDITIES = "oddities";
     public static final String KEY_SEASONS = "seasons";
+    // Mover el fondo al deslizar entre pantallas de inicio (si el lanzador lo avisa).
+    public static final String KEY_SCROLL = "scroll_pages";
     public static final String KEY_ADS_REMOVED = "ads_removed";
     // De dónde salen las escenas al rotar: "collection" (la colección elegida) o "favorites" (los ♥).
     public static final String KEY_ROTATE_SOURCE = "rotate_source";
@@ -281,6 +283,7 @@ public final class Prefs {
             o.put("jets", sp.getBoolean(KEY_JETS, true));
             o.put("oddities", sp.getBoolean(KEY_ODDITIES, true));
             o.put("seasons", sp.getBoolean(KEY_SEASONS, true));
+            o.put("scroll", sp.getBoolean(KEY_SCROLL, true));
         } catch (Exception ignored) {
         }
         return o.toString();

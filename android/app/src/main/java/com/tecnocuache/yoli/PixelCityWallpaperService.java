@@ -321,7 +321,10 @@ public class PixelCityWallpaperService extends WallpaperService {
         @Override
         public void onOffsetsChanged(float xOffset, float yOffset, float xOffsetStep, float yOffsetStep, int xPixelOffset, int yPixelOffset) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset);
-            boolean hasScroll = (xOffsetStep > 0f && xOffsetStep < 1f && !Float.isNaN(xOffset));
+            // Con exactamente 2 pantallas el paso es 1.0 (1 / (pantallas - 1)): también cuenta. Un
+            // lanzador que no se desplaza manda siempre el mismo valor, y el motor no se mueve mientras
+            // no cambie (toma el primero como punto de partida).
+            boolean hasScroll = (xOffsetStep > 0f && xOffsetStep <= 1f && !Float.isNaN(xOffset));
             float target = hasScroll ? Math.max(0f, Math.min(1f, xOffset)) : 0.5f;
             lastXOffset = target;
             lastHasScroll = hasScroll;

@@ -1359,7 +1359,7 @@
     var lastE = null;
     var flashAlpha = 0;
     var nextFlashAt = 0;
-    var scrollX = 0.5, targetScrollX = 0.5;
+    var scrollX = 0.5, targetScrollX = 0.5, scrollAnchor = null;
     var weather = decodeWeather(null);
     var cfg = {};
     var previewAspect = opts.previewAspect || 0;
@@ -1851,20 +1851,37 @@
       tick: function (dt) { render(dt); },
       renderStatic: function () { render(0); },
       setScroll: function (xOffset, hasScroll) {
+        var pages = cfg.scroll !== false && !cfg.isLock && hasScroll && typeof xOffset === "number" && !isNaN(xOffset);
         if (cfg.cropMode === "custom") {
-          scrollX = targetScrollX = cfg.cropPos;
+          // Encuadre propio: se mece un poco alrededor del marco elegido al deslizar.
+          if (!pages) {
+            scrollX = targetScrollX = cfg.cropPos;
+            return;
+          }
+          if (scrollAnchor === null) scrollAnchor = clamp(xOffset, 0, 1);
+          targetScrollX = clamp(cfg.cropPos + (clamp(xOffset, 0, 1) - scrollAnchor) * 0.3, 0, 1);
           return;
         }
-        if (cfg.isLock || !hasScroll || typeof xOffset !== "number" || isNaN(xOffset)) {
+        if (!pages) {
           targetScrollX = heroNorm();
           return;
         }
-        targetScrollX = clamp(xOffset, 0, 1);
+        // Igual que en index.html: una ventana corta alrededor del motivo, no toda la panorámica.
+        var win = 0.3;
+        var start = clamp(heroNorm() - win / 2, 0, 1 - win);
+        targetScrollX = start + clamp(xOffset, 0, 1) * win;
       },
       // 0 quita el marco dorado (vista de detalle a pantalla completa).
       setPreviewAspect: function (a) {
         previewAspect = a > 0 ? a : 0;
         render(0);
+      },
+      // Arrastre del marco dorado en Ajustes: encuadre actual y cuánto se mueve por ancho de pantalla.
+      cropInfo: function () {
+        var W = art ? art.width : 0, H = art ? art.height : 0;
+        var sliceW = Math.max(40, Math.round(H * previewAspect));
+        var span = Math.max(1, W - sliceW);
+        return { norm: cfg.cropMode === "custom" ? cfg.cropPos : heroNorm(), factor: W / span };
       },
       setCropPreview: function (mode, pos) {
         cfg.cropMode = mode === "custom" ? "custom" : "auto";

@@ -15,8 +15,8 @@
     <string name="preview_lock">Preview · Lock screen</string>
     <string name="preview_lock_same">Preview · Lock (same as Home)</string>
     <string name="preview_home">Preview · Home</string>
-    <string name="preview_hint_static">Static mode</string>
-    <string name="preview_hint_touch">Tap to interact</string>
+    <string name="preview_hint_static">Static mode · drag the frame</string>
+    <string name="preview_hint_touch">Tap to play · drag the frame</string>
 
     <string name="scene_city">City</string>
     <string name="scene_beach">Beach</string>
@@ -45,17 +45,17 @@
     <string name="card_home_scene_sub">Tap a scene to preview it right away</string>
     <string name="home_rotate_hint">Auto-rotation active · tap any scene to pin it</string>
 
-    <string name="card_crop_home_title">Vertical framing (from 16:9)</string>
-    <string name="card_crop_home_sub">Use the preset focal point or drag the gold frame to pick your crop</string>
-    <string name="card_crop_lock_title">Lock screen vertical framing</string>
-    <string name="card_crop_lock_sub">Preset centers the key landmark; custom locks your chosen slice</string>
-    <string name="crop_mode_auto">Preset (auto)</string>
-    <string name="crop_mode_custom">Custom</string>
+    <string name="card_crop_home_title">What part shows</string>
+    <string name="card_crop_home_sub">Drag the gold frame in the preview above</string>
+    <string name="card_crop_lock_title">What part shows on the lock screen</string>
+    <string name="card_crop_lock_sub">Drag the gold frame in the preview above</string>
+    <string name="crop_mode_auto">Automatic</string>
+    <string name="crop_mode_custom">My choice</string>
     <string name="crop_side_left">left</string>
     <string name="crop_side_center">center</string>
     <string name="crop_side_right">right</string>
-    <string name="crop_caption_custom">Custom crop · %1$d%% (%2$s) · drag to adjust</string>
-    <string name="crop_caption_auto">Preset: automatically centers the cabin, lighthouse, barn… Drag on the image to customize.</string>
+    <string name="crop_caption_custom">My choice · %1$d%% (%2$s)</string>
+    <string name="crop_caption_auto">Automatic: centers the cabin, lighthouse, barn…</string>
 
     <string name="card_motion_title">Rotation &amp; motion</string>
     <string name="card_motion_sub">Home screen stays on your chosen scene by default</string>
@@ -307,7 +307,7 @@
     <string name="coins_unlock_btn">🪙 Unlock forever · %1$d coins (you have %2$d)</string>
     <string name="coins_unlock_missing">🪙 Unlock forever with %1$d coins · you have %2$d</string>
     <string name="coins_earned_toast">+%1$d coin · You have %2$d</string>
-    <string name="coins_daily_toast">Daily gift: +%1$d coin · You have %2$d</string>
+    <string name="coins_daily_toast">Day %1$d gift: +%2$d 🪙 · You have %3$d</string>
     <string name="coins_unlocked_toast">"%1$s" is yours forever! Coins left: %2$d</string>
     <!-- Calificar y reportar -->
     <string name="btn_rate_app">Rate Yoli</string>
@@ -329,4 +329,31 @@
     <string name="update_ready_msg">The new version of Yoli has been downloaded. Restart to install it.</string>
     <string name="update_ready_restart">Restart</string>
     <string name="update_ready_later">Later</string>
+    <!-- Regalo diario, encuadre arrastrable, desplazamiento y colecciones -->
+    <string name="daily_title">Daily gift</string>
+    <string name="daily_sub">Come back on consecutive days and earn more each day. Miss a day and you start again at day 1.</string>
+    <string name="daily_day">Day %1$d</string>
+    <string name="daily_claim">Claim +%1$d 🪙</string>
+    <string name="daily_claimed">Claimed today · tomorrow: +%1$d 🪙</string>
+    <string name="daily_clock">Your phone\'s date went backwards; the gift returns once it is fixed.</string>
+    <string name="daily_balance">You have %1$d 🪙 · a wallpaper forever costs %2$d</string>
+    <string name="daily_close">Close</string>
+    <string name="coins_pill_desc">You have %1$d coins. Tap to see the daily gift.</string>
+    <string name="crop_hint_drag">Drag the gold frame in the preview to choose what shows.</string>
+    <string name="scroll_title">Move the wallpaper when switching pages</string>
+    <string name="scroll_sub">Swiping between your home pages pans across the scene. With custom framing it moves a little around your frame. Depends on the launcher: Pixel, Nova or Lawnchair do it; Samsung and others don\'t.</string>
+    <string name="store_filter_all">All</string>
+    <string name="store_filter_free">Free</string>
+    <string name="store_filter_mine">Mine</string>
+    <string name="store_filter_installed">Downloaded</string>
+    <string name="store_filter_new">New</string>
+    <string name="store_back">Collections</string>
+    <string name="store_scenes_title">Scenes</string>
+    <string name="store_empty_filter">No collections match this filter.</string>
+    <string name="store_pro_banner_sub">Everything included, no ads</string>
+    <string name="store_pro_banner_cta">See plans</string>
+    <string name="store_pro_banner_hide">Hide</string>
+    <string name="daily_sub_ad">Come back on consecutive days and earn more each day; the day 7 chest opens by watching an ad. Miss a day and you start again at day 1.</string>
+    <string name="daily_chest_ad">Open the chest with an ad · +%1$d 🪙</string>
+    <string name="daily_chest_loading">Loading ad…</string>
 </resources>

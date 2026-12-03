@@ -1,7 +1,44 @@
 # Yoli 1.6.0: la gran actualización
 
 Documento vivo para lanzar la actualización. Se actualiza conforme avanza el trabajo.
-Última revisión: 2026-12-01.
+Última revisión: 2026-12-02.
+
+## 0. Para la siguiente sesión (dejado el 2026-12-02)
+
+La 1.6.0 ya está generada (`dist/yoli-1.6.0.aab`, 12:29) y subida a Play Console. Lo de abajo
+se hizo **después** y no va en ese `.aab`.
+
+**Rama `android/navegacion-monedas` (sin commit, en el checkout principal):**
+
+- Encabezado: píldora de monedas («🪙 N», punto rojo si el regalo está pendiente); sin píldora de
+  Yoli Pro ni subtítulo; la versión pasó al pie de Ajustes.
+- Regalo diario con racha semanal 1·1·2·2·3·3·5 (`CoinManager.DAILY_REWARDS`) y calendario que se
+  abre solo una vez al día. El cofre del día 7 se abre con anuncio con recompensa (se da igual
+  si no hay anuncio; directo con Pro o "Quitar anuncios"). Atajo de prueba solo en debug:
+  `adb shell am start -n com.tecnocuache.yoli/.SettingsActivity --ei debug_streak 5`.
+- Encuadre: se arrastra el marco dorado de la vista previa de Ajustes (ya no hay segunda imagen);
+  textos «Qué parte se ve» / «Automático» / «Elegida por mí».
+- Ajuste «Mover el fondo al cambiar de pantalla» (`Prefs.KEY_SCROLL`). En automático la cámara
+  recorre ~80 % de una pantalla alrededor del motivo; en personalizado se mece alrededor del
+  marco. Arreglado: con exactamente 2 pantallas de inicio el fondo no se movía (paso 1.0).
+- Colecciones: banner delgado de Pro, filtros, cuadrícula de portadas y página por colección
+  (Atrás vuelve al mismo punto). «🔒 3 🪙» en fondos bloqueados.
+- Tableta: columnas según el ancho, destacado y portada con alto máximo, Ajustes centrado a 720 dp;
+  las cuadrículas se rearman al girar.
+- Probado en Waydroid (teléfono simulado con `wm size 480x1036` + `wm density 200`, y tableta).
+  No probado: cerrar el anuncio del cofre antes de tiempo (los anuncios de prueba dan la
+  recompensa enseguida) y el giro de pantalla en un teléfono real con encuadre personalizado
+  (una vez se vio el lado equivocado tras cambiar el tamaño).
+
+**Siguiente paso:** subir la versión a **1.6.1** en `package/metadata.json` (la comparten KDE,
+Lively y Android; `versionCode` 10611), commit y PR de la rama, `./android/build.sh` y subir el
+`.aab` a la misma pista de prueba. Notas de la versión: navegación nueva, regalo semanal con
+cofre, encuadre arrastrando el marco y fondo que se mueve al cambiar de pantalla.
+
+**Después (1.7.0, cuentas de Yoli):** ver sección 4 y la lista de pendientes: inicio de sesión
+con Google en la app, migración, monedas en el servidor, borrar cuenta; en `yoli-api`, racha
+semanal y cofre en `/v1/monedas/diario` (hoy da 1 fija) y marca de tester por correo. El esquema
+de pago se activa hasta entonces (sección 2).
 
 ## 1. Qué trae
 
@@ -27,6 +64,7 @@ Documento vivo para lanzar la actualización. Se actualiza conforme avanza el tr
 | Reportar un error por correo a `dev@tecnocuache.com` (con versión, teléfono y fondo activo) | `android/monedas-y-soporte` | Igual |
 | Versión 1.6.0 (`versionCode` 10601) | `package/metadata.json` | Igual |
 | Actualización obligatoria y sugerida con Google Play (`UpdateManager`, `app.minVersionCode` del catálogo) | `android/reportes-a-dev` | Compila; prueba en Waydroid pendiente |
+| (Sale en la siguiente versión, no en el `.aab` de la 1.6.0) Navegación: monedas siempre arriba (sin píldora Pro), calendario semanal del regalo, encuadre arrastrando el marco de la vista previa, ajuste "Mover el fondo al cambiar de pantalla" y Colecciones en cuadrícula con página por colección | `android/navegacion-monedas` | Sin commit, probado en Waydroid |
 
 La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
 
@@ -34,7 +72,16 @@ La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
 
 - Ver un anuncio con recompensa da **1 moneda** (siempre un anuncio a la vez, nunca tandas).
   Desde una escena bloqueada, el mismo anuncio además da la prueba de 24 h, como antes.
-- Abrir la app da **1 moneda** al día (según la fecha del teléfono).
+- **Regalo diario con racha semanal** (`CoinManager.DAILY_REWARDS`): días seguidos dan
+  1 · 1 · 2 · 2 · 3 · 3 · 5 (el día 7 es el cofre; 17 monedas por semana). Si se salta un día,
+  vuelve al día 1; después del 7 empieza otra semana. El cofre del día 7 se abre viendo un
+  anuncio con recompensa (si no hay anuncio disponible se da igual; con Pro o "Quitar anuncios" se
+  da directo; si se cierra el anuncio antes de tiempo no se da y se puede reintentar). El
+  calendario se abre solo la primera vez del día y se cobra con un botón; la píldora de monedas del encabezado lo vuelve a abrir y lleva
+  un punto rojo mientras el regalo está pendiente. Si la fecha del teléfono va hacia atrás, no
+  se paga. Para probar en la versión debug:
+  `adb shell am start -n com.tecnocuache.yoli/.SettingsActivity --ei debug_streak 5` finge que
+  ayer se cobró el día 6 (hoy toca el cofre).
 - **3 monedas** desbloquean una escena **para siempre**.
 - Siguen la compra de la colección y Yoli Pro.
 - El saldo vive en el teléfono (`CoinManager`). Cuando exista la cuenta de Yoli se respalda en el
@@ -54,6 +101,10 @@ La rama de monedas está encima de la del #6: conviene fusionar #6 primero.
   bloquea. Orden sugerido: publicar 1.6.0 → `minVersionCode: 10601` → colecciones a "paid".
 
 ## 2. Decisión pendiente: activar "1 escena gratis + monedas"
+
+**Decidido (2026-12-02):** se activa **después** de la 1.7.0 con cuentas de Yoli. Los testers
+tendrán todo gratis reconociéndolos por su correo de Google (marca de tester en la API), sin
+códigos promocionales. Hasta entonces todo sigue en `"access": "free"`.
 
 Hoy las 9 colecciones dicen `"access": "free"` en su `pack.json`, así que todo está abierto y las
 monedas no tienen qué desbloquear. Para activar el modelo:
@@ -76,12 +127,12 @@ monedas no tienen qué desbloquear. Para activar el modelo:
 | 2 | Commit y PR de `android/monedas-y-soporte`; revisarlo y fusionarlo | Yo / tú |
 | 3 | ~~Crear la unidad de anuncio con recompensa en AdMob~~ Hecho: "Yoli Monedas" (`ca-app-pub-6408811601204377/4892575771`), ya en `android/admob.properties` (2026-12-01) | Yo, con tu sesión |
 | 4 | ~~Confirmar que Cloudflare reenvía `contacto@tecnocuache.com`~~ Hecho: el reenvío de `contacto@` y `dev@` está activo (confirmado el 2026-12-01) | Tú |
-| 5 | Generar el `.aab` firmado: `./android/build.sh` → `dist/yoli-1.6.0.aab` | Yo |
+| 5 | ~~Generar el `.aab` firmado: `./android/build.sh` → `dist/yoli-1.6.0.aab`~~ Hecho (2026-12-02 12:29) y subido a Play Console | Yo |
 | 6 | Subirlo a **prueba interna** en Play Console, instalarlo en tu teléfono y probar: monedas, anuncio real, desbloqueo, calificar, reportar | Tú (yo te guío) |
 | 7 | Notas de la versión (sección 5) | Yo las escribo, tú las pegas |
 | 8 | Seguridad de datos: sin cambios (ver sección 6) | Revisar juntos |
 | 9 | Producción: tu cuenta es personal y Google pide una prueba cerrada con **12 verificadores durante 14 días** (hoy hay 9). Subir la 1.6.0 a la prueba cerrada **Alpha**, conseguir 3 verificadores más y luego solicitar acceso a producción | Tú |
-| 10 | Pasar colecciones a "paid" (sección 2) | Yo, cuando lo digas |
+| 10 | Pasar colecciones a "paid" (sección 2): después de la 1.7.0 con cuentas y la marca de tester | Yo, cuando lo digas |
 
 ## 4. Siguiente fase: cuenta de Yoli con tu servidor MySQL
 
