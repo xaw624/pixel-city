@@ -258,6 +258,26 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
 
 ## 5. Notas de la versión (borrador, máximo 500 caracteres)
 
+### 1.7.0 (incluye la navegación que iba a ser la 1.6.1)
+
+**Español**
+
+> ¡Cuenta de Yoli! Inicia sesión con Google en Ajustes para respaldar tus monedas, fondos,
+> favoritos y ajustes, y recuperarlos en otro teléfono. Regalo diario con racha: entra días
+> seguidos, gana más y abre el cofre del día 7. Nuevo diseño: tus monedas siempre arriba,
+> colecciones en cuadrícula, elige qué parte del fondo se ve arrastrando el marco y haz que el
+> fondo se mueva al cambiar de pantalla. Mejor en tabletas.
+
+**English**
+
+> Yoli account! Sign in with Google in Settings to back up your coins, wallpapers, favorites and
+> settings, and get them back on another phone. Daily gift streak: come back each day, earn more
+> and open the day-7 chest. New design: coins always on top, collections in a grid, drag the
+> frame to choose which part of the wallpaper shows, and let it scroll with your home screens.
+> Better on tablets.
+
+### 1.6.0
+
 **Español**
 
 > ¡Monedas Yoli! Gana monedas viendo un anuncio o con tu regalo diario y desbloquea fondos para
@@ -278,9 +298,22 @@ fuera: `https://api.tecnocuache.com/salud` da `{"ok":true}`, `/v1/creadores` res
 - Reporte de error: lo manda la persona desde su propia app de correo; la app no lo envía ni lo
   guarda.
 - Calificación dentro de la app: la maneja Google Play; Yoli no recibe nada.
-- **Cambiará** en la fase de la cuenta (sección 4): correo e identificador de la cuenta de
-  Google, actividad en la app (monedas, favoritos, calificaciones, comentarios). Habrá que
-  actualizar la ficha y la política de privacidad antes de esa versión.
+- **Desde la 1.7.0 (cuenta de Yoli)** hay que actualizar la ficha antes de subir el `.aab`
+  (política nueva: xaw624/tecnocuache#1, publicarla primero):
+  - ¿Recopila datos? Sí. ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar? Sí: desde la app
+    y en `https://api.tecnocuache.com/borrar-cuenta` (URL para eliminar la cuenta).
+  - Información personal → **Nombre** y **Dirección de correo**: recopilados, no compartidos,
+    opcionales (solo con cuenta); fines: *Administración de la cuenta* y *Funcionalidad de la
+    app*.
+  - Información personal → **ID de usuario** (identificador de Google y el ID público de Yoli):
+    recopilado, opcional; fines: *Administración de la cuenta*, *Prevención de fraudes*.
+  - Actividad en la app → **Otras acciones del usuario** (monedas, canjes, favoritos, ajustes):
+    recopilado, opcional; fin: *Funcionalidad de la app*. Calificaciones y comentarios cuando
+    la app los muestre (contenido generado por el usuario).
+  - Información y rendimiento de la app / dispositivo: el modelo del teléfono de cada sesión
+    (*Funcionalidad de la app*).
+  - Se mantienen las respuestas de la 1.6.0 (ubicación aproximada opcional, ID de publicidad
+    de AdMob, compras con Google Play).
 
 ## 7. Lo que necesito de ti (en el navegador integrado)
 
