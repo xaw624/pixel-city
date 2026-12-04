@@ -64,7 +64,9 @@ la configuración del fondo anterior se conserva.
   ajustes en `livelyPropertyListener` (índices de `LivelyProperties.json`; `mouse` activa el ratón) o por la dirección
   (`?scene=beach&lines=360`). Si cambias los ritmos o las capas de `main.qml`, cámbialos aquí
   también; si agregas un escenario, agrégalo a `SCENE_IDS` y a `LivelyProperties.json` en el
-  mismo orden. `lively/build.sh` copia `scene.js` y arma `dist/pixel-city-lively-<versión>.zip`.
+  mismo orden. `lively/build.sh` copia `scene.js` y arma `dist/pixel-city-lively-<versión>.zip`;
+  `lively/build.ps1` hace lo mismo en Windows sin bash, zip ni ImageMagick. Si cambias uno,
+  cambia el otro.
 
 ## Probar cambios sin tocar el escritorio
 

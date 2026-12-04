@@ -3,6 +3,8 @@
 Pixel City es un fondo de pantalla para **KDE Plasma 6**. No necesita compilar nada ni instalar
 dependencias extra: es un paquete de QML y JavaScript que Plasma carga directamente.
 
+**¿Usas Windows?** Salta a [Windows (con Lively Wallpaper)](#windows-con-lively-wallpaper).
+
 ## 1. Requisitos
 
 - KDE Plasma **6.0 o superior** (Wayland o X11).
@@ -89,19 +91,86 @@ kpackagetool6 -t Plasma/Wallpaper -r org.xaw.pixelcity
 ## Windows (con Lively Wallpaper)
 
 Plasma no existe en Windows, pero la escena es una página web y se puede poner de fondo con
-[Lively Wallpaper](https://www.rocksdanister.com/lively/), que es gratis y de código abierto.
+[Lively Wallpaper](https://www.rocksdanister.com/lively/), que es gratis y de código abierto. Se ve
+y se comporta igual que en Plasma: hora real, clima, escenarios y clics. Lo único que no hay son
+los atajos de teclado ni el comando `pixelcity`.
 
-1. Instala Lively Wallpaper (desde su página o la Microsoft Store).
-2. Descarga `pixel-city-lively-<versión>.zip` de la
-   [página de versiones](https://github.com/xaw624/pixel-city/releases) del proyecto.
-3. Arrastra el zip a la ventana de Lively (o usa el botón **+** y elige el archivo).
-4. Haz clic en **Pixel City** en la biblioteca para ponerlo de fondo.
+### 1. Instalar Lively Wallpaper
 
-Para cambiar el escenario o la definición: clic derecho en Pixel City dentro de Lively →
-**Personalizar**. Lively pausa el fondo por su cuenta cuando hay una ventana maximizada o un juego a
-pantalla completa (se ajusta en su configuración, sección **Rendimiento**).
+Desde su página, la Microsoft Store o, en PowerShell:
 
-Para armar el zip desde el código (en Linux): `lively/build.sh`. Queda en `dist/`.
+```powershell
+winget install rocksdanister.LivelyWallpaper
+```
+
+### 2. Descargar Pixel City
+
+Descarga `pixel-city-lively-<versión>.zip` de la
+[página de versiones](https://github.com/xaw624/pixel-city/releases/latest). No lo descomprimas:
+Lively usa el zip tal cual.
+
+Si prefieres armarlo desde el código, mira [Armar el zip desde el código](#armar-el-zip-desde-el-código).
+
+### 3. Agregarlo y ponerlo de fondo
+
+1. Abre Lively y arrastra el zip a su ventana (o pulsa **+** y elige el archivo).
+2. **Pixel City** aparece en la biblioteca, con su miniatura de noche.
+3. Haz clic en él para ponerlo de fondo. Con varias pantallas, Lively te deja elegir en cuál va o
+   ponerlo en todas.
+
+### 4. Ajustes
+
+Clic derecho en Pixel City dentro de la biblioteca → **Personalizar**. Son los mismos ajustes que en
+Plasma:
+
+| Ajuste | Qué hace |
+|---|---|
+| Escenario | Ciudad, playa, montaña, pueblo nevado, campo o calle ciberpunk. |
+| Cambiar de escenario | Fijo, cada hora, cada día o según la estación del año. |
+| Ciudad n.º | Cada número arma otra ciudad (y otra playa, montaña…). La 0 es la original. |
+| Definición | 216, 270, 360 o 540 líneas: más líneas, más detalle y algo más de CPU. |
+| Clima real | Lluvia, nieve, nubes y neblina según el clima de tu ubicación ([Open-Meteo](https://open-meteo.com/), cada 15 minutos). Deja la ubicación vacía para detectarla sola, o escribe una ciudad o coordenadas. |
+| Relojes voladores, jets, curiosidades, adornos de temporada | Se pueden apagar por separado. |
+| Reloj de 12 horas | En vez de 24 horas. |
+| Sin destellos | Sin relámpagos ni flash, para quien le molestan las luces intermitentes. |
+| Animación | 12, 8 o 6 cuadros por segundo; con menos gasta menos batería. |
+| Reaccionar al ratón | Clics al gato, las palomas, la gente, el agua, el ovni o el cielo. |
+
+### 5. Ratón
+
+Lively no le pasa el ratón al fondo si no se lo pides: en su configuración, sección del fondo de
+pantalla, cambia la **entrada del fondo** a **Ratón**. Además, el ajuste **Reaccionar al ratón** de
+Pixel City debe estar encendido (lo está por omisión). Funciona con el escritorio a la vista
+(**Win + D**).
+
+### 6. Arranque y pausa
+
+- Para que el fondo vuelva al prender la PC, activa en la configuración general de Lively que
+  **inicie con Windows**.
+- Lively pausa el fondo por su cuenta cuando hay una ventana maximizada, un juego a pantalla
+  completa o la laptop está con batería. Se ajusta en su configuración, sección **Rendimiento**. En
+  pausa, Pixel City deja de dibujar y casi no gasta CPU.
+
+### 7. Actualizar y quitar
+
+- **Versión nueva**: en la biblioteca de Lively, clic derecho en Pixel City → eliminar, y arrastra
+  el zip nuevo. Los ajustes vuelven a los de omisión.
+- **Volver a tu fondo de Windows**: en el ícono de Lively junto al reloj, cierra los fondos (o
+  desinstala Lively).
+
+Los nombres de los menús de Lively pueden variar un poco según su versión.
+
+### Armar el zip desde el código
+
+**En Windows**, desde la carpeta del proyecto (PowerShell; no necesita nada más):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File lively\build.ps1
+```
+
+**En Linux**: `lively/build.sh` (necesita `zip` e ImageMagick).
+
+Los dos dejan `dist/pixel-city-lively-<versión>.zip` listo para arrastrar a Lively.
 
 ## Solución de problemas
 
@@ -121,8 +190,17 @@ journalctl --user -u plasma-plasmashell --since "-5min" | grep -i pixelcity
 
 **El fondo no se mueve.**
 Es la pausa automática: se detiene cuando la ventana activa está maximizada o a pantalla completa.
-Minimiza esa ventana, usa **Meta + D** o haz clic en el escritorio y la animación continúa.
+Minimiza esa ventana, usa **Meta + D** o haz clic en el escritorio y la animación continúa. En
+Windows pasa lo mismo con la pausa de Lively: usa **Win + D**.
+
+**En Windows, los clics no hacen nada.**
+Lively no le pasa el ratón al fondo por omisión: cambia la entrada del fondo a **Ratón** en su
+configuración (ver [Ratón](#5-ratón)).
+
+**En Windows, Lively no acepta el zip.**
+Arrastra el `.zip` sin descomprimir. Si lo armaste tú, revisa que `lively/build.ps1` (o
+`lively/build.sh`) haya terminado sin errores.
 
 **Quiero verlo sin instalarlo.**
-Abre `preview.html` en el navegador. Agrega `?live=1` para verlo animado, o por ejemplo
+Abre `preview.html` en el navegador (en Linux o en Windows). Agrega `?live=1` para verlo animado, o por ejemplo
 `?hour=22&live=1` para ver la noche o `?rain=0.8&live=1` para ver la lluvia.
